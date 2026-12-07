@@ -141,7 +141,7 @@ The files `Dockerfile` and `docker-compose.yml` run everything: the database, th
 2. `cp .env.example .env` and fill it in. Set `DB_PASSWORD` to a long random password (`openssl rand -hex 24`). Leave `DATABASE_URL` as it is; Docker sets it.
 3. `docker compose up -d --build`. The database tables are created automatically. Or do steps 2 to 4 in one go: `bash scripts/vps-setup.sh`
 4. Load the follow-up emails once: `docker compose exec -T db psql -U leads -d leads < sequence-starter.sql`
-5. Point the domain at the app with Caddy: `kevinashwe.com { reverse_proxy localhost:3100 }` (Caddy installed on the VPS), or `reverse_proxy leadengine-web:3000` if Caddy runs in Docker (then join its network, see the comments in docker-compose.yml).
+5. Web address: on the VPS the Church Workers Academy's Caddy is the front door (it owns ports 80 and 443). `scripts/vps-setup.sh` joins its network and copies `deploy/caddy/leadengine.caddy` into `/opt/caddy-sites`, which that Caddy reads. Without the Academy, run your own Caddy with `kevinashwe.com { reverse_proxy localhost:3100 }`.
 6. Check: `docker compose ps` shows everything Up, and https://kevinashwe.com/health says ok.
 
 Updating later: `git pull && docker compose up -d --build`. Logs: `docker compose logs -f web worker ads`.

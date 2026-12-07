@@ -22,12 +22,28 @@ if [ ! -f .env ]; then
   echo "Settings file created (.env). The Amazon email keys are added later."
 fi
 
+# On the VPS the Academy's Caddy is the front door. If its network exists, join it (saved in .env, so every
+# later "docker compose" command includes it too).
+FRONT_NET=church-workers-academy_default
+if docker network inspect "$FRONT_NET" >/dev/null 2>&1; then setkv COMPOSE_FILE "docker-compose.yml:docker-compose.front.yml"; fi
+
 echo "Building and starting Lead Engine. The first time takes a few minutes..."
 docker compose up -d --build || { echo "Start failed. Send a screenshot of the lines above."; exit 1; }
 
 # Load the follow-up emails the first time only (while the placeholder emails are still there).
 n=$(docker compose exec -T db psql -U leads -d leads -Atc "SELECT count(*) FROM sequence_steps WHERE body LIKE '%Edit this follow-up%'" 2>/dev/null || echo 0)
 if [ "${n:-0}" -gt 0 ]; then docker compose exec -T db psql -U leads -d leads -q < sequence-starter.sql && echo "Follow-up emails loaded."; fi
+
+# Give the front door our site settings, then ask it to reload. Caddy checks them first and keeps the old ones if anything is wrong.
+CADDY=$(docker ps --format '{{.Names}}' | grep -m1 -E '^church-workers-academy-caddy')
+if [ -n "$CADDY" ]; then
+  mkdir -p /opt/caddy-sites && cp deploy/caddy/leadengine.caddy /opt/caddy-sites/leadengine.caddy
+  if docker exec "$CADDY" grep -q '/etc/caddy/sites' /etc/caddy/Caddyfile 2>/dev/null; then
+    docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 && echo "OK: kevinashwe.com is connected to the front door." || echo "The front door did not accept the settings. Run: docker logs --tail 30 $CADDY"
+  else
+    echo "Note: the Academy's Caddy does not read /opt/caddy-sites yet. It will after the Academy's next update."
+  fi
+fi
 
 sleep 5
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'

@@ -1,0 +1,10 @@
+# Used on the VPS next to docker-compose.yml (scripts/vps-setup.sh turns it on).
+# It joins the web page to the Academy's Docker network, so the Academy's Caddy reaches it as leadengine-web:3000.
+services:
+  web:
+    networks: [default, front]
+
+networks:
+  front:
+    external: true
+    name: church-workers-academy_default
