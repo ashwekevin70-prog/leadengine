@@ -31,6 +31,7 @@ if docker network inspect "$FRONT_NET" >/dev/null 2>&1; then setkv COMPOSE_FILE 
 grep -q '^SITE_URL=https://kevinashwe.com$' .env && setkv SITE_URL https://join.kevinashwe.com && echo "Web address updated to https://join.kevinashwe.com"
 
 echo "Building and starting Lead Engine. The first time takes a few minutes..."
+export GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 docker compose up -d --build || { echo "Start failed. Send a screenshot of the lines above."; exit 1; }
 
 # Load the follow-up emails the first time only (while the placeholder emails are still there).

@@ -20,7 +20,7 @@ services:
 
   # Creates and updates the database tables, then stops. Safe to run every time.
   migrate:
-    build: .
+    build: { context: ., args: { VERSION: "${GIT_SHA:-unknown}" } }
     image: leadengine
     env_file: .env
     environment: &common
@@ -34,7 +34,7 @@ services:
     restart: "no"
 
   web:
-    build: .
+    build: { context: ., args: { VERSION: "${GIT_SHA:-unknown}" } }
     image: leadengine
     container_name: leadengine-web
     env_file: .env
@@ -55,7 +55,7 @@ services:
     # networks: [default, caddy]
 
   worker:
-    build: .
+    build: { context: ., args: { VERSION: "${GIT_SHA:-unknown}" } }
     image: leadengine
     env_file: .env
     environment: *common
@@ -65,7 +65,7 @@ services:
       migrate: { condition: service_completed_successfully }
 
   ads:
-    build: .
+    build: { context: ., args: { VERSION: "${GIT_SHA:-unknown}" } }
     image: leadengine
     env_file: .env
     environment: *common

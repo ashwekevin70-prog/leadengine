@@ -157,3 +157,5 @@ The files `Dockerfile` and `docker-compose.yml` run everything: the database, th
 
 Updating later: `git pull && docker compose up -d --build`. Logs: `docker compose logs -f web worker ads`.
 Backups: `docker compose exec -T db pg_dump -U leads leads > backup.sql` (copy it off the server regularly).
+
+**Automatic updates.** Run once on the VPS: `bash /opt/leadengine/scripts/install-auto-update.sh`. After that the server checks GitHub every 5 minutes and installs any new version by itself (your .env and data are kept; if a new version fails to build, the old one keeps running). The dashboard shows the running version. What it did: `tail -n 20 /var/log/leadengine-update.log`.
