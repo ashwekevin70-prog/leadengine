@@ -1,0 +1,36 @@
+// Everything the landing page SAYS lives here, so it can be changed without touching the code.
+// A landing-page test version (Admin > Ads agent > Landing page) replaces only the headline, the line under it and the button.
+export const CONTENT = {
+  eyebrow: 'Free manual by Kevin Ashwe',
+  headline: '23 Signs Your Church Structure or System Is Broken',
+  subhead: 'A free manual for pastors and church leaders. It shows you what is quietly holding a church back, so you know what to fix.',
+  bullets: [
+    '23 warning signs, each explained in plain words',
+    'Starts with: "The church cannot function without you for more than two weeks"',
+    'Check your own church against each sign, then fix what matters most',
+  ],
+  button: 'Send Me The Free Manual',
+  coverAlt: 'Cover of the manual "23 Signs Your Church Structure or System Is Broken" by Kevin Ashwe',
+
+  // "Downloaded by over 10,000 ..." = this number (people who downloaded it through Facebook lead forms before this page existed)
+  // plus everyone who has confirmed through this page since. Rounded down to the hundred.
+  proofBase: 10000,
+  proof: n => `Downloaded by over ${n} pastors and local churches across Africa, Europe and Asia`,
+
+  // Shown under the button to visitors outside Europe (they do not get a tick box).
+  note: brand => `Free. We email you the manual, then occasional ministry resources from ${brand}. Unsubscribe at any time.`,
+  // Visitors in the EU, EEA, UK and Switzerland must tick this box (European privacy law).
+  consent: brand => `I agree to receive emails from ${brand}. I can unsubscribe at any time.`,
+
+  quotesTitle: 'What church leaders say',
+  quotes: [
+    { text: 'Your manual gave language to silent burdens, clarity to hidden dysfunctions, and courage to confront what has long been tolerated.', who: 'Rev. Elisha Nehemiah', where: 'Kenya' },
+    { text: 'Out of all the conferences I\'ve attended and books I\'ve purchased, nobody has ever shared the things like what I\'ve received from you.', who: 'Rev T C', where: 'United States' },
+    { text: 'Some materials can only be fully valued when you have personally experienced the problems they were designed to solve.', who: 'Pst Caleb T', where: 'Ireland' },
+    { text: 'God sent you to me and our church specifically. We are so grateful.', who: 'Pst Okopi', where: 'Nigeria' },
+  ],
+
+  aboutTitle: 'About Kevin Ashwe',
+  about: 'Kevin Ashwe is a senior pastor in Abuja, Nigeria, and the founder of The School of the Local Church. He helps pastors and church leaders build the structures and systems that let a church grow through a trained team, not one person.',
+  closing: 'Find out which of the 23 signs are showing up in your church.',
+};

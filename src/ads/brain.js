@@ -121,9 +121,9 @@ export async function narrate(d) {
 }
 
 const LP_FALLBACK = [
-  { name: 'Benefit first', headline: 'See Your Whole Church on One Page', subhead: 'Get the free starter kit. We email you a confirmation link, and the kit follows.', button: 'Send Me The Free Kit' },
-  { name: 'Team focus', headline: 'Build a Team Around Your Church', subhead: 'A free, practical starter kit for church leaders. Confirm your email and it is yours.', button: 'Get The Free Kit' },
-  { name: 'Short and plain', headline: `Free ${process.env.LEAD_MAGNET_NAME || 'Starter Kit'}`, subhead: 'Enter your details. Click the link we email you. Download your copy.', button: 'Send It To Me' },
+  { name: 'Question', headline: 'Can Your Church Run Without You for Two Weeks?', subhead: 'A free manual with 23 clear signs that a church structure or system needs attention. We email it to you.', button: 'Send Me The Free Manual' },
+  { name: 'Team focus', headline: 'Build a Church That Runs as a Team', subhead: 'Start with a free manual: 23 signs that show where your structure and systems need work.', button: 'Get The Free Manual' },
+  { name: 'Short and plain', headline: `Free: ${process.env.LEAD_MAGNET_NAME || '23 Signs Your Church Structure or System Is Broken'}`, subhead: 'Enter your name and email. Click the link we send you. Download your copy.', button: 'Send It To Me' },
 ];
 export async function writeLandingVariants(n = 3) {
   const fb = LP_FALLBACK.slice(0, n);

@@ -32,3 +32,6 @@ CREATE INDEX IF NOT EXISTS subs_suppressed ON subscribers(suppressed_at) WHERE s
 -- Confirmation reminder (added later): when the one reminder was queued for someone who had not confirmed.
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS reminded_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS subs_pending ON subscribers(created_at) WHERE status='pending';
+-- Confirmation email resends from the check-your-inbox page (added later)
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_sent_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_sends INT DEFAULT 0;

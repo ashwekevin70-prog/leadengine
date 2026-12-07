@@ -6,7 +6,7 @@ import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE } from './mail.js';
-import { tidyName, parseCsv, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems } from './util.js';
+import { tidyName, firstName, parseCsv, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems } from './util.js';
 import { readPurchase } from './purchase.js';
 import { breakerState, resumeBreaker } from './breaker.js';
 import { getReminder, saveReminder, reminderStats, reminderHtml, reminderSubject, LIMITS as REMIND } from './reminder.js';
@@ -14,7 +14,11 @@ import crypto from 'node:crypto';
 import { makeAdsRouter } from './ads/admin.js';
 import { onConfirmed, onPurchase } from './ads/conversions.js';
 import { trackingFields, trackingScripts, readAttribution, hasAttribution } from './ads/tracking.js';
-import { pickLanding } from './ads/landing.js';
+import { pickLanding, variantById } from './ads/landing.js';
+import { renderLanding, renderThanks } from './landing-page.js';
+import { CONTENT } from './landing-content.js';
+import { blockedSet, trackingBlocked } from './ads/util.js';
+import path from 'node:path';
 import { startWatchdog } from './ads/watchdog.js';
 const app = express(), E = process.env, validator = new SnsValidator();
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
@@ -29,16 +33,32 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
   next();
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
-const CONSENT = `I agree to receive emails from ${E.BRAND}. I can unsubscribe at any time.`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
 const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/ads>Ads agent</a></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
-async function detectCountry(req) { // Cloudflare header first, then offline GeoIP database if installed
+async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
   if (!code || ['XX', 'T1'].includes(code)) {
     try { const g = (await import('geoip-lite')).default; code = g.lookup(clientIp(req))?.country; } catch {}
   }
-  try { return code ? regionNames.of(code.toUpperCase()) : ''; } catch { return ''; }
+  return /^[A-Za-z]{2}$/.test(code || '') ? code.toUpperCase() : '';
+}
+async function detectCountry(req) { const code = await detectCode(req); try { return code ? regionNames.of(code) : ''; } catch { return ''; } }
+// Visitors in the EU, EEA, UK and Switzerland must tick the consent box. Everyone else sees a short line under the button.
+const needsTick = (code, typedCountry) => (!!code && blockedSet().has(code)) || trackingBlocked(typedCountry);
+// "Downloaded by over 10,000 ...": the earlier Facebook downloads plus everyone confirmed through this page. Counted every 10 minutes.
+let proofCache = { t: 0, n: CONTENT.proofBase };
+async function proofCount() {
+  if (Date.now() - proofCache.t > 600000) { try { const { rows: [r] } = await q(`SELECT count(*) n FROM subscribers WHERE source='landing' AND confirmed_at IS NOT NULL`); proofCache = { t: Date.now(), n: CONTENT.proofBase + +r.n }; } catch { proofCache.t = Date.now(); } }
+  return proofCache.n;
+}
+// Signed resend links: only the person who just signed up (holding this page) can ask for the email again, for one day.
+const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).update('resend|' + email + '|' + ts).digest('hex').slice(0, 32);
+const confirmSubject = () => `Confirm your email to get your free ${E.LEAD_MAGNET_NAME}`;
+const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
+async function sendConfirm(s, first) {
+  const link = `${SITE}/confirm/${s.token}`;
+  await send(s.email, confirmSubject(), `<p>Hi ${esc(first || 'Friend')},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`, s.token);
 }
 // Tokens are compared as uuid (uses the index); anything that is not a uuid is simply not found.
 const subByToken = t => isUuid(t) ? q('SELECT * FROM subscribers WHERE token=$1', [t]).then(r => r.rows[0]).catch(() => null) : Promise.resolve(null);
@@ -46,10 +66,15 @@ const hits = new Map();
 const limited = ip => { const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > 8; };
 setInterval(() => hits.clear(), 3600e3);
 
-app.get('/', async (req, r) => { const guess = await detectCountry(req), lp = await pickLanding(req, r); r.set('Cache-Control', 'private, no-store'); r.send(page(`<h1>${esc(lp.headline)}</h1><p style="font-size:18px">${esc(lp.subhead)}</p>
-<form method=post action=/subscribe><label>Name</label><input name=name required autocomplete=name><label>Email</label><input name=email type=email required autocomplete=email><label>Country</label><input name=country required autocomplete=country-name value="${esc(guess)}">
-<input class=hp name=website tabindex=-1 autocomplete=off>${trackingFields(req)}<input type=hidden name=lpv value="${lp.id ?? ''}">${E.TURNSTILE_SITE ? `<div class=cf-turnstile data-sitekey="${E.TURNSTILE_SITE}"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async></script>` : ''}
-<div class=c><input type=checkbox name=consent required style="width:auto"><span>${esc(CONSENT)}</span></div><button>${esc(lp.button)}</button></form><p style="font:12px Arial"><a href=/privacy>Privacy</a></p>${trackingScripts(req)}`)); });
+app.use('/static', express.static(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public'), { maxAge: '30d', immutable: true }));
+async function landing(req, res, { lp, values, error, status = 200 } = {}) {
+  const code = await detectCode(req), country = code ? (() => { try { return regionNames.of(code); } catch { return ''; } })() : '';
+  lp = lp || await pickLanding(req, res);
+  res.set('Cache-Control', 'private, no-store');
+  res.status(status).send(renderLanding({ lp, content: CONTENT, brand: E.BRAND, address: E.ADDRESS, proofCount: await proofCount(), country, eu: needsTick(code, values?.country), values, error,
+    tracking: { fields: trackingFields(req), scripts: trackingScripts(req) }, turnstileSite: E.TURNSTILE_SITE }));
+}
+app.get('/', (req, res) => landing(req, res));
 app.get('/privacy', (_, r) => r.send(page(`<h2>Privacy</h2><p>We collect your name, email and country (we guess your country from your IP address and you can change it) to deliver your free resource and send ministry emails. We never sell your data. You can unsubscribe in one click from any email, or email ${esc(E.REPLY_TO)} to have your data deleted or exported. To see, download or delete your data, <a href=/data>use this page</a>. Replace this text with your lawyer-reviewed policy.</p>`)));
 
 // Someone already on the list who signs up again from an ad: their name is only changed while they are still pending (so a stranger
@@ -59,24 +84,46 @@ const FRESH = `subscribers.utm_campaign IS NULL AND subscribers.fbclid IS NULL A
 const UPSERT_SET = [`name=CASE WHEN subscribers.status='pending' THEN EXCLUDED.name ELSE subscribers.name END`,
   ...[...ATTR_COLS, 'attributed_at'].map(k => `${k}=CASE WHEN ${FRESH} THEN EXCLUDED.${k} ELSE subscribers.${k} END`)].join(',');
 app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res) => {
-  const b = req.body, ip = clientIp(req), name = tidyName(b.name).slice(0, 80), email = String(b.email || '').trim().toLowerCase(), country = String(b.country || '').trim().slice(0, 60);
-  const at = readAttribution(b, req), fail = m => res.status(400).send(page(`<p>${esc(m)} <a href=/>Go back</a></p>`));
-  if (b.website) return res.send(page('<p>Check your inbox.</p>')); // honeypot
-  if (limited(ip)) return res.status(429).send('Too many attempts');
-  if (!name || !country || !b.consent || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please complete every field with a valid email.');
-  { const dom = email.split('@')[1]; if (TYPOS[dom]) return fail(`Did you mean ${email.split('@')[0]}@${TYPOS[dom]}?`); if (DISPOSABLE.has(dom)) return fail('Please use a permanent email address.'); }
+  const b = req.body, ip = clientIp(req), name = tidyName(b.name).slice(0, 80), code = await detectCode(req);
+  let email = String(b.email || '').trim().toLowerCase(), country = String(b.country || '').trim().slice(0, 60) || await detectCountry(req);
+  const at = readAttribution(b, req), tick = needsTick(code, country);
+  // Any problem: show the same page again with what they typed still filled in, and the problem above the form.
+  const values = () => ({ name, email, country, consent: !!b.consent });
+  const fail = async (m, status = 400) => landing(req, res, { lp: await variantById(b.lpf || b.lpv, !!b.lpf), values: values(), error: m, status });
+  if (b.website) return res.send(thanks(email || 'your address')); // honeypot: bots see the normal page and nothing happens
+  if (limited(ip)) return fail('Too many attempts from your connection. Please try again in an hour.', 429);
+  if (!name) return fail('Please enter your first name.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please enter a valid email address, for example name@gmail.com.');
+  if (!country) return fail('Please enter your country.');
+  if (tick && !b.consent) return fail('Please tick the box to agree to receive emails, so we can send you the manual.');
+  { const [lp, dom] = email.split('@');
+    if (TYPOS[dom]) { email = lp + '@' + TYPOS[dom]; return fail(`Did you mean ${email}? We have corrected it below. Press the button again to continue.`); }
+    if (DISPOSABLE.has(dom)) return fail('Please use a permanent email address. Temporary addresses stop working before the manual arrives.'); }
   if (E.TURNSTILE_SECRET) {
-    const v = await (await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret: E.TURNSTILE_SECRET, response: b['cf-turnstile-response'] || '', remoteip: ip }) })).json();
-    if (!v.success) return fail('Bot check failed.');
+    const v = await (await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret: E.TURNSTILE_SECRET, response: b['cf-turnstile-response'] || '', remoteip: ip }) })).json().catch(() => ({}));
+    if (!v.success) return fail('The security check did not complete. Please press the button again.');
   }
-  try { if (!(await dns.resolveMx(email.split('@')[1])).length) throw 0; } catch { return fail('That email domain cannot receive mail. Please check for typos.'); }
+  try { if (!(await dns.resolveMx(email.split('@')[1])).length) throw 0; } catch { return fail(`We cannot send email to ${email}. Please check the part after the @ for a typo.`); }
+  const consentText = tick ? CONTENT.consent(E.BRAND) : 'Shown under the button: ' + CONTENT.note(E.BRAND);
   const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,${ATTR_COLS.join(',')},lp_variant,attributed_at) VALUES($1,$2,$3,$4,$5,'landing',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
-   ON CONFLICT(email) DO UPDATE SET ${UPSERT_SET} RETURNING *`, [email, name, country, CONSENT, ip, ...ATTR_COLS.map(k => at[k]), /^\d{1,6}$/.test(String(b.lpv || '')) ? +b.lpv : null, hasAttribution(at) ? new Date() : null]);
+   ON CONFLICT(email) DO UPDATE SET ${UPSERT_SET} RETURNING *`, [email, name, country, consentText, ip, ...ATTR_COLS.map(k => at[k]), /^\d{1,6}$/.test(String(b.lpv || '')) ? +b.lpv : null, hasAttribution(at) ? new Date() : null]);
   if (s.status === 'pending' || s.status === 'subscribed') {
-    const link = `${SITE}/confirm/${s.token}`;
-    await send(email, `Confirm your email to get your free ${E.LEAD_MAGNET_NAME}`, `<p>Hi ${esc(name.split(' ')[0])},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p>`, s.token).catch(console.error);
+    await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
+    await sendConfirm(s, name.split(' ')[0]).catch(console.error);
   }
-  res.send(page('<h2>Almost done!</h2><p style="font-size:18px">Check your inbox for a confirmation email. If you do not see it, check spam or promotions.</p>'));
+  res.send(thanks(email));
+});
+// "Send the email again" on the check-your-inbox page: signed, only for people still unconfirmed, at most 3 extra times, 2 minutes apart.
+app.post('/resend', express.urlencoded({ extended: false }), async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase(), ts = String(req.body.ts || '');
+  if (!/^\d{13}$/.test(ts) || Date.now() - +ts > 864e5 || !safeEqual(resendSig(email, ts), req.body.sig)) return res.status(400).send(thanks(email, { err: 'This page has expired. Please sign up again on the main page.' }));
+  if (limited(clientIp(req))) return res.status(429).send(thanks(email, { err: 'Too many attempts. Please try again in an hour.' }));
+  const { rows: [s] } = await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE email=$1 AND status='pending'
+    AND coalesce(confirm_sends,0) < 4 AND (confirm_sent_at IS NULL OR confirm_sent_at < now() - interval '2 minutes') RETURNING *`, [email]);
+  if (s) { try { await sendConfirm(s, firstName(s.name)); } catch (e) { console.error(e); return res.send(thanks(email, { err: 'We could not send it just now. Please try again in a few minutes.' })); } return res.send(thanks(email, { ok: 'Sent again. Please check your inbox, Promotions and Spam.' })); }
+  const { rows: [x] } = await q('SELECT status, confirm_sends FROM subscribers WHERE email=$1', [email]);
+  const why = x?.status === 'subscribed' ? 'This email address is already confirmed. Check your inbox for the manual.' : x && +x.confirm_sends >= 4 ? 'We have already sent it several times. Please check Promotions and Spam, or sign up with a different address.' : 'We just sent it. Please wait two minutes before asking again.';
+  res.send(thanks(email, { ok: why }));
 });
 
 app.get('/confirm/:t', async (req, res) => {

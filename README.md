@@ -122,3 +122,14 @@ Many people never click the confirmation link: the email lands in spam or promot
 - It goes through the normal email queue, so it respects your SES limits and the circuit breaker.
 - Edit it at Admin > Drip sequence (top box): on or off, how many hours to wait (6 to 72), subject and text, and send yourself a test. The confirm button is always added, so it cannot be removed by mistake.
 - The dashboard and the Drip sequence page show how many reminders were sent and how many people confirmed after receiving one.
+
+## 12. New landing page (new)
+Run `npm run migrate` again (adds two columns). Set `LEAD_MAGNET_NAME=23 Signs Your Church Structure or System Is Broken` in `.env`. Then restart.
+- **What it shows:** the manual cover, three points about what is inside, the form, the "Downloaded by over 10,000" line, four quotes from pastors, a short section about Kevin with his photo, and a second button at the bottom.
+- **Change the words** in `src/landing-content.js`. The images are in `public/`.
+- **Short form:** first name and email. The country is filled in from the visitor's location, with a "change" link. If the location is unknown, a country box is shown.
+- **Tick box only where the law needs it.** Visitors in the EU, EEA, UK and Switzerland (or anyone who types one of those countries) must tick the box. Everyone else sees a short note under the button instead. The wording each person saw is saved with their signup.
+- **Mistakes are fixed on the same page.** The name and email stay filled in. Common typos like gmial.com are corrected, and the visitor is asked to press the button again.
+- **The proof number** is 10,000 plus everyone who confirmed through this page, rounded down to the hundred. It updates every 10 minutes.
+- **Check your email page:** a button that opens Gmail, Yahoo, Outlook or iCloud, tips for finding the email, a "send it again" button (up to 4 sends, 2 minutes apart) and a link to fix a wrong address.
+- **Match a page to an ad.** Each landing page version has its own link (Admin > Ads agent > Landing page), for example `/?v=3`. Use it as the ad's website link so the page repeats the ad's promise. Visits from these links are not counted in the A/B test, so the test stays fair.
