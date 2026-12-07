@@ -3,11 +3,11 @@
 export const CONTENT = {
   eyebrow: 'Free manual by Kevin Ashwe',
   headline: '23 Signs Your Church Structure or System Is Broken',
-  subhead: 'A free manual for pastors and church leaders. It shows you what is quietly holding a church back, so you know what to fix.',
+  subhead: 'A free manual for pastors and church leaders. Use it as a mirror to see what is quietly holding a church back. Because what you cannot see, you cannot fix.',
   bullets: [
-    '23 warning signs, each explained in plain words',
     'Starts with: "The church cannot function without you for more than two weeks"',
-    'Check your own church against each sign, then fix what matters most',
+    'Covers leaders, money, visitors, conflict, planning, records and succession',
+    'Each sign shows what it looks like in a real church, so you can spot it in yours',
   ],
   button: 'Send Me The Free Manual',
   coverAlt: 'Cover of the manual "23 Signs Your Church Structure or System Is Broken" by Kevin Ashwe',
@@ -34,6 +34,6 @@ export const CONTENT = {
   ],
 
   aboutTitle: 'About Kevin Ashwe',
-  about: 'Kevin Ashwe is a senior pastor in Abuja, Nigeria, and the founder of The School of the Local Church. He helps pastors and church leaders build the structures and systems that let a church grow through a trained team, not one person.',
+  about: 'Kevin Ashwe is the senior pastor of WORDLife Assembly in Abuja, Nigeria, where he pastors with his wife, Franca. He is the Director of The School of the Local Church and is known for training church leaders and workers across Nigeria and Africa. His books and training resources are used in Bible colleges and churches far and wide.',
   closing: 'Find out which of the 23 signs are showing up in your church.',
 };

@@ -12,9 +12,9 @@ If not, do not try to read it all at once. Start with sign number 1:
 
 "The church cannot function without you for more than two weeks."
 
-Be honest with yourself. If you travelled or fell sick for two weeks, what would stop? Who would make the decisions? Who would open the doors?
+Be honest with yourself. If you travelled or fell sick for two weeks, what would stop? Would follow-up stop? Would the leaders still make decisions?
 
-That one question tells you a lot about your structure.
+As I say in the introduction, use the manual as a mirror. Not to judge yourself harshly, but to see clearly. Because what you cannot see, you cannot fix.
 
 Reply and tell me what you found. I read every reply.
 
@@ -46,6 +46,8 @@ Here is a simple way to begin:
 2. For each one, ask: who, apart from me, could carry this with some training?
 3. Write down how the task should be done, step by step, so it does not live only in your head.
 
+That third step matters more than it looks. Remember sign 14: "Nothing in the Church Is Documented." When everything lives in the pastor's head, every question ends with "Ask Pastor." 
+
 A church grows when its work is shared by a trained team, not carried by one person. Structure is simply how you make that happen.
 
 Which three did you choose? Hit reply and tell me.
@@ -59,12 +61,20 @@ The manual shows you what is broken. Fixing it means putting real structure in p
 
 Building all of that from scratch takes years. I know, because I did it.
 
-So I put everything I use into one bundle: the Efficient Church Structure and System Bundle. Pastors in Nigeria, Ghana, Kenya, South Africa, Ireland and the United States are already using it.
+So I put everything I use into one bundle: the Efficient Church Structure and System Bundle. It has helped hundreds of ministries, and it is now updated. Inside you get:
+
+- A done-for-you church structure for all departments, from organogram to department functions
+- Standard operating procedures for every department: ushers, choir, media, children, follow-up, finance and more
+- A training manual for your workers and a code of conduct for your leaders
+- A follow-up and discipleship manual to keep the visitors who come
+- Checklists for every department and over 28 ready-to-use templates
 
 Pst Caleb from Ireland said it well: "Some materials can only be fully valued when you have personally experienced the problems they were designed to solve."
 
-If the 23 signs showed you some of those problems, you can see what is inside here:
-https://theschoolofthelocalchurch.com
+If the 23 signs showed you some of those problems, you can get the bundle here:
+https://kevinashwe.selar.com/016120o510
+
+If the materials do not add value to your ministry after you apply them, you can ask for a refund.
 
 Blessings,
 Kevin$$),
@@ -78,7 +88,9 @@ Apostle Thabo Tukela from South Africa wrote to me:
 Maybe you have been searching too. If so, you do not need to keep building everything alone.
 
 The Efficient Church Structure and System Bundle gives you the roles, systems and training materials in one place, ready to use with your team:
-https://theschoolofthelocalchurch.com
+https://kevinashwe.selar.com/016120o510
+
+Questions about the bundle? Message us on WhatsApp: +2348062226124.
 
 And if now is not the right time, that is fine. Just reply and tell me your biggest church challenge right now. I will point you to the most helpful thing I have.
 
