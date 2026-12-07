@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# One-step setup on the VPS. From the leadengine folder run:  bash scripts/vps-setup.sh
+# Safe to run again: it keeps your existing settings and data.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+command -v docker >/dev/null || { echo "Docker is not installed on this VPS. In hPanel: VPS > OS & Panel > Operating system > choose 'Ubuntu with Docker'."; exit 1; }
+docker compose version >/dev/null 2>&1 || { echo "Docker Compose is missing. Run: apt-get update && apt-get install -y docker-compose-plugin"; exit 1; }
+rnd() { openssl rand -hex 24 2>/dev/null || head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+setkv() { local v; v=$(printf '%s' "$2" | sed 's/[&|\\]/\\&/g'); grep -q "^$1=" .env && sed -i "s|^$1=.*|$1=$v|" .env || echo "$1=$2" >> .env; }
+
+if [ ! -f .env ]; then
+  cp .env.example .env
+  setkv CLICK_SECRET "$(rnd)"; setkv DB_PASSWORD "$(rnd)"; setkv WEBHOOK_SECRET "$(rnd)"
+  while :; do
+    read -rsp "Choose a password for the admin area (at least 12 characters, it will not show as you type): " p; echo
+    [ ${#p} -ge 12 ] && break; echo "Too short, try again."
+  done
+  setkv ADMIN_PASS "$p"
+  echo "Settings file created (.env). The Amazon email keys are added later."
+fi
+
+echo "Building and starting Lead Engine. The first time takes a few minutes..."
+docker compose up -d --build || { echo "Start failed. Send a screenshot of the lines above."; exit 1; }
+
+# Load the follow-up emails the first time only (while the placeholder emails are still there).
+n=$(docker compose exec -T db psql -U leads -d leads -Atc "SELECT count(*) FROM sequence_steps WHERE body LIKE '%Edit this follow-up%'" 2>/dev/null || echo 0)
+if [ "${n:-0}" -gt 0 ]; then docker compose exec -T db psql -U leads -d leads -q < sequence-starter.sql && echo "Follow-up emails loaded."; fi
+
+sleep 5
+docker compose ps --format 'table {{.Service}}\t{{.Status}}'
+if curl -fsS http://127.0.0.1:3100/health >/dev/null 2>&1; then echo "OK: Lead Engine is running on this VPS."; else echo "Lead Engine is not answering yet. Run: docker compose logs web"; fi
+
+echo; echo "===== Please send Claude a screenshot from here down ====="
+echo "Web ports in use:"; (ss -tlnp 2>/dev/null | grep -E ':(80|443) ') || echo "  nothing is using ports 80 and 443"
+echo "Running containers:"; docker ps --format '  {{.Names}} | {{.Image}} | {{.Ports}}'
+command -v caddy >/dev/null && echo "Caddy is installed: $(caddy version | cut -d' ' -f1)" || echo "Caddy is not installed on the VPS itself"

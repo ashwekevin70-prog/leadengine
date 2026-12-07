@@ -139,9 +139,9 @@ Run `npm run migrate` again (adds two columns). Set `LEAD_MAGNET_NAME=23 Signs Y
 The files `Dockerfile` and `docker-compose.yml` run everything: the database, the web page, the email worker and the ads worker. They restart by themselves after a crash or a reboot.
 1. On the VPS: `git clone` this repository, then `cd leadengine`.
 2. `cp .env.example .env` and fill it in. Set `DB_PASSWORD` to a long random password (`openssl rand -hex 24`). Leave `DATABASE_URL` as it is; Docker sets it.
-3. `docker compose up -d --build`. The database tables are created automatically.
+3. `docker compose up -d --build`. The database tables are created automatically. Or do steps 2 to 4 in one go: `bash scripts/vps-setup.sh`
 4. Load the follow-up emails once: `docker compose exec -T db psql -U leads -d leads < sequence-starter.sql`
-5. Point the domain at the app with Caddy: `kevinashwe.com { reverse_proxy localhost:3000 }` (Caddy installed on the VPS), or `reverse_proxy leadengine-web:3000` if Caddy runs in Docker (then join its network, see the comments in docker-compose.yml).
+5. Point the domain at the app with Caddy: `kevinashwe.com { reverse_proxy localhost:3100 }` (Caddy installed on the VPS), or `reverse_proxy leadengine-web:3000` if Caddy runs in Docker (then join its network, see the comments in docker-compose.yml).
 6. Check: `docker compose ps` shows everything Up, and https://kevinashwe.com/health says ok.
 
 Updating later: `git pull && docker compose up -d --build`. Logs: `docker compose logs -f web worker ads`.

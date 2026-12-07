@@ -42,9 +42,10 @@ services:
     restart: unless-stopped
     depends_on:
       migrate: { condition: service_completed_successfully }
-    # Only reachable from the VPS itself. Caddy forwards the public web address here.
+    # Only reachable from the VPS itself, on port 3100 (so it cannot clash with another app on 3000).
+    # Caddy forwards the public web address here.
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3100:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
