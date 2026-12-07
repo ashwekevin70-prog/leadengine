@@ -11,7 +11,7 @@ test('landing page: two boxes, country pre-filled but changeable, no tick box ou
   assert.match(h, /Country: <b>Nigeria<\/b> <u>change<\/u>/); assert.match(h, /name=country autocomplete=country-name value="Nigeria"/);
   assert.ok(!h.includes('type=checkbox')); assert.match(h, /Unsubscribe at any time/);
   assert.match(h, /Downloaded by over 10,400 pastors/);
-  assert.match(h, /\/static\/cover\.webp/); assert.match(h, /Rev\. Elisha Nehemiah, Kenya/); assert.match(h, /About Kevin Ashwe/);
+  assert.match(h, /\/static\/cover\.webp/); assert.match(h, /Rev\. Elisha Nehemiah, Hope Assembly, KAG Church, Kenya/); assert.match(h, /About Kevin Ashwe/);
 });
 
 test('landing page: Europe gets the tick box and no "under the button" note', () => {

@@ -43,7 +43,7 @@ blockquote p{margin:0 0 8px}blockquote footer{font:700 13.5px Arial,sans-serif;c
 @media (min-width:820px){
  .w{padding:36px 24px 40px}.hero{grid-template-columns:1.15fr 1fr;gap:36px;align-items:start}
  h1{font-size:40px}.sub{font-size:18px}.offer{margin-top:22px;gap:20px}.offer picture{flex-basis:190px}.offer img{width:190px}.offer ul{font-size:16px}
- .card{padding:26px;position:sticky;top:20px}.quotes{grid-template-columns:1fr 1fr}.narrow{max-width:720px;margin-left:auto;margin-right:auto}section{margin-top:56px}
+ .card{padding:26px;position:sticky;top:20px}.quotes{grid-template-columns:1fr 1fr}.quotes blockquote:last-child:nth-child(odd){grid-column:1/-1}.narrow{max-width:720px;margin-left:auto;margin-right:auto}section{margin-top:56px}
 }`;
 
 export const shell = (title, body, extraHead = '') => `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
