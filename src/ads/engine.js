@@ -47,16 +47,20 @@ export function accountWarnings(accounts) { // problems that make numbers wrong,
 }
 
 // 2. CONTEXT: platform numbers + real funnel numbers, per ad and per budget holder ----------------------------
+// Signups, confirmed, engaged, downloaded and buyers per platform, campaign and ad, for people who came from an ad in a date range.
+const FUNNEL = `SELECT CASE WHEN lower(utm_source) IN ('google','youtube','yt','adwords') THEN 'google' ELSE 'meta' END platform, utm_campaign camp, utm_content ad,
+         count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed, count(*) FILTER (WHERE last_engaged_at IS NOT NULL) engaged, count(*) FILTER (WHERE downloaded_at IS NOT NULL) downloaded, count(*) FILTER (WHERE 'customer' = ANY(tags)) buyers
+       FROM subscribers WHERE utm_campaign IS NOT NULL AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $2::date + 1
+         AND lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig','google','youtube','yt','adwords') GROUP BY 1,2,3`;
 export async function buildContext(S, now = new Date()) {
-  const to = ymd(addDays(now, -1)), from = ymd(addDays(now, -S.lookback)), pto = ymd(addDays(now, -S.lookback - 1)), pfrom = ymd(addDays(now, -2 * S.lookback)), today = ymd(now);
-  const [ents, cur, prev, fun, td, gl] = await Promise.all([
+  const to = ymd(addDays(now, -1)), from = ymd(addDays(now, -S.lookback)), lfrom = ymd(addDays(now, -30)), pto = ymd(addDays(now, -S.lookback - 1)), pfrom = ymd(addDays(now, -2 * S.lookback)), today = ymd(now);
+  const [ents, cur, prev, fun, life, lfun, td, gl] = await Promise.all([
     q(`SELECT * FROM ad_entities WHERE status <> 'GONE'`),
     q(`SELECT platform, ad_ext, sum(spend) spend, sum(impressions) imp, sum(clicks) clicks, sum(platform_leads) leads, sum(platform_sales) sales, max(frequency) freq FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [from, to]),
     q(`SELECT platform, ad_ext, sum(impressions) imp, sum(clicks) clicks FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [pfrom, pto]),
-    q(`SELECT CASE WHEN lower(utm_source) IN ('google','youtube','yt','adwords') THEN 'google' ELSE 'meta' END platform, utm_campaign camp, utm_content ad,
-         count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed, count(*) FILTER (WHERE last_engaged_at IS NOT NULL) engaged, count(*) FILTER (WHERE 'customer' = ANY(tags)) buyers
-       FROM subscribers WHERE utm_campaign IS NOT NULL AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $2::date + 1
-         AND lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig','google','youtube','yt','adwords') GROUP BY 1,2,3`, [from, to]),
+    q(FUNNEL, [from, to]),
+    q(`SELECT platform, ad_ext, sum(spend) spend, sum(platform_sales) sales FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [lfrom, to]),
+    q(FUNNEL, [lfrom, to]),
     q(`SELECT coalesce(sum(spend),0) s FROM ad_metrics WHERE dim='ad' AND day=$1`, [today]),
     q(`SELECT ext_id, goal FROM ad_campaigns WHERE ext_id IS NOT NULL`),
   ]);
@@ -65,19 +69,24 @@ export async function buildContext(S, now = new Date()) {
   const C = idx(cur.rows, r => `${r.platform}:${r.ad_ext}`), P = idx(prev.rows, r => `${r.platform}:${r.ad_ext}`);
   const fAd = new Map(), fCamp = new Map(), ftot = {};
   for (const r of fun.rows) {
-    for (const [m, k] of [[fAd, `${r.platform}:${r.ad}`], [fCamp, `${r.platform}:${r.camp}`]]) { const o = m.get(k) || { signups: 0, confirmed: 0, engaged: 0, buyers: 0 }; for (const f of Object.keys(o)) o[f] += num(r[f]); m.set(k, o); }
+    for (const [m, k] of [[fAd, `${r.platform}:${r.ad}`], [fCamp, `${r.platform}:${r.camp}`]]) { const o = m.get(k) || { signups: 0, confirmed: 0, engaged: 0, downloaded: 0, buyers: 0 }; for (const f of Object.keys(o)) o[f] += num(r[f]); m.set(k, o); }
     ftot[r.platform] = (ftot[r.platform] || 0) + num(r.signups);
   }
+  const LM = idx(life.rows, r => `${r.platform}:${r.ad_ext}`), LF = new Map(), LC = new Map();
+  for (const r of lfun.rows) for (const [m, k] of [[LF, `${r.platform}:${r.ad}`], [LC, `${r.platform}:${r.camp}`]]) { const o = m.get(k) || { confirmed: 0 }; o.confirmed += num(r.confirmed); m.set(k, o); }
   const ads = ents.rows.filter(e => e.kind === 'ad').map(e => {
     const m = C.get(key(e)) || {}, p = P.get(key(e)) || {}, f = fAd.get(key(e)) || {}, imp = num(m.imp), pimp = num(p.imp);
     return { platform: e.platform, ext: e.ext_id, name: e.name, status: e.status, campaign_ext: e.campaign_ext, holder_ext: e.holder_ext, countries: e.countries || [], spend: num(m.spend), impressions: imp, clicks: num(m.clicks), platform_leads: num(m.leads), sales: num(m.sales), goal: goals.get(e.campaign_ext) || 'leads',
-      signups: num(f.signups), confirmed: num(f.confirmed), engaged: num(f.engaged), buyers: num(f.buyers), frequency: num(m.freq), ctr: imp ? num(m.clicks) / imp : 0, prev_ctr: pimp ? num(p.clicks) / pimp : 0 };
+      signups: num(f.signups), confirmed: num(f.confirmed), engaged: num(f.engaged), downloaded: num(f.downloaded), buyers: num(f.buyers),
+      creative: e.extra?.creative || null, life: { spend: num(LM.get(key(e))?.spend), sales: num(LM.get(key(e))?.sales), confirmed: num(LF.get(key(e))?.confirmed) }, frequency: num(m.freq), ctr: imp ? num(m.clicks) / imp : 0, prev_ctr: pimp ? num(p.clicks) / pimp : 0 };
   });
   const holderKeys = new Set(ads.filter(a => a.holder_ext).map(a => `${a.platform}:${a.holder_ext}`));
   const holders = ents.rows.filter(e => e.kind !== 'ad' && holderKeys.has(key(e))).map(e => {
     const mine = ads.filter(a => a.platform === e.platform && a.holder_ext === e.ext_id), s = f => mine.reduce((t, a) => t + a[f], 0);
     const camp = e.platform === 'google' ? fCamp.get(`google:${e.ext_id}`) : null, h = { platform: e.platform, kind: e.kind, ext: e.ext_id, name: e.name, status: e.status, daily_budget: num(e.daily_budget), countries: e.countries || [], shared: !!e.extra?.shared, goal: goals.get(e.campaign_ext) || 'leads', sales: s('sales'),
-      spend: s('spend'), signups: camp ? camp.signups : s('signups'), confirmed: camp ? camp.confirmed : s('confirmed'), buyers: camp ? camp.buyers : s('buyers') };
+      spend: s('spend'), signups: camp ? camp.signups : s('signups'), confirmed: camp ? camp.confirmed : s('confirmed'), downloaded: camp ? camp.downloaded : s('downloaded'), buyers: camp ? camp.buyers : s('buyers') };
+    const lc = e.platform === 'google' ? LC.get(`google:${e.ext_id}`) : null;
+    h.life = { spend: mine.reduce((t, a) => t + a.life.spend, 0), sales: mine.reduce((t, a) => t + a.life.sales, 0), confirmed: lc ? lc.confirmed : mine.reduce((t, a) => t + a.life.confirmed, 0) };
     const adSum = s('confirmed'); // if few signups can be matched to an individual ad, ad-level pauses are not trusted
     mine.forEach(a => { a.attributed = h.confirmed === 0 || adSum >= 0.6 * h.confirmed; });
     return h;

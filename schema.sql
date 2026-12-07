@@ -35,3 +35,6 @@ CREATE INDEX IF NOT EXISTS subs_pending ON subscribers(created_at) WHERE status=
 -- Confirmation email resends from the check-your-inbox page (added later)
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_sent_at TIMESTAMPTZ;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_sends INT DEFAULT 0;
+-- Who actually downloads the manual (added later): the best early sign of a real, interested lead.
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS downloaded_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS downloads INT DEFAULT 0;

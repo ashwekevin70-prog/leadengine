@@ -7,12 +7,14 @@ export const FIELDS = [
   ['target_cpa', 'Target cost per sale (sales campaigns)', 'What you are happy to pay to win one paying customer. Used only for sales campaigns.'],
   ['max_increase_pct', 'Biggest budget increase at once (%)', 'Small steps keep the platform learning stable. 20 is safe.'],
   ['auto_scale', 'Let the agent raise budgets without asking (1 = yes, 0 = ask me)', 'Even when 1, it never passes the daily cap or the increase limit.'],
-  ['kill_x', 'Pause an ad after it spends this many times the target with no results', 'Example: 3 means pause after spending 3x your target with 0 confirmed subscribers.'],
-  ['pause_x', 'Pause an ad if its cost is this many times the target', 'Checked only after the spend above.'],
-  ['scale_x', 'Raise budget when cost is below this share of the target', 'Example: 0.7 means cost at or under 70% of target.'],
+  ['min_judge_x', 'Spend before judging an ad (times the target)', 'Example: 2 means an ad is never paused before it has spent 2x your target. Copies of the same ad in different ad sets count together.'],
+  ['pause_margin', 'Pause an ad when its real cost is likely above this many times the target', '1.2 means: pause ads that cost at least 20% more than the target. The agent judges each ad on everything since it started (up to 30 days).'],
+  ['pause_conf', 'How sure the agent must be before pausing (0.9 to 0.999)', '0.98 means 98% sure. Higher pauses fewer good ads by mistake but takes longer to stop bad ones. Tested: with 0.98, about 1 in 25 ads that are exactly on target gets paused, against more than half with the old fixed rule.'],
+  ['scale_conf', 'How sure the agent must be before raising a budget (0.5 to 0.99)', '0.8 means 80% sure the ad set costs less than the target.'],
   ['min_conf', 'Confirmed subscribers needed before raising a budget', 'Stops the agent scaling on luck.'],
   ['judge_x', 'Spend (times target) before judging click-through rate', ''],
   ['low_ctr', 'Lowest acceptable click-through rate (%)', 'Ads below this after 2,000 views are paused.'],
+  ['min_download_rate', 'Lowest healthy download rate (0 to 1)', 'Share of confirmed subscribers who download the manual. Below this the agent flags the ad set.'],
   ['min_confirm_rate', 'Lowest healthy confirmation rate (0 to 1)', 'Below this the agent flags the traffic as poor quality.'],
   ['lookback', 'Days of results the agent looks at', 'It always ignores today, because confirmations arrive with a delay.'],
   ['cooldown_hours', 'Hours between budget changes on the same ad set', 'Protects the learning phase.'],
@@ -23,7 +25,7 @@ export const FIELDS = [
 ];
 export const DEFAULTS = {
   mode: 'dry_run', paused: '0', daily_cap: '30', target_cpl: '3', target_cpa: '25', target_cpl_country: '{}', max_increase_pct: '20', auto_scale: '0',
-  kill_x: '3', pause_x: '2.2', scale_x: '0.7', min_conf: '5', judge_x: '1.5', low_ctr: '0.5', min_confirm_rate: '0.35',
+  min_judge_x: '2', pause_margin: '1.2', pause_conf: '0.98', scale_conf: '0.8', min_download_rate: '0.3', min_conf: '5', judge_x: '1.5', low_ctr: '0.5', min_confirm_rate: '0.35',
   lookback: '7', cooldown_hours: '72', max_actions_day: '10', overspend_x: '1.8', report_hour: '7', report_to: '', knowledge: '',
 };
 export async function getSettings() {
@@ -38,8 +40,10 @@ export function typed(m) {
   return {
     mode: m.mode === 'live' ? 'live' : 'dry_run', paused: m.paused === '1', auto_scale: m.auto_scale === '1',
     daily_cap: n(m.daily_cap, 30), target_cpl: Math.max(0.01, n(m.target_cpl, 3)), target_cpa: Math.max(0.01, n(m.target_cpa, 25)), countryTargets: ct,
-    max_increase_pct: Math.min(100, Math.max(1, n(m.max_increase_pct, 20))), kill_x: n(m.kill_x, 3), pause_x: n(m.pause_x, 2.2),
-    scale_x: n(m.scale_x, 0.7), min_conf: n(m.min_conf, 5), judge_x: n(m.judge_x, 1.5), low_ctr: n(m.low_ctr, 0.5),
+    max_increase_pct: Math.min(100, Math.max(1, n(m.max_increase_pct, 20))),
+    min_judge_x: Math.min(10, Math.max(0.5, n(m.min_judge_x, 2))), pause_margin: Math.min(5, Math.max(1, n(m.pause_margin, 1.2))),
+    pause_conf: Math.min(0.999, Math.max(0.9, n(m.pause_conf, 0.98))), scale_conf: Math.min(0.99, Math.max(0.5, n(m.scale_conf, 0.8))),
+    min_download_rate: Math.min(1, Math.max(0, n(m.min_download_rate, 0.3))), min_conf: n(m.min_conf, 5), judge_x: n(m.judge_x, 1.5), low_ctr: n(m.low_ctr, 0.5),
     min_confirm_rate: n(m.min_confirm_rate, 0.35), lookback: Math.min(30, Math.max(3, n(m.lookback, 7))), cooldown_hours: n(m.cooldown_hours, 72),
     max_actions_day: n(m.max_actions_day, 10), overspend_x: Math.max(OVERSPEND_FLOOR, n(m.overspend_x, 1.8)), report_hour: n(m.report_hour, 7), report_to: m.report_to || '',
   };

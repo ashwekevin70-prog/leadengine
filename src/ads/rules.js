@@ -9,40 +9,76 @@ export const targetFor = (countries, S) => {
 const act = (kind, platform, target_kind, t, reason, params = {}) => ({ kind, platform, target_kind, target_ext: t.ext, target_name: t.name, reason, params });
 const x = (n, t) => (n / t).toFixed(1) + 'x';
 
+// How sure can we be about an ad's real cost? Results per unit of spend follow a Gamma-Poisson model, starting from a
+// mild belief worth one result at the target t. chanceAbove = the chance that the real cost per result is above `limit`.
+// (Exact for whole numbers of results, computed in log space so large numbers stay accurate.)
+export function chanceAbove(spend, res, limit, t = limit) {
+  const a = 1 + Math.max(0, Math.floor(res)), x = (t + Math.max(0, spend)) / limit;
+  let lt = -x, ls = lt; // log of each Poisson term, and log of their running sum
+  for (let k = 1; k < a; k++) { lt += Math.log(x / k); ls = Math.max(ls, lt) + Math.log1p(Math.exp(-Math.abs(ls - lt))); }
+  return Math.min(1, Math.max(0, 1 - Math.exp(ls)));
+}
+const pct = p => Math.min(99, Math.floor(p * 100)) + '%';
+
 // ctx = { ads, holders, tracking, totals }  (built by engine.buildContext)
 // Each ad or budget holder has a goal: "leads" (judged by confirmed subscribers), "sales" (judged by the sales the platform reports) or "awareness" (no result rules, only safety and click-through).
+// Ads are judged on everything since they started (up to 30 days, `life`), not only the last week: a week of bad luck
+// would otherwise pause good ads. Copies of the same ad in several ad sets are judged together, so answers come sooner.
 const goalOf = x => x.goal || 'leads';
 const outcome = x => (goalOf(x) === 'sales' ? x.sales || 0 : x.confirmed);
 const targetOf = (x, S) => (goalOf(x) === 'sales' ? S.target_cpa : targetFor(x.countries, S));
 const unit = x => (goalOf(x) === 'sales' ? 'sales' : 'confirmed subscribers');
+const perOne = x => (goalOf(x) === 'sales' ? 'sale' : 'confirmed subscriber');
+const lifeOf = x => x.life || { spend: x.spend, confirmed: x.confirmed, sales: x.sales || 0 };
 export function decide(ctx, S) {
   const out = [];
   for (const [platform, t] of Object.entries(ctx.tracking || {})) if (!t.ok)
     out.push(act('flag', platform, 'account', { ext: platform, name: platform }, `Tracking looks broken: ${t.clicks} clicks but no signups were matched to ${platform} ads. Check that the ad links carry the UTM tags. No pause decisions are made on this platform until this is fixed.`));
   const trustOf = x => { const g = goalOf(x); return g === 'awareness' ? false : g === 'sales' ? true : ctx.tracking?.[x.platform]?.ok !== false && x.attributed !== false; };
+
+  // 1. Each ad, with its copies in other ad sets (same creative) judged as one.
+  const groups = new Map();
+  for (const a of ctx.ads) { const k = `${a.platform}:${a.creative || a.ext}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
+  const paused = new Set();
+  for (const g of groups.values()) {
+    const live = g.filter(a => a.status === 'ACTIVE'); if (!live.length) continue;
+    const a0 = live[0]; if (!g.every(trustOf)) continue;
+    let spend = 0, res = 0, atTarget = 0;
+    for (const a of g) { const L = lifeOf(a), t = targetOf(a, S); spend += L.spend; res += outcome({ ...a, ...L }); atTarget += L.spend / t; }
+    if (!spend) continue;
+    const t = spend / atTarget, sure = chanceAbove(spend, res, S.pause_margin * t, t), copies = g.length > 1 ? ` across ${g.length} ad sets` : '';
+    if (spend >= S.min_judge_x * t && sure >= S.pause_conf)
+      for (const a of live) {
+        paused.add(a.ext);
+        out.push(act('pause', a.platform, 'ad', a, (res === 0 ? `Spent ${money(spend)}${copies} (${x(spend, t)} the ${money(t)} target) with 0 ${unit(a0)}${goalOf(a0) === 'leads' && a.signups ? `; ${a.signups} signed up but none confirmed` : ''}.`
+          : `Costs ${money(spend / res)} per ${perOne(a0)} (${res} from ${money(spend)}${copies}), ${x(spend / res, t)} the ${money(t)} target.`) + ` The agent is ${pct(sure)} sure the real cost is above ${S.pause_margin}x the target.`));
+      }
+  }
   for (const a of ctx.ads) {
-    if (a.status !== 'ACTIVE') continue;
-    const t = targetOf(a, S), trusted = trustOf(a), res = outcome(a), cp = res ? a.spend / res : Infinity, u = unit(a);
-    if (trusted && a.spend >= S.kill_x * t && res === 0)
-      out.push(act('pause', a.platform, 'ad', a, `Spent ${money(a.spend)} (${x(a.spend, t)} the ${money(t)} target) with 0 ${u}${goalOf(a) === 'leads' && a.signups ? `; ${a.signups} signed up but none confirmed` : ''}.`));
-    else if (trusted && a.spend >= S.kill_x * t && cp > S.pause_x * t)
-      out.push(act('pause', a.platform, 'ad', a, `Costs ${money(cp)} per ${goalOf(a) === 'sales' ? 'sale' : 'confirmed subscriber'}, ${x(cp, t)} the ${money(t)} target.`));
-    else if (a.impressions >= 2000 && a.spend >= S.judge_x * t && a.ctr * 100 < S.low_ctr)
+    if (a.status !== 'ACTIVE' || paused.has(a.ext)) continue;
+    const t = targetOf(a, S);
+    if (a.impressions >= 2000 && a.spend >= S.judge_x * t && a.ctr * 100 < S.low_ctr)
       out.push(act('pause', a.platform, 'ad', a, `Click-through rate is only ${(a.ctr * 100).toFixed(2)}% after ${a.impressions} views. People are scrolling past it.`));
     else if (a.frequency >= 3.5 && a.prev_ctr > 0 && a.ctr < 0.7 * a.prev_ctr && a.impressions >= 1000)
       out.push(act('refresh_creative', a.platform, 'ad', a, `Ad fatigue: shown ${a.frequency.toFixed(1)} times per person and click-through fell from ${(a.prev_ctr * 100).toFixed(2)}% to ${(a.ctr * 100).toFixed(2)}%. Fresh versions are needed.`, { holder_ext: a.holder_ext }));
   }
+
+  // 2. Budget holders (ad sets or campaigns). Scaling looks at the recent window, because the budget affects what happens next.
   for (const h of ctx.holders) {
     if (h.status !== 'ACTIVE') continue;
-    const t = targetOf(h, S), trusted = trustOf(h), res = outcome(h), cp = res ? h.spend / res : Infinity, u = unit(h), per = goalOf(h) === 'sales' ? 'sale' : 'confirmed subscriber';
-    if (trusted && h.spend >= S.kill_x * 1.5 * t && res === 0)
-      out.push(act('pause', h.platform, h.kind, h, `Whole ${h.kind === 'adset' ? 'ad set' : 'campaign'} spent ${money(h.spend)} with 0 ${u}.`, { freed: h.daily_budget || 0 }));
-    else if (trusted && h.daily_budget > 0 && !h.shared && res >= S.min_conf && cp <= S.scale_x * t)
-      out.push(act('increase_budget', h.platform, h.kind, h, `Working well: ${res} ${u} at ${money(cp)} each, ${x(cp, t)} the ${money(t)} target.`, { from: h.daily_budget, to: round2(h.daily_budget * (1 + S.max_increase_pct / 100)) }));
-    else if (trusted && h.daily_budget > 0 && !h.shared && res > 0 && h.spend >= S.kill_x * t && cp > 1.6 * t && cp <= S.pause_x * t)
-      out.push(act('decrease_budget', h.platform, h.kind, h, `Costs ${money(cp)} per ${per}, ${x(cp, t)} the target. Reducing budget 20% while it is watched.`, { from: h.daily_budget, to: round2(h.daily_budget * 0.8) }));
+    const t = targetOf(h, S), trusted = trustOf(h), res = outcome(h), cp = res ? h.spend / res : Infinity, u = unit(h), per = perOne(h);
+    const L = lifeOf(h), lres = outcome({ ...h, ...L });
+    const below = 1 - chanceAbove(h.spend, res, t, t), above = chanceAbove(h.spend, res, t, t);
+    if (trusted && lres === 0 && L.spend >= S.min_judge_x * 1.5 * t && chanceAbove(L.spend, 0, S.pause_margin * t, t) >= Math.max(S.pause_conf, 0.99))
+      out.push(act('pause', h.platform, h.kind, h, `Whole ${h.kind === 'adset' ? 'ad set' : 'campaign'} spent ${money(L.spend)} with 0 ${u}.`, { freed: h.daily_budget || 0 }));
+    else if (trusted && h.daily_budget > 0 && !h.shared && res >= S.min_conf && below >= S.scale_conf)
+      out.push(act('increase_budget', h.platform, h.kind, h, `Working well: ${res} ${u} at ${money(cp)} each, ${x(cp, t)} the ${money(t)} target (${pct(below)} sure it is under target).`, { from: h.daily_budget, to: round2(h.daily_budget * (1 + S.max_increase_pct / 100)) }));
+    else if (trusted && h.daily_budget > 0 && !h.shared && res > 0 && h.spend >= S.min_judge_x * t && above >= 0.9)
+      out.push(act('decrease_budget', h.platform, h.kind, h, `Costs ${money(cp)} per ${per}, ${x(cp, t)} the target (${pct(above)} sure it is above target). Reducing budget 20% while it is watched.`, { from: h.daily_budget, to: round2(h.daily_budget * 0.8) }));
     if (goalOf(h) === 'leads' && h.signups >= 10 && h.confirmed / h.signups < S.min_confirm_rate)
       out.push(act('flag', h.platform, h.kind, h, `Only ${h.confirmed} of ${h.signups} signups confirmed their email (${Math.round(100 * h.confirmed / h.signups)}%). The traffic may be low quality. Check placements and the confirmation email.`));
+    if (goalOf(h) === 'leads' && h.downloaded != null && h.confirmed >= 10 && h.downloaded / h.confirmed < S.min_download_rate)
+      out.push(act('flag', h.platform, h.kind, h, `Only ${h.downloaded} of ${h.confirmed} confirmed subscribers downloaded the manual (${Math.round(100 * h.downloaded / h.confirmed)}%). They may not really want it. Check that the ad promises what the manual gives.`));
   }
   return out;
 }

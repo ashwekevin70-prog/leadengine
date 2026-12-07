@@ -38,14 +38,14 @@ export async function entities() {
   const [camps, sets, ads] = await Promise.all([
     all(`${act()}/campaigns`, { fields: 'id,name,effective_status,daily_budget' }),
     all(`${act()}/adsets`, { fields: 'id,name,effective_status,daily_budget,campaign_id,targeting{geo_locations}' }),
-    all(`${act()}/ads`, { fields: 'id,name,effective_status,adset_id,campaign_id' }),
+    all(`${act()}/ads`, { fields: 'id,name,effective_status,adset_id,campaign_id,creative{id}' }),
   ]);
   const out = [], cbo = new Map(camps.map(c => [c.id, minor(c.daily_budget)])), setBy = new Map(sets.map(s => [s.id, s]));
   for (const c of camps) out.push({ platform: 'meta', kind: 'campaign', ext_id: c.id, name: c.name, status: normStatus(c.effective_status), campaign_ext: c.id, holder_ext: null, daily_budget: minor(c.daily_budget), countries: [], extra: {} });
   for (const s of sets) out.push({ platform: 'meta', kind: 'adset', ext_id: s.id, name: s.name, status: normStatus(s.effective_status), campaign_ext: s.campaign_id, holder_ext: null, daily_budget: minor(s.daily_budget), countries: (s.targeting?.geo_locations?.countries || []).map(nameFromIso), extra: {} });
   for (const a of ads) {
     const s = setBy.get(a.adset_id), holder = s && minor(s.daily_budget) ? s.id : cbo.get(a.campaign_id) ? a.campaign_id : a.adset_id;
-    out.push({ platform: 'meta', kind: 'ad', ext_id: a.id, name: a.name, status: normStatus(a.effective_status), campaign_ext: a.campaign_id, holder_ext: holder, daily_budget: null, countries: (s?.targeting?.geo_locations?.countries || []).map(nameFromIso), extra: { adset: a.adset_id } });
+    out.push({ platform: 'meta', kind: 'ad', ext_id: a.id, name: a.name, status: normStatus(a.effective_status), campaign_ext: a.campaign_id, holder_ext: holder, daily_budget: null, countries: (s?.targeting?.geo_locations?.countries || []).map(nameFromIso), extra: { adset: a.adset_id, creative: a.creative?.id || null } });
   }
   return out.filter(e => e.status !== 'GONE');
 }

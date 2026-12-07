@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, guard, enforceCap, safety, checkCopy, targetFor, preflightLaunch, preflightGoogle, compareVariants } from '../src/ads/rules.js';
+import { decide, chanceAbove, guard, enforceCap, safety, checkCopy, targetFor, preflightLaunch, preflightGoogle, compareVariants } from '../src/ads/rules.js';
 import { FALLBACK, parseJson } from '../src/ads/brain.js';
 import { typed, DEFAULTS } from '../src/ads/settings.js';
 import { isoFromName, nameFromIso, trackingBlocked, sha } from '../src/ads/util.js';
@@ -14,12 +14,12 @@ const ctx = (ads, holders, extra = {}) => ({ ads, holders, tracking: { meta: { o
 test('does not judge an ad before it has spent enough', () => {
   assert.equal(decide(ctx([ad({ spend: 5 })], [hold()]), S).length, 0);
 });
-test('pauses an ad that spent 3x target with zero confirmed subscribers', () => {
-  const p = decide(ctx([ad({ spend: 9.5, signups: 4 })], [hold()]), S);
+test('pauses an ad that spent 4x target with zero confirmed subscribers', () => {
+  const p = decide(ctx([ad({ spend: 12, signups: 4 })], [hold()]), S);
   assert.equal(p[0].kind, 'pause'); assert.match(p[0].reason, /0 confirmed/);
 });
 test('pauses an ad whose cost per confirmed is too high', () => {
-  const p = decide(ctx([ad({ spend: 20, confirmed: 2 })], [hold()]), S); // $10 each vs $3 target
+  const p = decide(ctx([ad({ spend: 30, confirmed: 2 })], [hold()]), S); // $15 each vs $3 target
   assert.equal(p.filter(x => x.kind === 'pause').length, 1);
 });
 test('keeps a good ad', () => assert.equal(decide(ctx([ad({ spend: 20, confirmed: 8 })], [hold({ spend: 20, confirmed: 3 })]), S).filter(x => x.kind === 'pause').length, 0));
@@ -101,8 +101,8 @@ test('text card escapes markup', () => assert.ok(!cardSvg({ headline: '<script>'
 test('sales campaigns are judged on sales and the sales target', () => {
   const Sx = { ...S, target_cpa: 25 };
   assert.equal(decide(ctx([ad({ goal: 'sales', spend: 40, confirmed: 9, sales: 0 })], [hold()]), Sx).filter(x => x.kind === 'pause').length, 0); // below 3x25
-  assert.match(decide(ctx([ad({ goal: 'sales', spend: 80, confirmed: 9, sales: 0 })], [hold()]), Sx)[0].reason, /0 sales/);
-  const up = decide(ctx([], [hold({ goal: 'sales', spend: 100, sales: 6 })]), Sx).find(x => x.kind === 'increase_budget'); assert.ok(up); assert.match(up.reason, /sales/);
+  assert.match(decide(ctx([ad({ goal: 'sales', spend: 100, confirmed: 9, sales: 0 })], [hold()]), Sx)[0].reason, /0 sales/);
+  const up = decide(ctx([], [hold({ goal: 'sales', spend: 100, sales: 8 })]), Sx).find(x => x.kind === 'increase_budget'); assert.ok(up); assert.match(up.reason, /sales/);
 });
 test('awareness campaigns are never paused for lack of results, but fatigue and safety still apply', () => {
   const c = ctx([ad({ goal: 'awareness', spend: 500, confirmed: 0 })], [hold({ goal: 'awareness', spend: 500 })]);
@@ -140,4 +140,34 @@ test('money shows thousands separators', async () => {
   assert.equal(money(0.5), '₦0.50');
   assert.equal(money(NaN), '₦–');
   delete process.env.ADS_CURRENCY_SYMBOL;
+});
+
+test('chance that the real cost is above a limit', () => {
+  assert.ok(chanceAbove(12, 0, 3.6, 3) > 0.98);         // $12 spent, nothing back
+  assert.ok(chanceAbove(9.5, 0, 3.6, 3) < 0.98);        // not sure yet
+  assert.ok(chanceAbove(30, 15, 3.6, 3) < 0.05);        // $2 each, clearly fine
+  assert.ok(chanceAbove(3000, 1500, 3.6, 3) < 1e-6);    // big numbers stay stable
+  const a = chanceAbove(20, 4, 4, 3), b = chanceAbove(40, 4, 4, 3); assert.ok(b > a); // more spend, same results: worse
+});
+test('one unlucky ad set does not pause a good ad that runs in other ad sets', () => {
+  const same = { creative: 'c1' };
+  const p = decide(ctx([ad({ ...same, ext: 'a1', holder_ext: 's1', spend: 12, confirmed: 0 }), ad({ ...same, ext: 'a2', holder_ext: 's2', spend: 20, confirmed: 10 })], [hold(), hold({ ext: 's2' })]), S);
+  assert.equal(p.filter(x => x.kind === 'pause').length, 0);
+});
+test('a bad ad is paused in every ad set it runs in', () => {
+  const same = { creative: 'c1' };
+  const p = decide(ctx([ad({ ...same, ext: 'a1', holder_ext: 's1', spend: 8 }), ad({ ...same, ext: 'a2', holder_ext: 's2', spend: 8 })], [hold(), hold({ ext: 's2' })]), S).filter(x => x.kind === 'pause');
+  assert.equal(p.length, 2); assert.match(p[0].reason, /across 2 ad sets/);
+});
+test('judges on 30-day numbers when they are there', () => {
+  assert.equal(decide(ctx([ad({ spend: 2, life: { spend: 30, confirmed: 15, sales: 0 } })], [hold()]), S).filter(x => x.kind === 'pause').length, 0);
+  assert.equal(decide(ctx([ad({ spend: 2, life: { spend: 15, confirmed: 0, sales: 0 } })], [hold()]), S)[0].kind, 'pause');
+});
+test('flags when few people download the manual', () => {
+  assert.ok(decide(ctx([], [hold({ spend: 20, signups: 22, confirmed: 20, downloaded: 3 })]), S).some(x => x.kind === 'flag' && /download/i.test(x.reason)));
+  assert.ok(!decide(ctx([], [hold({ spend: 20, signups: 22, confirmed: 20, downloaded: 15 })]), S).some(x => x.kind === 'flag' && /download/i.test(x.reason)));
+});
+test('new settings are clamped to safe ranges', () => {
+  const t = typed({ ...DEFAULTS, pause_conf: '5', scale_conf: '0', pause_margin: 'x', min_download_rate: '2' });
+  assert.equal(t.pause_conf, 0.999); assert.equal(t.scale_conf, 0.5); assert.equal(t.pause_margin, 1.2); assert.equal(t.min_download_rate, 1);
 });

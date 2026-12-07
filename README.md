@@ -68,7 +68,11 @@ Admin > Ads agent. It is the "brain" on top of the platforms: Facebook and Googl
 - Starts in DRY RUN: it proposes and simulates, changes nothing. Switch to Live in Settings.
 - Daily cap across all platforms, maximum increase per change, cooldown between changes, emergency stop if spend runs away, and a KILL SWITCH button.
 - It pauses and cuts budgets by itself (that only saves money). Raising budgets, starting new campaigns and adding ads wait for your approval, unless you turn on auto-scale (still capped).
-- Decisions ignore today (confirmations arrive late) and never judge an ad before it has spent about 3x your target cost.
+- Decisions ignore today (confirmations arrive late) and never judge an ad before it has spent about 2x your target cost.
+- It pauses an ad only when it is very sure (98% by default) that the real cost is above 1.2x your target. It looks at the last 30 days, not one bad week, so good ads are rarely cut by bad luck.
+- The same ad running in several ad sets is judged once, on all its numbers together. If it is bad, it is paused everywhere.
+- It raises a budget only when it is fairly sure (80% by default) the cost is below target.
+- It tells you if fewer than 30% of confirmed people download the manual (the email or the download link may have a problem).
 - If ads get clicks but no signups match, it assumes the UTM tags are broken, pauses nothing, and tells you.
 
 **Setup**
