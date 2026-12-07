@@ -3,7 +3,10 @@
 # Safe to run again: it keeps your existing settings and data.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-command -v docker >/dev/null || { echo "Docker is not installed on this VPS. In hPanel: VPS > OS & Panel > Operating system > choose 'Ubuntu with Docker'."; exit 1; }
+if ! command -v docker >/dev/null; then
+  echo "Docker is not installed yet. Installing it now (about 2 minutes)..."
+  curl -fsSL https://get.docker.com | sh || { echo "Docker install failed. Send a screenshot of the lines above."; exit 1; }
+fi
 docker compose version >/dev/null 2>&1 || { echo "Docker Compose is missing. Run: apt-get update && apt-get install -y docker-compose-plugin"; exit 1; }
 rnd() { openssl rand -hex 24 2>/dev/null || head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 setkv() { local v; v=$(printf '%s' "$2" | sed 's/[&|\\]/\\&/g'); grep -q "^$1=" .env && sed -i "s|^$1=.*|$1=$v|" .env || echo "$1=$2" >> .env; }
