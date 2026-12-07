@@ -34,6 +34,6 @@ export const CONTENT = {
   ],
 
   aboutTitle: 'About Kevin Ashwe',
-  about: 'Kevin Ashwe is the senior pastor of WORDLife Assembly in Abuja, Nigeria, where he pastors with his wife, Franca. He is the Director of The School of the Local Church and is known for training church leaders and workers across Nigeria and Africa. His books and training resources are used in Bible colleges and churches far and wide.',
+  about: 'Kevin Ashwe is a senior pastor in Abuja, Nigeria. He is the Director of The School of the Local Church and Church Workers Academy, and is known for training church leaders and workers across Nigeria and Africa. His books and training resources are used in Bible colleges and churches far and wide.',
   closing: 'Find out which of the 23 signs are showing up in your church.',
 };
