@@ -34,6 +34,6 @@ export const CONTENT = {
   ],
 
   aboutTitle: 'About Kevin Ashwe',
-  about: 'Kevin Ashwe is a senior pastor in Abuja, Nigeria. He is the Director of The School of the Local Church and Church Workers Academy, and is known for training church leaders and workers across Nigeria and Africa. His books and training resources are used in Bible colleges and churches far and wide.',
+  about: 'Kevin Ashwe is a senior pastor in Abuja, Nigeria. He is the Director of The School of the Local Church and Church Workers Academy. He is known for training church leaders and workers, and for his passion to see efficient, effective and vibrant local churches.',
   closing: 'Find out which of the 23 signs are showing up in your church.',
 };
