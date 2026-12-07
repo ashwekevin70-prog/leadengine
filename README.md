@@ -89,7 +89,7 @@ Admin > Ads agent. It is the "brain" on top of the platforms: Facebook and Googl
 
 **Google Search campaigns.** After you make a launch pack, the agent can create the Search campaign for you in Google Ads (paused; countries, English, keywords, negatives, one responsive ad, a low click-price cap). Starting it needs a second approval. YouTube video ads still need the video uploaded in Google Ads; the pack gives the script and a shot list. Campaigns with no ads of their own (for example Performance Max) are now tracked and paused or started as a whole.
 
-**Landing page tests.** Admin > Ads agent > Landing page. Visitors see one version at random. The agent proposes a winner when the difference is real (95%) with 300+ visitors per page. Start with "Ask the agent for 3 new ideas".
+**Landing page tests.** Admin > Ads agent > Landing page. Each new visitor gets one version. At first the split is even. As results come in, versions that bring more confirmed subscribers get more visitors, and every version keeps at least a fair share. The agent proposes a winner when it is 99% sure that version is the best, and every version has 300+ visitors. (Tested by simulation: two equal pages are wrongly called a winner about 8% of the time, against 25% with the old method.) Start with "Ask the agent for 3 new ideas".
 
 **Pictures.** Five text-card looks, a square and a tall Story size (download PNG). Real photos: paste an image link on the ad.
 

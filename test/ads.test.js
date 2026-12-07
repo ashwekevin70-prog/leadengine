@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, chanceAbove, guard, enforceCap, safety, checkCopy, targetFor, preflightLaunch, preflightGoogle, compareVariants } from '../src/ads/rules.js';
+import { decide, chanceAbove, guard, enforceCap, safety, checkCopy, targetFor, preflightLaunch, preflightGoogle, compareVariants, probBest, thompsonPick, sampleBeta } from '../src/ads/rules.js';
 import { FALLBACK, parseJson } from '../src/ads/brain.js';
 import { typed, DEFAULTS } from '../src/ads/settings.js';
 import { isoFromName, nameFromIso, trackingBlocked, sha } from '../src/ads/util.js';
@@ -170,4 +170,28 @@ test('flags when few people download the manual', () => {
 test('new settings are clamped to safe ranges', () => {
   const t = typed({ ...DEFAULTS, pause_conf: '5', scale_conf: '0', pause_margin: 'x', min_download_rate: '2' });
   assert.equal(t.pause_conf, 0.999); assert.equal(t.scale_conf, 0.5); assert.equal(t.pause_margin, 1.2); assert.equal(t.min_download_rate, 1);
+});
+
+const seeded = (n = 7) => () => { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; };
+test('beta draws average to the right rate', () => {
+  const r = seeded(); let t = 0; for (let i = 0; i < 4000; i++) t += sampleBeta(41, 961, r);
+  assert.ok(Math.abs(t / 4000 - 41 / 1002) < 0.002);
+});
+test('chance of being best: a clear winner, and a coin toss', () => {
+  const r = seeded();
+  const clear = probBest([{ id: 0, views: 1000, confirmed: 40 }, { id: 1, views: 1000, confirmed: 70 }], 4000, r);
+  assert.ok(clear[1].p > 0.99);
+  const close = probBest([{ id: 0, views: 1000, confirmed: 40 }, { id: 1, views: 1000, confirmed: 41 }], 4000, r);
+  assert.ok(close[0].p > 0.3 && close[0].p < 0.7);
+});
+test('landing test looks at all pages, not just the top two', () => {
+  const r = seeded(), c = compareVariants([{ id: 0, views: 900, confirmed: 45 }, { id: 1, views: 900, confirmed: 46 }, { id: 2, views: 900, confirmed: 47 }], 300, r);
+  assert.ok(c.confidence < 0.6); assert.equal(c.all.length, 3);
+});
+test('thompson sampling sends most new visitors to the better page, but never all', () => {
+  const r = seeded(), rows = [{ id: 0, views: 600, confirmed: 18 }, { id: 1, views: 600, confirmed: 42 }], n = { 0: 0, 1: 0 };
+  for (let i = 0; i < 2000; i++) n[thompsonPick(rows, 0.2, r)]++;
+  assert.ok(n[1] > 1600 && n[0] >= 150, JSON.stringify(n));
+  const fresh = { 0: 0, 1: 0 }; for (let i = 0; i < 2000; i++) fresh[thompsonPick([{ id: 0, views: 0, confirmed: 0 }, { id: 1, views: 0, confirmed: 0 }], 0.2, r)]++;
+  assert.ok(fresh[0] > 850 && fresh[1] > 850, JSON.stringify(fresh)); // no data yet: an even split
 });

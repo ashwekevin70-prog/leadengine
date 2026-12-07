@@ -177,10 +177,41 @@ export function preflightGoogle(campaign, S, activeBudget) {
 }
 
 // Landing-page test: is the best page really better than the runner-up? (two-proportion z-test on confirmed subscribers per visitor)
-const erf = z => { const t = 1 / (1 + 0.3275911 * Math.abs(z)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z); return z >= 0 ? y : -y; };
-export function compareVariants(rows, minViews = 300) {
-  const r = rows.filter(v => v.views > 0).map(v => ({ ...v, rate: v.confirmed / v.views })).sort((a, b) => b.rate - a.rate);
-  if (r.length < 2) return { leader: r[0] || null, runnerUp: null, confidence: 0, enough: false };
-  const [a, b] = r, p = (a.confirmed + b.confirmed) / (a.views + b.views), se = Math.sqrt(p * (1 - p) * (1 / a.views + 1 / b.views)), z = se ? (a.rate - b.rate) / se : 0;
-  return { leader: a, runnerUp: b, confidence: Math.max(0, erf(z / Math.SQRT2)), enough: a.views >= minViews && b.views >= minViews };
+// Landing-page test, done the Bayesian way. Each page's real confirm rate is uncertain: Beta(1 + confirmed, 1 + views - confirmed).
+// We draw from those many times and count how often each page comes out on top. That is "the chance this page is the best".
+// It compares all pages at once (not just the top two), and it stays honest when you look at it every day.
+const gauss = rng => { let u = 0; while (!u) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); };
+function gamma(k, rng) { // Marsaglia and Tsang
+  if (k < 1) return gamma(k + 1, rng) * Math.pow(rng() || 1e-12, 1 / k);
+  const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+  for (;;) { let x, v; do { x = gauss(rng); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = rng();
+    if (u < 1 - 0.0331 * x ** 4 || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; }
+}
+export const sampleBeta = (a, b, rng = Math.random) => { const x = gamma(a, rng); return x / (x + gamma(b, rng)); };
+const post = v => [1 + Math.max(0, v.confirmed), 1 + Math.max(0, v.views - v.confirmed)];
+// Chance each page is best, and the expected loss (in confirm rate) if we pick each one and it is not really the best.
+export function probBest(rows, draws = 4000, rng = Math.random) {
+  const ps = rows.map(post), wins = rows.map(() => 0), loss = rows.map(() => 0);
+  for (let i = 0; i < draws; i++) {
+    const x = ps.map(([a, b]) => sampleBeta(a, b, rng)), m = Math.max(...x), w = x.indexOf(m);
+    wins[w]++; x.forEach((v, j) => { loss[j] += m - v; });
+  }
+  return rows.map((r, j) => ({ ...r, p: wins[j] / draws, loss: loss[j] / draws }));
+}
+// Thompson sampling: a new visitor gets the page that wins one random draw. Better pages get more visitors as evidence grows.
+// Every page keeps at least floor/n of visitors, so a slow start or late confirmations never starve a page.
+export function thompsonPick(rows, floor = 0.2, rng = Math.random) {
+  if (!rows.length) return null;
+  if (rng() < floor) return rows[Math.floor(rng() * rows.length)].id;
+  let best = null, top = -1;
+  for (const r of rows) { const [a, b] = post(r), x = sampleBeta(a, b, rng); if (x > top) { top = x; best = r.id; } }
+  return best;
+}
+export function compareVariants(rows, minViews = 300, rng = Math.random) {
+  const r = probBest(rows.filter(v => v.views > 0), 4000, rng).map(v => ({ ...v, rate: v.confirmed / v.views })).sort((a, b) => b.p - a.p || b.rate - a.rate);
+  if (r.length < 2) return { leader: r[0] || null, runnerUp: null, confidence: 0, enough: false, all: r };
+  const [a, b] = r;
+  // A winner needs: every page seen by enough visitors, and choosing the leader costs almost nothing even if it is wrong
+  // (expected loss under 10% of its own rate). This avoids calling a winner on a lucky streak.
+  return { leader: a, runnerUp: b, confidence: a.p, enough: r.every(v => v.views >= minViews), safe: a.loss <= 0.1 * Math.max(a.rate, 1e-9), all: r };
 }

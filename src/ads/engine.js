@@ -264,10 +264,10 @@ export async function landingStats() {
   const live = list.filter(v => v.active);
   return { list, since, control, cmp: live.length > 1 ? compareVariants(live) : null };
 }
-export async function checkLanding() { // proposes a winner once the difference is real (95% confidence) and each page has 300+ visitors
+export async function checkLanding() { // proposes a winner once it is 99% likely the best, picking it risks almost nothing, and each page has 300+ visitors
   const { cmp } = await landingStats();
-  if (!cmp?.enough || cmp.confidence < 0.95) return null;
+  if (!cmp?.enough || !cmp.safe || cmp.confidence < 0.99) return null;
   const open = await q(`SELECT 1 FROM ad_actions WHERE kind='declare_winner' AND status='proposed'`); if (open.rowCount) return null;
   return saveAction({ platform: 'local', kind: 'declare_winner', target_kind: 'landing', target_ext: String(cmp.leader.id), target_name: cmp.leader.name, params: { variant_id: cmp.leader.id },
-    reason: `"${cmp.leader.name}" brings ${(100 * cmp.leader.confirmed / cmp.leader.views).toFixed(1)}% of visitors to confirm, against ${(100 * cmp.runnerUp.confirmed / cmp.runnerUp.views).toFixed(1)}% for "${cmp.runnerUp.name}" (${Math.min(99, Math.round(cmp.confidence * 100))}% sure it is a real difference).`, auto: false });
+    reason: `"${cmp.leader.name}" brings ${(100 * cmp.leader.confirmed / cmp.leader.views).toFixed(1)}% of visitors to confirm, against ${(100 * cmp.runnerUp.confirmed / cmp.runnerUp.views).toFixed(1)}% for "${cmp.runnerUp.name}" (${Math.min(99.9, Math.round(cmp.confidence * 1000) / 10)}% sure it is the best of the ${cmp.all.length} pages).`, auto: false });
 }
