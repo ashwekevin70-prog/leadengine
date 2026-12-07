@@ -202,7 +202,7 @@ app.get('/admin', admin, async (_, r) => {
 app.post('/admin/breaker/resume', admin, async (_, res) => { await resumeBreaker(); res.send(page(`${NAV}<p>Sending resumed. The worker picks this up within a minute. The breaker counts bounces and complaints again from now, and pauses again if they stay high.</p><p><a href=/admin>Back</a></p>`)); });
 
 // ---- Import existing leads ----
-app.get('/admin/import', admin, (_, r) => r.send(page(`${NAV}<h2>Import existing leads</h2><p style="font:14px Arial">Upload an Excel file (.xlsx) or a CSV, straight from Meta's Leads Center or anywhere else. The columns are found by their names (for example full_name, email, phone_number, country). Only the email is required. If there is no country column, the country is worked out from international phone numbers (+234 means Nigeria), then the box below is used, then "Unknown". Invalid emails and domains that cannot receive mail are skipped. Duplicates are merged, and anyone unsubscribed or suppressed stays that way.</p><label>File (.xlsx or .csv)</label><input type=file id=f accept=".xlsx,.csv,.txt,.tsv"><label>Tag for everyone in this file (optional)</label><input id=t placeholder="e.g. facebook-leads"><label>Country for anyone whose country is unknown (optional)</label><input id=c placeholder="e.g. Nigeria"><button onclick="go()">Import</button><pre id=o style="white-space:pre-wrap"></pre><script>async function go(){const f=document.getElementById('f').files[0];if(!f)return;const o=document.getElementById('o');o.textContent='Importing. Large lists take a minute or two...';const r=await fetch('/admin/import?tag='+encodeURIComponent(document.getElementById('t').value)+'&country='+encodeURIComponent(document.getElementById('c').value),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});o.textContent=await r.text();}</script>`, 'Import')));
+app.get('/admin/import', admin, (_, r) => r.send(page(`${NAV}<h2>Import existing leads</h2><p style="font:14px Arial">Upload an Excel file (.xlsx) or a CSV, straight from Meta's Leads Center or anywhere else. The columns are found by their names (for example full_name, email, phone_number, country). Only the email is required. If there is no country column, the country is worked out from international phone numbers (+234 means Nigeria), then the box below is used, then "Unknown". Invalid emails and domains that cannot receive mail are skipped. Duplicates are merged, and anyone unsubscribed or suppressed stays that way.</p><label>File (.xlsx or .csv)</label><input type=file id=f accept=".xlsx,.csv,.txt,.tsv"><label>Tag for everyone in this file (optional)</label><input id=t placeholder="e.g. facebook-leads"><label>Country for anyone whose country is unknown (optional)</label><input id=c placeholder="e.g. Nigeria"><button onclick="go()">Import</button><pre id=o style="white-space:pre-wrap"></pre><p style="font:14px Arial">Uploaded the wrong file? <a href=/admin/import/undo>Delete imported leads</a></p><script>async function go(){const f=document.getElementById('f').files[0];if(!f)return;const o=document.getElementById('o');o.textContent='Importing. Large lists take a minute or two...';const r=await fetch('/admin/import?tag='+encodeURIComponent(document.getElementById('t').value)+'&country='+encodeURIComponent(document.getElementById('c').value),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});o.textContent=await r.text();}</script>`, 'Import')));
 app.post('/admin/import', admin, express.raw({ type: '*/*', limit: '25mb' }), async (req, res) => {
   let rows; try { rows = readSheet(Buffer.isBuffer(req.body) ? req.body : Buffer.from(String(req.body || ''))); }
   catch { return res.send('This file could not be read. Save it as .xlsx or .csv and try again.'); }
@@ -234,6 +234,29 @@ app.post('/admin/import', admin, express.raw({ type: '*/*', limit: '25mb' }), as
     r.rows[0].inserted ? added++ : existing++;
   }
   res.send(`Done.\nAdded: ${added}\nAlready in the system (tags merged): ${existing}\nDuplicates inside the file: ${dup}\nInvalid emails: ${invalid}\nDomains that cannot receive mail: ${noMx}\nTypos fixed (for example gmial.com): ${fixed}\nSkipped (disposable addresses or people who asked for deletion): ${junk}\n\nCountry taken from the phone number: ${fromPhone}\nCountry taken from the box: ${fromBox}\nCountry unknown: ${unknown}\n\nImported leads do not get the welcome sequence. They are ready for broadcasts.`);
+});
+
+// ---- Undo an import ----
+// Only people who came in through an import and are still plain subscribers. Anyone who unsubscribed, bounced,
+// complained or bought is kept, so they can never be emailed again by mistake after a re-upload.
+const UNDO_WHERE = `source='import' AND status='subscribed' AND suppressed_at IS NULL AND NOT EXISTS (SELECT 1 FROM purchases p WHERE p.subscriber_id=subscribers.id)`;
+app.get('/admin/import/undo', admin, async (_, r) => {
+  const { rows } = await q(`WITH x AS (SELECT to_char(created_at AT TIME ZONE $1,'YYYY-MM-DD') AS day, tags FROM subscribers WHERE ${UNDO_WHERE})
+    SELECT day, count(*)::int AS n, (SELECT string_agg(DISTINCT t, ', ') FROM x x2, unnest(x2.tags) t WHERE x2.day=x.day) AS tags FROM x GROUP BY day ORDER BY day DESC`, [E.TIMEZONE || 'Africa/Lagos']);
+  const total = rows.reduce((a, x) => a + x.n, 0);
+  const form = (day, label, n) => `<form method=post action=/admin/import/undo onsubmit="return prompt('This deletes ${n} imported lead${n === 1 ? '' : 's'}. Type DELETE to confirm.')==='DELETE'"><input type=hidden name=day value="${esc(day)}"><button style="background:#a33">${label}</button></form>`;
+  r.send(page(`${NAV}<h2>Delete imported leads</h2><p style="font:14px Arial">This removes leads that came in through Import, so you can upload a corrected file. People who signed up on your page are never touched. Imported people who unsubscribed, bounced or bought are kept, so they are never emailed by mistake if you upload them again.</p>
+  ${rows.length ? `<table style="font:14px Arial;border-collapse:collapse" cellpadding=6><tr><th align=left>Imported on</th><th align=left>Leads</th><th align=left>Tags</th><th></th></tr>${rows.map(x => `<tr><td>${esc(x.day)}</td><td>${x.n}</td><td>${esc(x.tags || '')}</td><td>${form(x.day, 'Delete these', x.n)}</td></tr>`).join('')}</table>
+  <p>${form('all', `Delete all ${total} imported leads`, total)}</p>` : '<p>There are no imported leads to delete.</p>'}<p><a href=/admin/import>Back to Import</a></p>`, 'Delete imported leads'));
+});
+app.post('/admin/import/undo', admin, express.urlencoded({ extended: false }), async (req, res) => {
+  const day = String(req.body.day || ''), all = day === 'all';
+  if (!all && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return res.status(400).send(page(`${NAV}<p>Pick a day to delete.</p>`));
+  const where = `${UNDO_WHERE}${all ? '' : ` AND to_char(created_at AT TIME ZONE $1,'YYYY-MM-DD')=$2`}`, args = all ? [] : [E.TIMEZONE || 'Africa/Lagos', day];
+  const ids = `SELECT id FROM subscribers WHERE ${where}`;
+  await q(`DELETE FROM email_queue WHERE subscriber_id IN (${ids})`, args);
+  const { rowCount } = await q(`DELETE FROM subscribers WHERE ${where}`, args);
+  res.send(page(`${NAV}<h2>Done</h2><p>Deleted ${rowCount} imported lead${rowCount === 1 ? '' : 's'}${all ? '' : ` from ${esc(day)}`}. You can now upload the file again.</p><p><a href=/admin/import/undo>Back</a> | <a href=/admin/import>Import leads</a></p>`, 'Deleted'));
 });
 
 // ---- Drip sequence editor ----
