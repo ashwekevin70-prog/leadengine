@@ -41,7 +41,10 @@ if [ "${n:-0}" -gt 0 ]; then docker compose exec -T db psql -U leads -d leads -q
 CADDY=$(docker ps --format '{{.Names}}' | grep -m1 -E '^church-workers-academy-caddy')
 if [ -n "$CADDY" ]; then
   mkdir -p /opt/caddy-sites && cp deploy/caddy/leadengine.caddy /opt/caddy-sites/leadengine.caddy
-  [ -f /opt/caddy-sites/kevinashwe-home.caddy ] || cp deploy/caddy/home-placeholder.caddy /opt/caddy-sites/kevinashwe-home.caddy
+  # The temporary kevinashwe.com page: added when missing, updated only while it is still our placeholder (marker on line 1,
+  # or the first version that redirected to the leads page). Never touches the future website's own settings.
+  H=/opt/caddy-sites/kevinashwe-home.caddy
+  if [ ! -f "$H" ] || head -1 "$H" | grep -q 'lead-engine-placeholder' || grep -q 'TEMPORARY settings for kevinashwe.com' "$H"; then cp deploy/caddy/home-placeholder.caddy "$H"; fi
   if docker exec "$CADDY" grep -q '/etc/caddy/sites' /etc/caddy/Caddyfile 2>/dev/null; then
     docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 && echo "OK: kevinashwe.com is connected to the front door." || echo "The front door did not accept the settings. Run: docker logs --tail 30 $CADDY"
   else

@@ -1,7 +1,40 @@
-# TEMPORARY settings for kevinashwe.com until the profile and shop website exists.
-# scripts/vps-setup.sh puts this in /opt/caddy-sites/kevinashwe-home.caddy ONLY if that file does not exist yet,
-# so the future website can replace it with its own settings and Lead Engine will never overwrite them.
-# Until then, visitors to kevinashwe.com are sent to the free manual page.
-kevinashwe.com, www.kevinashwe.com {
-	redir https://join.kevinashwe.com{uri} temporary
+# lead-engine-placeholder
+# TEMPORARY "Coming soon" page for kevinashwe.com until the profile, services, resources and blog website exists.
+# scripts/vps-setup.sh puts this in /opt/caddy-sites/kevinashwe-home.caddy, and only replaces a file there that still has
+# the marker on the first line. The future website removes the marker (or the file), so Lead Engine never overwrites it.
+www.kevinashwe.com {
+	redir https://kevinashwe.com{uri} permanent
+}
+
+kevinashwe.com {
+	encode zstd gzip
+	header Content-Type "text/html; charset=utf-8"
+	header Cache-Control "public, max-age=300"
+	respond <<HTML
+		<!doctype html>
+		<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+		<title>Kevin Ashwe | Coming soon</title>
+		<meta name="description" content="Kevin Ashwe trains church leaders and workers. His new website is coming soon.">
+		<style>
+		*{box-sizing:border-box}
+		body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f6f3ec;color:#1b2430;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px}
+		main{max-width:560px;text-align:center}
+		img{width:132px;height:132px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:0 4px 14px rgba(20,40,63,.2)}
+		.name{font:700 13px Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#1a3a5c;margin:18px 0 6px}
+		.role{font-size:15px;color:#4a5a6c;margin:0 0 26px}
+		h1{font:700 34px/1.2 Georgia,"Times New Roman",serif;color:#14283f;margin:0 0 14px}
+		p{margin:0 0 26px}
+		.btn{display:inline-block;padding:16px 30px;border-radius:10px;background:#ffcf33;color:#14283f;font:800 17px Arial,sans-serif;text-decoration:none}
+		.btn:hover{background:#ffc400}.btn:focus-visible{outline:3px solid #1a3a5c;outline-offset:2px}
+		.more{display:block;margin-top:22px;font-size:15px;color:#1a3a5c}
+		</style></head><body><main>
+		<img src="https://join.kevinashwe.com/static/kevin.jpg?v=1" width="240" height="240" alt="Kevin Ashwe">
+		<div class="name">Kevin Ashwe</div>
+		<p class="role">Director, The School of the Local Church and Church Workers Academy</p>
+		<h1>My new website is coming soon</h1>
+		<p>Soon you will find my consultancy services, training resources and blog here. In the meantime, start with my free manual.</p>
+		<a class="btn" href="https://join.kevinashwe.com">Get the Free Manual</a>
+		<a class="more" href="https://churchworkersacademy.com">Visit Church Workers Academy</a>
+		</main></body></html>
+		HTML 200
 }
