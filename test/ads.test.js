@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decide, chanceAbove, guard, enforceCap, safety, checkCopy, targetFor, preflightLaunch, preflightGoogle, compareVariants, probBest, thompsonPick, sampleBeta } from '../src/ads/rules.js';
-import { FALLBACK, parseJson } from '../src/ads/brain.js';
+import { FALLBACK, parseJson, maxAdSets, mergeAdSets, planCampaign } from '../src/ads/brain.js';
 import { typed, DEFAULTS } from '../src/ads/settings.js';
 import { isoFromName, nameFromIso, trackingBlocked, sha } from '../src/ads/util.js';
 import { cardSvg } from '../src/ads/image.js';
@@ -194,4 +194,18 @@ test('thompson sampling sends most new visitors to the better page, but never al
   assert.ok(n[1] > 1600 && n[0] >= 150, JSON.stringify(n));
   const fresh = { 0: 0, 1: 0 }; for (let i = 0; i < 2000; i++) fresh[thompsonPick([{ id: 0, views: 0, confirmed: 0 }, { id: 1, views: 0, confirmed: 0 }], 0.2, r)]++;
   assert.ok(fresh[0] > 850 && fresh[1] > 850, JSON.stringify(fresh)); // no data yet: an even split
+});
+
+test('small budgets get one ad set, bigger budgets may get more', () => {
+  assert.equal(maxAdSets(10, 3), 1); assert.equal(maxAdSets(30, 3), 1); assert.equal(maxAdSets(45, 3), 2); assert.equal(maxAdSets(1000, 3), 5);
+});
+test('extra ad sets are merged, budget and countries kept', () => {
+  const sets = [{ name: 'NG', countries: ['Nigeria'], daily_budget: 5, interests: ['Church'] }, { name: 'GH', countries: ['Ghana'], daily_budget: 3, interests: ['Pastor'] }, { name: 'KE', countries: ['Kenya'], daily_budget: 2, interests: ['Church'] }];
+  const one = mergeAdSets(sets, 1); assert.equal(one.length, 1); assert.deepEqual(one[0].countries.sort(), ['Ghana', 'Kenya', 'Nigeria']); assert.equal(one[0].daily_budget, 10); assert.deepEqual(one[0].interests.sort(), ['Church', 'Pastor']);
+  const two = mergeAdSets(sets, 2); assert.equal(two.length, 2); assert.equal(two[0].name, 'NG'); assert.deepEqual(two[1].countries.sort(), ['Ghana', 'Kenya']);
+});
+test('built-in plan: one ad set for a small budget, Advantage+ on', async () => {
+  const p = await planCampaign({ countries: ['Nigeria', 'Ghana', 'Kenya'], daily_budget: 10, target: 3 });
+  assert.equal(p.adsets.length, 1); assert.equal(p.adsets[0].daily_budget, 10); assert.equal(p.advantage_audience, true);
+  assert.equal((await planCampaign({ countries: ['Nigeria'], daily_budget: 10, advantage: false })).advantage_audience, false);
 });

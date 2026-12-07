@@ -72,22 +72,34 @@ export async function writeCreatives({ campaign, n = 5, history = '', angles = [
   } catch (e) { console.error('AI copy failed, using built-in ads:', e.message); return builtIn(); } // the page still works if Claude is down
 }
 
-export async function planCampaign({ goal = 'leads', countries = [], daily_budget = 10, notes = '', history = '' }) {
+// Meta needs about 50 results a week per ad set to learn (roughly 7 a day). Splitting a small budget into many ad sets means none of them learns.
+// So the number of ad sets is limited by budget: each one should be able to afford about 7 results a day at the target cost.
+export const maxAdSets = (daily_budget, target) => Math.max(1, Math.min(5, Math.floor(daily_budget / (7 * Math.max(0.01, target || 3)))));
+export function mergeAdSets(sets, max) {
+  if (sets.length <= max) return sets;
+  const byBudget = [...sets].sort((a, b) => (+b.daily_budget || 0) - (+a.daily_budget || 0)), keep = byBudget.slice(0, max - 1), rest = byBudget.slice(max - 1);
+  const merged = { name: keep.length ? 'Other countries' : 'All countries', countries: [...new Set(rest.flatMap(a => a.countries))],
+    daily_budget: rest.reduce((t, a) => t + (+a.daily_budget || 0), 0), age_min: Math.min(...rest.map(a => +a.age_min || 28)), age_max: Math.max(...rest.map(a => +a.age_max || 65)),
+    interests: [...new Set(rest.flatMap(a => a.interests || []))].slice(0, 8), ...(rest.some(a => a.audience_ids?.length) ? { audience_ids: [...new Set(rest.flatMap(a => a.audience_ids || []))] } : {}) };
+  return [...keep, merged];
+}
+export async function planCampaign({ goal = 'leads', countries = [], daily_budget = 10, notes = '', history = '', target = 3, advantage = true }) {
   goal = GOALS[goal] ? goal : 'leads';
+  const most = maxAdSets(daily_budget, target);
   const fix = p => { // never trust a plan's maths
-    const sets = (p.adsets || []).filter(a => a.countries?.length); const sum = sets.reduce((s, a) => s + (+a.daily_budget || 0), 0) || 1, f = Math.min(1, daily_budget / sum);
+    const sets = mergeAdSets((p.adsets || []).filter(a => a.countries?.length), most); const sum = sets.reduce((s, a) => s + (+a.daily_budget || 0), 0) || 1, f = Math.min(1, daily_budget / sum);
     sets.forEach(a => { a.daily_budget = Math.max(1, round2((+a.daily_budget || 1) * f)); a.age_min = Math.max(18, +a.age_min || 28); a.age_max = Math.min(65, +a.age_max || 65); a.interests = (a.interests || []).slice(0, 8); });
-    return { ...p, adsets: sets, creatives: clean((p.creatives || []).map(withFlags)) };
+    return { ...p, adsets: sets, advantage_audience: advantage, creatives: clean((p.creatives || []).map(withFlags)) };
   };
   const builtIn = why => {
-    const list = countries.length ? countries : DEFAULT_COUNTRIES, each = Math.max(1, round2(daily_budget / list.length));
-    return fix({ name: `${goal[0].toUpperCase() + goal.slice(1)} ${new Date().toISOString().slice(0, 10)}`, rationale: `Built-in plan (${why}): one ad set per country${countries.length ? '' : ' (you gave no countries, so it uses ' + list.join(', ') + ')'}, broad ministry interests, Facebook and Instagram feeds.`,
+    const list = countries.length ? countries : DEFAULT_COUNTRIES, each = daily_budget / list.length; // rounded after merging, below
+    return fix({ name: `${goal[0].toUpperCase() + goal.slice(1)} ${new Date().toISOString().slice(0, 10)}`, rationale: `Built-in plan (${why}): ${most === 1 ? 'one ad set for all countries, so the budget is not split too thin' : 'up to ' + most + ' ad sets'}${countries.length ? '' : ' (you gave no countries, so it uses ' + list.join(', ') + ')'}, broad ministry interests${advantage ? ' used as hints for Meta\'s Advantage+ audience' : ''}, Facebook and Instagram feeds.`,
       adsets: list.map(c => ({ name: c, countries: [c], daily_budget: each, age_min: 28, age_max: 65, interests: ['Pastor', 'Church', 'Christian ministry', 'Bible study', 'Sermon'] })), creatives: goal === 'leads' ? FALLBACK : FALLBACK_OTHER[goal], tests: 'Different angles compete. The agent pauses the weakest after enough spend.', risks: 'None found.' });
   };
   if (!aiConfigured()) return builtIn('add ANTHROPIC_API_KEY for a tailored plan');
   try {
   const t = await claude(`You are a senior paid-social strategist for a ministry.\n${await OFFER()}\n${RULES}\nPlatform: Meta (Facebook and Instagram feeds). Optimization target depends on the goal: a CONFIRMED subscriber for leads (quality matters more than cheap clicks), a purchase for sales, reach for awareness. For sales the audience is usually people who already follow the ministry, so use their lookalikes and warm audiences rather than cold interests.
-Plan rules: one ad set per country, or one for a group of countries with very similar cost. Cheaper regions (for example Nigeria, Ghana, Kenya) can take a smaller share of budget than expensive ones only if the data supports it. Interests must be broad, professional or topical (church leadership, Bible study, preaching, nonprofit management). Never target religion itself. Ages 28 to 65. Total of ad set budgets must not exceed the daily budget.
+Plan rules: use as FEW ad sets as possible. Each ad set needs about 50 results a week to learn, so with this budget use at most ${most} ad set(s); one ad set with all countries is usually best. Split only countries whose cost is clearly very different. Meta's Advantage+ audience ${advantage ? 'is ON: interests and ages are hints, Meta finds the people' : 'is OFF'}. Cheaper regions (for example Nigeria, Ghana, Kenya) can take a smaller share of budget than expensive ones only if the data supports it. Interests must be broad, professional or topical (church leadership, Bible study, preaching, nonprofit management). Never target religion itself. Ages 28 to 65. Total of ad set budgets must not exceed the daily budget.
 Return JSON only: {"name","rationale","adsets":[{"name","countries":[],"daily_budget","age_min","age_max","interests":[]}],"creatives":[{"angle","headline","primary_text","description","image_brief","cta"}],"tests","risks"} with 4 to 6 creatives and rationale in 2 to 3 plain sentences.`,
     `${goalLine(goal)}\nGoal: ${goal}. Countries: ${countries.join(', ') || 'choose the best 3 to 5 for English-speaking church leaders'}. Total daily budget: ${money(daily_budget)}.\nNotes from the owner: ${notes || 'none'}\nWhat the data says so far:\n${history || 'No history yet. This is the first campaign.'}`, 5000);
   const p = fix(parseJson(t));

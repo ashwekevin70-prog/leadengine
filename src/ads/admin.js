@@ -70,9 +70,9 @@ ${Object.entries(ctx.tracking).filter(([, t]) => !t.ok).map(([p]) => `<br><b cla
     const S = await settings(), b = req.body, countries = String(b.countries || '').split(',').map(s => s.trim()).filter(Boolean), budget = Math.max(1, Math.min(num(b.budget), S.daily_cap));
     const bad = countries.filter(c => !isoFromName(c)); if (bad.length) return back(res, '/campaigns', `Country not recognised: ${bad.join(', ')}`);
     const goal = ['leads', 'sales', 'awareness'].includes(b.goal) ? b.goal : 'leads';
-    const p = await brain.planCampaign({ goal, countries, daily_budget: budget, notes: String(b.notes || '').slice(0, 1000), history: await engine.historyText(S) });
+    const p = await brain.planCampaign({ goal, countries, daily_budget: budget, target: goal === 'sales' ? S.target_cpa : S.target_cpl, advantage: S.advantage_audience, notes: String(b.notes || '').slice(0, 1000), history: await engine.historyText(S) });
     const names = [...new Set(p.adsets.flatMap(a => a.countries))];
-    const { rows: [c] } = await q(`INSERT INTO ad_campaigns(platform,name,countries,daily_budget,plan,notes,goal) VALUES('meta',$1,$2,$3,$4,$5,$6) RETURNING id`, [String(p.name || 'New campaign').slice(0, 120), names, p.adsets.reduce((s, a) => s + a.daily_budget, 0), JSON.stringify({ adsets: p.adsets, rationale: p.rationale, tests: p.tests, risks: p.risks }), b.notes || null, goal]);
+    const { rows: [c] } = await q(`INSERT INTO ad_campaigns(platform,name,countries,daily_budget,plan,notes,goal) VALUES('meta',$1,$2,$3,$4,$5,$6) RETURNING id`, [String(p.name || 'New campaign').slice(0, 120), names, p.adsets.reduce((s, a) => s + a.daily_budget, 0), JSON.stringify({ adsets: p.adsets, advantage_audience: p.advantage_audience, rationale: p.rationale, tests: p.tests, risks: p.risks }), b.notes || null, goal]);
     for (const x of p.creatives) await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_brief,policy_flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [c.id, x.angle, x.headline, x.primary_text, x.description, x.cta, x.image_brief, JSON.stringify(x.policy_flags)]);
     back(res, `/campaigns/${c.id}`, 'Plan drafted. Review every ad before approving.');
   });

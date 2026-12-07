@@ -64,7 +64,7 @@ test('google: oauth, entities, metrics, budget and conversion upload', async () 
 });
 test('brain: works without an API key, and parses a plan when a key exists', async () => {
   delete process.env.ANTHROPIC_API_KEY;
-  const p = await brain.planCampaign({ countries: ['Nigeria', 'Ghana'], daily_budget: 10 }); assert.equal(p.adsets.length, 2); assert.ok(p.adsets.reduce((s, a) => s + a.daily_budget, 0) <= 10); assert.ok(p.creatives.length >= 3);
+  const p = await brain.planCampaign({ countries: ['Nigeria', 'Ghana'], daily_budget: 10 }); assert.equal(p.adsets.length, 1); assert.deepEqual(p.adsets[0].countries, ['Nigeria', 'Ghana']); assert.ok(p.adsets.reduce((s, a) => s + a.daily_budget, 0) <= 10); assert.ok(p.creatives.length >= 3);
   assert.match(await brain.narrate({ days: 7, confirmed: 20, cpl: 2.5, target: 3, auto: 1, pending: 2 }), /20 people confirmed/);
   process.env.ANTHROPIC_API_KEY = 'k';
   globalThis.fetch = fakeFetch([[/anthropic/, { content: [{ type: 'text', text: '{"name":"N","rationale":"r","adsets":[{"name":"NG","countries":["Nigeria"],"daily_budget":50,"interests":["a"]}],"creatives":[{"angle":"x","headline":"Free Kit","primary_text":"Are you a pastor?"},{"angle":"y","headline":"Free Church Kit","primary_text":"See your church on one page."}]}' }] }]]);

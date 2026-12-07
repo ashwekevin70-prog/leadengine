@@ -62,6 +62,8 @@ Admin > Ads agent. It is the "brain" on top of the platforms: Facebook and Googl
 - Syncs results every hour, makes decisions once a day, emails you a plain-English report (Admin > Ads agent > Reports keeps copies).
 - Tells Meta and Google about each confirmed subscriber (Conversions API and offline conversions), so their own systems optimise for real subscribers.
 - Builds hashed customer audiences and lookalikes from your best people.
+- Keeps ad sets few and well fed. Meta needs about 50 results a week per ad set to learn, so a small budget gets one ad set covering all your countries. More ad sets are added only when the budget can feed them (about 7 results a day each, at your target cost).
+- Uses Meta's Advantage+ audience by default (Settings > advantage_audience). Countries stay fixed. Ages (28 to 65) and interests become hints, and Meta finds the people most likely to sign up.
 - Knowledge page (Admin > Ads agent > Knowledge): write your audience, tone, doctrine, words to avoid and what has worked. The agent reads it before every plan, ad and Google pack.
 
 **Safety (you are in control)**

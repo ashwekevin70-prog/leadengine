@@ -102,8 +102,12 @@ export async function launch({ campaign, creatives, siteUrl, image }) {
       const r = await call('GET', 'search', { type: 'adinterest', q: name, limit: 1 }).catch(() => ({ data: [] }));
       if (r.data?.[0]) interests.push({ id: r.data[0].id, name: r.data[0].name });
     }
-    const targeting = { geo_locations: { countries: geo, location_types: ['home', 'recent'] }, age_min: a.age_min || 28, age_max: a.age_max || 65,
-      publisher_platforms: a.placements || ['facebook', 'instagram'], targeting_automation: { advantage_audience: plan.advantage_audience ? 1 : 0 },
+    const adv = plan.advantage_audience !== false, lo = a.age_min || 28, hi = a.age_max || 65;
+    // With Advantage+ audience Meta only accepts a minimum age of 18 to 25 and fixes the maximum at 65.
+    // Our real age range is then sent as a suggestion (age_range), and interests become suggestions too.
+    const ages = adv ? { age_min: Math.min(25, lo), age_range: [lo, hi] } : { age_min: lo, age_max: hi };
+    const targeting = { geo_locations: { countries: geo, location_types: ['home', 'recent'] }, ...ages,
+      publisher_platforms: a.placements || ['facebook', 'instagram'], targeting_automation: { advantage_audience: adv ? 1 : 0 },
       ...(interests.length ? { flexible_spec: [{ interests }] } : {}), ...(a.audience_ids?.length ? { custom_audiences: a.audience_ids.map(id => ({ id })) } : {}) };
     const goalFields = goal === 'awareness' ? { optimization_goal: 'REACH' } : { optimization_goal: 'OFFSITE_CONVERSIONS', destination_type: 'WEBSITE', promoted_object: { pixel_id: E_.META_PIXEL_ID, custom_event_type: goal === 'sales' ? 'PURCHASE' : 'LEAD' } };
     const s = await call('POST', `${act()}/adsets`, { name: a.name, campaign_id: c.id, daily_budget: Math.round(a.daily_budget * FACTOR), billing_event: 'IMPRESSIONS', ...goalFields,
