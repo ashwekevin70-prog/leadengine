@@ -21,7 +21,7 @@ async function tick() {
   if (qt) { n = Math.min(RATE, Math.floor(qt.rate), Math.floor(qt.max - qt.sent)); if (n <= 0) return; }
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
-     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id)
+     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id)
    SELECT j.*, s.email, s.name, s.country, s.token, s.status AS sub_status, s.created_at AS signed_up,
      coalesce((SELECT skip_buyers FROM sequence_steps t WHERE t.id=j.step_id), false) AND 'customer' = ANY(coalesce(s.tags, '{}')) AS bought
    FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id`, [n]);
@@ -32,7 +32,7 @@ async function tick() {
     // A sales email is skipped for people who already bought (the email is marked "skip buyers" in Admin > Drip sequence).
     if (!ok || j.bought) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
     const s = { email: j.email, name: j.name, country: j.country, token: j.token };
-    try { await send(s.email, merge(j.subject, s), merge(toHtml(j.html), s), s.token); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
+    try { await send(s.email, merge(j.subject, s), merge(toHtml(j.html), s), s.token, { nid: j.newsletter_id }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
     catch (e) { await q(`UPDATE email_queue SET attempts=attempts+1, status=CASE WHEN attempts+1>=3 THEN 'failed' ELSE 'queued' END, scheduled_at=now()+(attempts+1)*interval '10 minutes', error=$2 WHERE id=$1`, [j.id, String(e.message).slice(0, 300)]); }
   }));
 }

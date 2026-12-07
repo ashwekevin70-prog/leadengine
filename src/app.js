@@ -12,6 +12,7 @@ import { breakerState, resumeBreaker } from './breaker.js';
 import { getReminder, saveReminder, reminderStats, reminderHtml, reminderSubject, LIMITS as REMIND } from './reminder.js';
 import crypto from 'node:crypto';
 import { makeAdsRouter } from './ads/admin.js';
+import { makeNewsletterRouter } from './newsletters.js';
 import { onConfirmed, onPurchase } from './ads/conversions.js';
 import { trackingFields, trackingScripts, readAttribution, hasAttribution } from './ads/tracking.js';
 import { pickLanding, variantById } from './ads/landing.js';
@@ -34,7 +35,7 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
-const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/ads>Ads agent</a></p>';
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/ads>Ads agent</a></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
@@ -156,7 +157,7 @@ app.get('/download/:t', async (req, res) => { // permanent email link, short-liv
   if (!E.S3_BUCKET) return res.download(LOCAL_FILE, E.S3_FILENAME || 'download.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>'))); // the manual kept on this server
   res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
 });
-const unsub = async (req, res) => { if (isUuid(req.params.t)) await q(`UPDATE subscribers SET status='unsubscribed' WHERE token=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {}); res.send(page('<h2>You are unsubscribed.</h2><p>You will not receive further emails.</p>')); };
+const unsub = async (req, res) => { if (isUuid(req.params.t)) await q(`UPDATE subscribers SET status='unsubscribed', unsubscribed_at=now() WHERE token=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {}); res.send(page('<h2>You are unsubscribed.</h2><p>You will not receive further emails.</p>')); };
 app.get('/u/:t', (req, res) => res.send(page(`<h2>Unsubscribe?</h2><p>Click the button to stop receiving emails.</p><form method=post action="/u/${esc(req.params.t)}"><button>Yes, unsubscribe me</button></form>`)));
 app.post('/u/:t', express.urlencoded({ extended: false }), unsub); // also serves RFC 8058 one-click // POST supports RFC 8058 one-click
 
@@ -192,25 +193,10 @@ app.get('/admin', admin, async (_, r) => {
   const { rows: [dl] } = await q(`SELECT count(*) FILTER (WHERE confirmed_at > now()-interval '30 days') conf, count(*) FILTER (WHERE confirmed_at > now()-interval '30 days' AND downloaded_at IS NOT NULL) dl FROM subscribers`);
   const quota = await getQuota(), { rows: [cl] } = await q(`SELECT count(*) clicks, count(DISTINCT subscriber_id) people FROM clicks WHERE at>now()-interval '7 days'`); const { rows } = await q(`SELECT status, count(*) FROM subscribers GROUP BY 1`), { rows: [qq] } = await q(`SELECT count(*) FILTER (WHERE status='queued') queued, count(*) FILTER (WHERE status='sent') sent, count(*) FILTER (WHERE status='failed') failed FROM email_queue`);
   r.send(page(`${NAV}<h2>Dashboard</h2>${warn.map(w => `<div style="background:#fff3f3;border:1px solid #e0b4b4;padding:12px;border-radius:8px;margin:10px 0;font:14px Arial">${w}</div>`).join('')}<pre>${rows.map(x => x.status + ': ' + x.count).join('\n')}\n\nQueued: ${qq.queued}  Sent: ${qq.sent}  Failed: ${qq.failed}\nClicks (7 days): ${cl.clicks} from ${cl.people} people\nDownloaded the manual (confirmed in the last 30 days): ${dl.dl} of ${dl.conf}${+dl.conf ? ' (' + Math.round(100 * dl.dl / dl.conf) + '%)' : ''}\nConfirmation reminders (30 days): ${rm.reminded} sent, ${rm.confirmed_after} confirmed after it${rm.reminded ? ' (' + Math.round(100 * rm.confirmed_after / rm.reminded) + '%)' : ''}\n\nSES: ${quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed, max ' + quota.rate + ' per second' : 'quota unavailable (add ses:GetAccount permission)'}</pre>
-<form method=post action=/admin/broadcast><b>Send a broadcast (default: everyone subscribed)</b><label>Subject</label><input name=subject required><label>Body (HTML ok, use {{FirstName}})</label><textarea name=body rows=8 style="width:100%" required></textarea>
-<p style="font:13px Arial">Optional filters. Leave all empty to send to everyone.</p><label>Country</label><input name=country><label>Tag</label><input name=tag placeholder="e.g. css-bundle"><label>Exclude tag (skip these people)</label><input name=xtag placeholder="e.g. customer"><label>Source</label><select name=source style="width:100%;padding:12px;margin:6px 0 12px"><option value="">Any</option><option value=landing>Landing page signups</option><option value=import>Imported leads</option></select>
-<label>Send to the first N only (staged sending, optional)</label><input name=limit type=number min=1 placeholder="e.g. 500"><label>Send at (optional, your time)</label><input name=send_at type=datetime-local><button>Review and send</button></form>
+<div style="border:2px solid #1a3a5c;padding:14px;margin:14px 0"><b>Newsletters</b><p style="font:14px Arial">Write tips and articles, get help drafting them, send a test to yourself, then send now, later or in stages. Each one shows who clicked and who left.</p><a href=/admin/newsletters><button type=button>Go to Newsletters</button></a></div>
 <p><a href=/admin/export.csv>Excel (CSV)</a> | <a href=/admin/export.xml>XML</a></p>`, 'Admin'));
 });
 app.post('/admin/breaker/resume', admin, async (_, res) => { await resumeBreaker(); res.send(page(`${NAV}<p>Sending resumed. The worker picks this up within a minute. The breaker counts bounces and complaints again from now, and pauses again if they stay high.</p><p><a href=/admin>Back</a></p>`)); });
-const AUD = `s.status='subscribed' AND ($2='' OR lower(s.country)=lower($2)) AND ($3='' OR $3=ANY(s.tags)) AND ($4='' OR s.source=$4) AND ($5='' OR NOT ($5=ANY(s.tags)))
- AND NOT EXISTS (SELECT 1 FROM email_queue e WHERE e.subscriber_id=s.id AND e.kind='broadcast' AND e.subject=$1 AND e.status IN ('queued','sending','sent'))`;
-app.post('/admin/broadcast', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
-  const b = req.body, lim = parseInt(b.limit) > 0 ? parseInt(b.limit) : 1000000, p = [b.subject, b.country || '', (b.tag || '').trim().toLowerCase(), b.source || '', (b.xtag || '').trim().toLowerCase()];
-  if (!b.confirm) {
-    const { rows: [c] } = await q(`SELECT count(*) FROM (SELECT 1 FROM subscribers s WHERE ${AUD} LIMIT $6) x`, [...p, lim]);
-    const hid = ['subject', 'body', 'country', 'tag', 'xtag', 'source', 'limit', 'send_at'].map(k => `<input type=hidden name=${k} value="${esc(b[k] || '')}">`).join('');
-    return res.send(page(`${NAV}<h2>Review</h2><p>This will queue <b>${c.count}</b> emails.<br>Subject: ${esc(b.subject)}<br>Filters: country=${esc(b.country || 'any')}, tag=${esc(b.tag || 'any')}, exclude=${esc(b.xtag || 'none')}, source=${esc(b.source || 'any')}<br>Send time: ${esc(b.send_at || 'now')}</p><p style="font:13px Arial">People who already received this exact subject are skipped, so you can send in stages.</p><form method=post action=/admin/broadcast>${hid}<input type=hidden name=confirm value=1><button>Send to ${c.count} people</button></form><p><a href=/admin>Cancel</a></p>`, 'Review'));
-  }
-  await q('INSERT INTO campaigns(subject,body) VALUES($1,$2)', [b.subject, b.body]);
-  const r = await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT s.id,'broadcast',$1::text,$6::text,COALESCE($8::timestamp AT TIME ZONE $9::text, now()) FROM subscribers s WHERE ${AUD} ORDER BY s.id LIMIT $7`, [...p, b.body.replace(/\n/g, '<br>'), lim, b.send_at || null, E.TIMEZONE || 'Africa/Lagos']);
-  res.send(page(`${NAV}<p>Queued ${r.rowCount} emails${b.send_at ? ' for ' + esc(b.send_at) : ''}. The worker sends them at a safe pace within your SES limits. <a href=/admin>Back</a></p>`));
-});
 
 // ---- Import existing leads ----
 app.get('/admin/import', admin, (_, r) => r.send(page(`${NAV}<h2>Import existing leads</h2><p style="font:14px Arial">CSV with columns Name, Email, Country and optionally Tags (separate several with ;). A header row is detected automatically. Invalid emails and domains that cannot receive mail are skipped. Duplicates are merged, and anyone unsubscribed or suppressed stays that way.</p><input type=file id=f accept=".csv,.txt"><label>Tag for everyone in this file (optional)</label><input id=t placeholder="e.g. css-bundle"><button onclick="go()">Import</button><pre id=o></pre><script>async function go(){const f=document.getElementById('f').files[0];if(!f)return;const o=document.getElementById('o');o.textContent='Importing. Large lists take a minute or two...';const r=await fetch('/admin/import?tag='+encodeURIComponent(document.getElementById('t').value),{method:'POST',headers:{'Content-Type':'text/plain'},body:await f.text()});o.textContent=await r.text();}</script>`, 'Import')));
@@ -243,6 +229,7 @@ app.post('/admin/import', admin, express.text({ type: '*/*', limit: '25mb' }), a
 // ---- Drip sequence editor ----
 const urlenc = express.urlencoded({ extended: false, limit: '1mb' });
 app.use('/admin/ads', admin, makeAdsRouter({ page, NAV })); // the ads agent
+app.use('/admin/newsletters', admin, makeNewsletterRouter({ page, NAV })); // newsletters: write, test, send, results
 app.get('/admin/sequence', admin, async (_, r) => {
   const R = await getReminder(), st = await reminderStats();
   const reminderBox = `<form method=post action=/admin/reminder style="margin:14px 0;border:2px solid #1a3a5c"><b>Reminder for people who did not confirm</b>
@@ -307,7 +294,8 @@ app.get('/c/:t', async (req, res) => {
   const u = String(req.query.u || '');
   if (!/^https?:\/\//.test(u) || !verifyClick(req.params.t, u, String(req.query.s || ''))) return res.status(400).send('Invalid link');
   const s = await subByToken(req.params.t);
-  if (s) { await q('INSERT INTO clicks(subscriber_id,url) VALUES($1,$2)', [s.id, u.slice(0, 500)]); await q(`UPDATE subscribers SET last_engaged_at=now(), status=CASE WHEN status='inactive' THEN 'subscribed' ELSE status END WHERE id=$1`, [s.id]); }
+  if (s) { const n = /^\d{1,9}$/.test(String(req.query.n || '')) ? +req.query.n : null; // which newsletter, counted only if this person was sent it
+    await q('INSERT INTO clicks(subscriber_id,url,newsletter_id) VALUES($1,$2,(SELECT newsletter_id FROM email_queue WHERE subscriber_id=$1 AND newsletter_id=$3 LIMIT 1))', [s.id, u.slice(0, 500), n]); await q(`UPDATE subscribers SET last_engaged_at=now(), status=CASE WHEN status='inactive' THEN 'subscribed' ELSE status END WHERE id=$1`, [s.id]); }
   res.redirect(u);
 });
 app.post('/webhook/purchase', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => { // Paystack or any tool that can send JSON {email, product, amount, currency, reference}

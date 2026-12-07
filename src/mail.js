@@ -14,17 +14,17 @@ export async function getQuota() { // real SES limits, cached for 60s
 const sig = (token, url) => crypto.createHmac('sha256', process.env.CLICK_SECRET).update(token + '|' + url).digest('hex').slice(0, 24);
 export const verifyClick = (token, url, s) => sig(token, url) === s;
 const SKIP = ['/u/', '/download/', '/c/', '/confirm/', '/data/'];
-const track = (html, token) => html.replace(/href="(https?:\/\/[^"]+)"/g, (m, u) => {
+export const track = (html, token, nid) => html.replace(/href="(https?:\/\/[^"]+)"/g, (m, u) => {
   u = u.replace(/&amp;/g, '&');
-  return SKIP.some(p => u.startsWith(SITE + p)) ? m : `href="${SITE}/c/${token}?s=${sig(token, u)}&u=${encodeURIComponent(u)}"`;
+  return SKIP.some(p => u.startsWith(SITE + p)) ? m : `href="${SITE}/c/${token}?s=${sig(token, u)}${nid ? '&amp;n=' + (+nid) : ''}&amp;u=${encodeURIComponent(u)}"`;
 });
 const wrap = (h, url) => `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:600px">${h}<hr style="border:none;border-top:1px solid #ddd;margin:28px 0 12px"><p style="font-size:12px;color:#888">${esc(process.env.BRAND)}, ${esc(process.env.ADDRESS)}<br><a href="${url}" style="color:#888">Unsubscribe</a></p></div>`;
-export async function send(to, subject, html, token) {
+export async function send(to, subject, html, token, { nid } = {}) {
   const url = `${SITE}/u/${token}`, body = wrap(html, url);
   await ses.send(new SendEmailCommand({
     FromEmailAddress: process.env.FROM, ReplyToAddresses: [process.env.REPLY_TO],
     Destination: { ToAddresses: [to] }, ConfigurationSetName: process.env.SES_CONFIG_SET,
-    Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: track(body, token) }, Text: { Data: toText(body) } },
+    Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: track(body, token, nid) }, Text: { Data: toText(body) } },
       Headers: [{ Name: 'List-Unsubscribe', Value: `<${url}>` }, { Name: 'List-Unsubscribe-Post', Value: 'List-Unsubscribe=One-Click' }] } }
   }));
 }

@@ -146,3 +146,51 @@ export async function writeLandingVariants(n = 3) {
     return ok.length ? ok.slice(0, n) : fb;
   } catch { return fb; }
 }
+
+// ---- Newsletter writing helper (Admin > Newsletters) ----
+// Kevin's style: plain, warm, short sentences, practical. Never em dashes. Plain text, so it reads well in every inbox.
+export const cleanLetter = t => String(t || '')
+  .replace(/<[^>]*>/g, '')                       // no HTML from the AI
+  .replace(/\s*[—–]\s*/g, ', ')         // no em or en dashes
+  .replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '') // no markdown
+  .replace(/,\s*,/g, ',').replace(/\n{3,}/g, '\n\n').trim();
+export const letterTemplate = (topic, link = '') => ({
+  subject: String(topic || 'A short note for you').slice(0, 80),
+  body: `Hi {{FirstName}},
+
+[One or two sentences about the problem pastors face with: ${topic}]
+
+[The main idea in plain words. One idea only.]
+
+Here are three simple steps:
+1. [First step]
+2. [Second step]
+3. [Third step]
+${link ? `\nYou can read more here: ${link}\n` : ''}
+[A short question that invites them to reply.]
+
+Blessings,
+Kevin Ashwe`,
+});
+export async function writeNewsletter({ topic, notes = '', link = '' }) {
+  topic = String(topic || '').trim().slice(0, 300); notes = String(notes || '').slice(0, 3000); link = String(link || '').trim().slice(0, 500);
+  if (!aiConfigured()) return { ...letterTemplate(topic, link), ai: false };
+  const k = await knowledge();
+  const sys = `You write email newsletters for Kevin Ashwe, a senior pastor in Abuja, Nigeria, and Director of The School of the Local Church and Church Workers Academy. He trains church leaders and workers, and longs to see efficient, effective and vibrant local churches.
+Readers: pastors, bishops, ministers and church workers around the world. Many read English as a second language. They gave their email to get his free manual "${E().LEAD_MAGNET_NAME}".
+Write in Kevin's voice, first person, as a pastor writing to fellow pastors:
+- Plain, simple English. Short sentences. Short paragraphs (one to three sentences).
+- Warm and respectful, practical, never preachy or salesy.
+- One clear idea per email, with practical steps a church can use this week.
+- NEVER use em dashes or en dashes. Use commas or full stops instead.
+- No HTML, no markdown (no ** or #). Plain text only. Numbered steps are fine.
+- Quote scripture only if you are certain of the exact words, with the reference.
+- Never promise results. No hype words, no ALL CAPS, no "free!!!".
+- 250 to 450 words. Start with "Hi {{FirstName}}," and end with a short question that invites a reply, then "Blessings," and "Kevin Ashwe" on its own line.
+- Subject line: under 60 characters, clear and specific, no clickbait.${link ? `\n- Include this link once, naturally, near the end: ${link}` : ''}${k ? `\n\nKevin's own notes about his ministry, audience and tone. Follow them closely:\n${k}` : ''}
+Return JSON only: {"subject":"...","body":"..."} with line breaks in the body as \\n.`;
+  const j = parseJson(await claude(sys, `Topic: ${topic}${notes ? `\nPoints, stories or scriptures to use:\n${notes}` : ''}`, 3000));
+  const out = { subject: cleanLetter(j.subject).replace(/\s+/g, ' ').slice(0, 120), body: cleanLetter(j.body), ai: true };
+  if (!out.subject || !out.body) throw new Error('The AI reply was incomplete');
+  return out;
+}

@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+process.env.SITE_URL = 'https://join.example.com'; process.env.CLICK_SECRET = 'x'.repeat(64);
+const { cleanLetter, letterTemplate, writeNewsletter } = await import('../src/ads/brain.js');
+const { readFilters, describe } = await import('../src/newsletters.js');
+const { track } = await import('../src/mail.js');
+
+test('AI text is cleaned: no em dashes, no markdown, no HTML', () => {
+  const t = cleanLetter('Hi {{FirstName}},\n\n**Leaders** — not helpers – grow.\n## Step\n<script>x</script>Done');
+  assert.ok(!/[—–*#<>]/.test(t), t); assert.match(t, /Leaders, not helpers, grow\./);
+});
+test('without an API key the helper gives an outline to fill in', async () => {
+  delete process.env.ANTHROPIC_API_KEY;
+  const d = await writeNewsletter({ topic: 'Training ushers', link: 'https://kevinashwe.com/ushers' });
+  assert.equal(d.ai, false); assert.equal(d.subject, 'Training ushers'); assert.match(d.body, /Hi \{\{FirstName\}\},/); assert.match(d.body, /kevinashwe\.com\/ushers/); assert.match(d.body, /Kevin Ashwe$/);
+});
+test('with a key it asks Claude in Kevin\'s style and cleans the reply', async () => {
+  process.env.ANTHROPIC_API_KEY = 'k'; let sent;
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ type: 'text', text: '{"subject":"Ushers — the first welcome","body":"Hi {{FirstName}},\\n\\nYour ushers — are the first sermon.\\n\\nBlessings,\\nKevin Ashwe"}' }] }) }; };
+  try {
+    const d = await writeNewsletter({ topic: 'Ushers', notes: 'Story about a visitor' });
+    assert.equal(d.ai, true); assert.equal(d.subject, 'Ushers, the first welcome'); assert.ok(!/—/.test(d.body));
+    assert.match(sent.system, /NEVER use em dashes/); assert.match(sent.messages[0].content, /Story about a visitor/);
+  } finally { globalThis.fetch = orig; delete process.env.ANTHROPIC_API_KEY; }
+});
+test('filters are tidied and described in plain words', () => {
+  assert.deepEqual(readFilters({ country: ' Ghana ', tag: 'Customer', source: 'evil' }), { country: 'Ghana', tag: 'customer', xtag: '', source: '' });
+  assert.equal(describe(readFilters({})), 'everyone subscribed');
+  assert.equal(describe(readFilters({ country: 'Kenya', xtag: 'customer', source: 'import' })), 'country Kenya, not tagged customer, Imported leads');
+});
+test('links in a newsletter carry its number; our own links are left alone', () => {
+  const h = track('<a href="https://kevinashwe.com/a?x=1&amp;y=2">a</a> <a href="https://join.example.com/u/t">u</a>', 'tok', 7);
+  assert.match(h, /\/c\/tok\?s=[0-9a-f]{24}&amp;n=7&amp;u=https%3A%2F%2Fkevinashwe\.com%2Fa%3Fx%3D1%26y%3D2/);
+  assert.match(h, /href="https:\/\/join\.example\.com\/u\/t"/);
+  assert.ok(!/n=/.test(track('<a href="https://kevinashwe.com/">a</a>', 'tok')));
+});

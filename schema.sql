@@ -46,3 +46,11 @@ DO $$ BEGIN
     UPDATE sequence_steps SET skip_buyers=true WHERE body ILIKE '%selar.com%';
   END IF;
 END $$;
+-- Newsletters (Admin > Newsletters): drafts, sends and results. Added later.
+CREATE TABLE IF NOT EXISTS newsletters(id SERIAL PRIMARY KEY, subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', filters JSONB DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'draft', created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now(), first_send_at TIMESTAMPTZ);
+ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS newsletter_id INT;
+CREATE INDEX IF NOT EXISTS eq_newsletter ON email_queue(newsletter_id, subscriber_id) WHERE newsletter_id IS NOT NULL;
+ALTER TABLE clicks ADD COLUMN IF NOT EXISTS newsletter_id INT;
+CREATE INDEX IF NOT EXISTS clicks_newsletter ON clicks(newsletter_id) WHERE newsletter_id IS NOT NULL;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS unsubscribed_at TIMESTAMPTZ;
