@@ -1,5 +1,5 @@
 import { q } from '../db.js';
-import { ymd, addDays, money, pct, num } from './util.js';
+import { ymd, addDays, money, pct, num, ATTR_AT, FROM_AD_CONFIRMED, failedPlatforms } from './util.js';
 import { esc } from '../util.js';
 import { SITE, emailAdmin } from '../mail.js';
 import * as brain from './brain.js';
@@ -14,9 +14,9 @@ export async function buildReport(ctx, S, { syncLog = [], now = new Date() } = {
   const yday = ymd(addDays(now, -1)), from = ymd(addDays(now, -S.lookback)), days = S.lookback;
   const [{ rows: [y] }, { rows: [ys] }, sp, cf, acts, pend] = await Promise.all([
     q(`SELECT coalesce(sum(spend),0) spend, coalesce(sum(clicks),0) clicks FROM ad_metrics WHERE dim='ad' AND day=$1`, [yday]),
-    q(`SELECT count(*) signups, count(confirmed_at) confirmed FROM subscribers WHERE utm_campaign IS NOT NULL AND created_at >= $1::date AND created_at < $1::date + 1`, [yday]),
+    q(`SELECT count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed FROM subscribers WHERE utm_campaign IS NOT NULL AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $1::date + 1`, [yday]),
     q(`SELECT platform, key, sum(spend) spend FROM ad_metrics WHERE dim='placement' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [from, yday]),
-    q(`SELECT lower(coalesce(utm_source,'')) src, lower(coalesce(utm_term,'')) term, count(*) signups, count(confirmed_at) confirmed FROM subscribers WHERE utm_campaign IS NOT NULL AND created_at >= $1::date AND created_at < $2::date + 1 GROUP BY 1,2`, [from, yday]),
+    q(`SELECT lower(coalesce(utm_source,'')) src, lower(coalesce(utm_term,'')) term, count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed FROM subscribers WHERE utm_campaign IS NOT NULL AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $2::date + 1 GROUP BY 1,2`, [from, yday]),
     q(`SELECT * FROM ad_actions WHERE created_at > now() - interval '26 hours' AND status <> 'proposed' ORDER BY id`),
     q(`SELECT * FROM ad_actions WHERE status='proposed' AND kind <> 'flag' ORDER BY id`),
   ]);
@@ -45,7 +45,7 @@ ${best.length ? `<h3>Best ads</h3>${tbl(['Ad', 'Spent', 'Confirmed', 'Cost each'
 ${worst.length ? `<h3>Weakest ads</h3>${tbl(['Ad', 'Spent', 'Confirmed', 'Cost each'], worst.map(a => row([esc(a.name), money(a.spend), a.confirmed, Number.isFinite(a.cpl) ? money(a.cpl) : 'none yet'])))}` : ''}
 ${auto.length ? `<h3>What the agent did</h3><ul>${auto.map(a => `<li><b>${esc(a.kind.replace('_', ' '))}</b> ${esc(a.target_name || '')}: ${esc(a.reason)} <i>(${esc(a.status === 'dry_run' ? 'simulated' : a.status)})</i></li>`).join('')}</ul>` : ''}
 ${pend.rows.length ? `<h3>Waiting for your decision (${pend.rows.length})</h3><ul>${pend.rows.map(a => `<li><b>${esc(a.kind.replace('_', ' '))}</b> ${esc(a.target_name || '')}: ${esc(a.reason)}</li>`).join('')}</ul><p>${link} to approve or reject.</p>` : ''}
-${flags.length || issues.length || warns.length || syncLog.some(l => /FAILED/.test(l)) ? `<h3>Needs attention</h3><ul>${warns.map(w => `<li>${esc(w)}</li>`).join('')}${flags.map(a => `<li>${esc(a.reason)}</li>`).join('')}${issues.map(a => `<li>Ad "${esc(a.name)}" on ${esc(a.platform)} has a policy or delivery issue.</li>`).join('')}${syncLog.filter(l => /FAILED/.test(l)).map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+${flags.length || issues.length || warns.length || syncLog.some(l => /FAILED/.test(l)) ? `<h3>Needs attention</h3><ul>${warns.map(w => `<li>${esc(w)}</li>`).join('')}${flags.map(a => `<li>${esc(a.reason)}</li>`).join('')}${issues.map(a => `<li>Ad "${esc(a.name)}" on ${esc(a.platform)} has a policy or delivery issue.</li>`).join('')}${syncLog.filter(l => /FAILED/.test(l)).map(l => `<li>${esc(l)}</li>`).join('')}${[...failedPlatforms(syncLog)].map(p => `<li>No decisions were made for ${esc(p)} today because its results could not be read.</li>`).join('')}</ul>` : ''}
 <p style="color:#777;font-size:12px;margin-top:20px">Cost per confirmed counts only people who clicked the confirmation link. Today is left out of decisions because confirmations arrive with a delay. ${link}</p></div>`;
   const text = [`Ads report ${yday} (${S.mode === 'live' ? 'LIVE' : 'DRY RUN'})`, '', story, '', `Last ${days} days: spent ${money(W.spend)}, ${W.signups} signups, ${W.confirmed} confirmed, ${money(cpl)} each (target ${money(S.target_cpl)}).`,
     ...[...plat.entries()].map(([l, v]) => `  ${l}: ${money(v.spend)}, ${v.confirmed} confirmed`), pend.rows.length ? `\n${pend.rows.length} waiting for your decision: ${SITE}/admin/ads` : ''].join('\n');

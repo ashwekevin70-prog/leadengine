@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const toHtml = b => /<[a-z][\s\S]*>/i.test(b) ? b : esc(b).replace(/\n/g, '<br>');
 export const tidyName = n => {
@@ -18,4 +19,27 @@ export function parseCsv(t) {
     else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; r.push(f); f = ''; if (r.some(x => x.trim())) rows.push(r); r = []; }
     else f += c; }
   r.push(f); if (r.some(x => x.trim())) rows.push(r); return rows;
+}
+
+// ---- Request and security helpers (pure, so they can be tested) ----
+// The visitor's real IP. Behind Cloudflare, req.ip is Cloudflare's edge server, shared by thousands of visitors.
+// Set TRUST_CF_HEADER=0 if the server is NOT behind Cloudflare (then the header could be faked).
+export const clientIp = (req, env = process.env) => {
+  const cf = String(req.headers?.['cf-connecting-ip'] || '').trim();
+  return env.TRUST_CF_HEADER !== '0' && /^[0-9a-fA-F:.]{3,45}$/.test(cf) ? cf : req.ip;
+};
+const originOf = u => { try { return new URL(u).origin; } catch { return ''; } };
+// True only when the request comes from exactly our own site (startsWith would accept https://our.site.evil.com).
+export const sameOrigin = (req, site) => {
+  const want = originOf(site), got = originOf(req.headers?.origin || '') || originOf(req.headers?.referer || '');
+  return !!want && got === want;
+};
+export const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ''));
+export const safeEqual = (a, b) => { const x = Buffer.from(String(a ?? '')), y = Buffer.from(String(b ?? '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+// Stops the app from starting with a missing or example secret.
+export function secretProblems(env = process.env) {
+  const bad = [], s = env.CLICK_SECRET || '';
+  if (s.length < 16 || /change-this|dev-secret/.test(s)) bad.push('CLICK_SECRET must be set to a random value of at least 16 characters (for example: openssl rand -hex 24).');
+  if (!env.ADMIN_PASS || env.ADMIN_PASS.length < 12 || /change-this/.test(env.ADMIN_PASS)) bad.push('ADMIN_PASS must be set to a long password of at least 12 characters.');
+  return bad;
 }

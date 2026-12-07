@@ -2,7 +2,7 @@
 import express from 'express';
 import { q } from '../db.js';
 import { platforms } from './platforms.js';
-import { getSettings, setSetting, typed, FIELDS } from './settings.js';
+import { getSettings, setSetting, typed, FIELDS, OVERSPEND_FLOOR } from './settings.js';
 import * as engine from './engine.js';
 import * as brain from './brain.js';
 import { clearLandingCache } from './landing.js';
@@ -48,7 +48,7 @@ ${Object.entries(ctx.tracking).filter(([, t]) => !t.ok).map(([p]) => `<br><b cla
 <h3>Recent activity</h3>${recent.length ? `<table class=t>${recent.map(a => actRow(a, false)).join('')}</table>` : '<p>Nothing yet.</p>'}
 <h3>Tracking tags for campaigns you make by hand</h3><div class=card style="font-size:13px">Without these the agent cannot tell which of your own ads brought a signup.<br><b>Meta</b>: in each ad, under Tracking > URL parameters, paste:<br><code>utm_source=meta&amp;utm_medium=paid&amp;utm_campaign={{campaign.id}}&amp;utm_content={{ad.id}}&amp;utm_term={{placement}}</code><br><b>Google</b>: on the campaign, Final URL suffix:<br><code>utm_source=google&amp;utm_medium=cpc&amp;utm_campaign={campaignid}&amp;utm_content={creative}&amp;utm_term={network}</code></div><h3>Connections</h3><table class=t>${conn.map(c => `<tr><td>${esc(c[0])}<td class="${c[1] ? 'ok' : 'warn'}">${c[1] ? 'Connected' : 'Not set: ' + esc(c[2])}</tr>`).join('')}</table>`));
   });
-  post('/run', async (req, res) => { const o = await engine.runDaily(); back(res, '', `Done. ${o.saved} item(s) proposed or applied. The report was emailed and saved under Reports.`); });
+  post('/run', async (req, res) => { const o = await engine.runDaily(); back(res, '', o.busy ? 'The agent is already running (the ads worker started a run). Try again in a minute or two.' : `Done. ${o.saved} item(s) proposed or applied. The report was emailed and saved under Reports.`); });
   post('/sync', async (req, res) => back(res, '', (await engine.syncAll(14)).join(' | ') || 'No platform is connected yet.'));
   post('/kill', async (req, res) => {
     const on = (await settings()).paused; await setSetting('paused', on ? '0' : '1');
@@ -219,6 +219,7 @@ ${FIELDS.map(([k, l, h]) => `<label>${esc(l)}</label><input name=${k} value="${e
       if (k === 'report_to') { if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) errs.push(`${l}: not an email`); }
       else if (k === 'target_cpl_country') { try { const o = JSON.parse(v || '{}'); if (typeof o !== 'object' || Object.values(o).some(n => !(+n > 0))) throw 0; } catch { errs.push(`${l}: must look like {"Nigeria":1.5}`); } }
       else if (!(v !== '' && Number.isFinite(+v) && +v >= 0)) errs.push(`${l}: must be a number`);
+      else if (k === 'overspend_x' && +v < OVERSPEND_FLOOR) errs.push(`${l}: must be at least ${OVERSPEND_FLOOR}. Meta can spend 75% over a daily budget on a normal day.`);
     }
     if (errs.length) return back(res, '/settings', errs.join(' | '));
     for (const [k] of FIELDS) await setSetting(k, String(b[k]).trim()); await setSetting('mode', b.mode === 'live' ? 'live' : 'dry_run');

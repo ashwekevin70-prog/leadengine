@@ -141,6 +141,6 @@ export async function sendPurchase(s, p, siteUrl) {
   if (!(p.amount > 0) || !p.currency) return false;
   const first = String(s.name || '').trim().split(/\s+/)[0], iso = isoFromName(s.country);
   const user = { em: [sha(s.email)], ...(first ? { fn: [sha(first)] } : {}), ...(iso ? { country: [sha(iso)] } : {}), ...(s.fbc ? { fbc: s.fbc } : {}), ...(s.fbp ? { fbp: s.fbp } : {}), external_id: [sha(s.id)] };
-  await call('POST', `${E().META_PIXEL_ID}/events`, { data: [{ event_name: 'Purchase', event_time: Math.floor(Date.now() / 1000), event_id: `purchase-${s.id}-${Date.now()}`, action_source: 'website', event_source_url: process.env.SALES_URL || siteUrl, user_data: user, custom_data: { value: p.amount, currency: String(p.currency).toUpperCase(), content_name: p.product || 'purchase' } }], ...(E().META_TEST_EVENT_CODE ? { test_event_code: E().META_TEST_EVENT_CODE } : {}) });
+  await call('POST', `${E().META_PIXEL_ID}/events`, { data: [{ event_name: 'Purchase', event_time: Math.floor(Date.now() / 1000), event_id: p.event_id || `purchase-${s.id}-${Date.now()}`, action_source: 'website', event_source_url: process.env.SALES_URL || siteUrl, user_data: user, custom_data: { value: p.amount, currency: String(p.currency).toUpperCase(), content_name: p.product || 'purchase' } }], ...(E().META_TEST_EVENT_CODE ? { test_event_code: E().META_TEST_EVENT_CODE } : {}) });
   return true;
 }

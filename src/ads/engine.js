@@ -1,9 +1,9 @@
 // The loop: sync results from Meta and Google, join them with what actually happened in your funnel, decide, apply guardrails, act, report.
-import { q } from '../db.js';
+import { q, pool } from '../db.js';
 import { platforms } from './platforms.js';
 import { getSettings, setSetting, typed } from './settings.js';
 import { decide, guard, enforceCap, safety, preflightLaunch, preflightGoogle, compareVariants } from './rules.js';
-import { ymd, addDays, num, money, round2, hourIn } from './util.js';
+import { ymd, addDays, num, money, round2, hourIn, failedPlatforms, ATTR_AT, FROM_AD_CONFIRMED } from './util.js';
 import * as brain from './brain.js';
 import { imageFor } from './image.js';
 import { buildReport, saveAndEmail } from './report.js';
@@ -54,8 +54,8 @@ export async function buildContext(S, now = new Date()) {
     q(`SELECT platform, ad_ext, sum(spend) spend, sum(impressions) imp, sum(clicks) clicks, sum(platform_leads) leads, sum(platform_sales) sales, max(frequency) freq FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [from, to]),
     q(`SELECT platform, ad_ext, sum(impressions) imp, sum(clicks) clicks FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [pfrom, pto]),
     q(`SELECT CASE WHEN lower(utm_source) IN ('google','youtube','yt','adwords') THEN 'google' ELSE 'meta' END platform, utm_campaign camp, utm_content ad,
-         count(*) signups, count(confirmed_at) confirmed, count(*) FILTER (WHERE last_engaged_at IS NOT NULL) engaged, count(*) FILTER (WHERE 'customer' = ANY(tags)) buyers
-       FROM subscribers WHERE utm_campaign IS NOT NULL AND created_at >= $1::date AND created_at < $2::date + 1
+         count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed, count(*) FILTER (WHERE last_engaged_at IS NOT NULL) engaged, count(*) FILTER (WHERE 'customer' = ANY(tags)) buyers
+       FROM subscribers WHERE utm_campaign IS NOT NULL AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $2::date + 1
          AND lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig','google','youtube','yt','adwords') GROUP BY 1,2,3`, [from, to]),
     q(`SELECT coalesce(sum(spend),0) s FROM ad_metrics WHERE dim='ad' AND day=$1`, [today]),
     q(`SELECT ext_id, goal FROM ad_campaigns WHERE ext_id IS NOT NULL`),
@@ -197,22 +197,34 @@ export async function requestAction(p, status = 'proposed') { // used by the adm
 }
 
 // 4. THE DAILY AND HOURLY RUNS ---------------------------------------------------------------------------------
-async function plan(S, ctx, today) {
-  const props = [...enforceCap(ctx, S), ...safety(ctx, S), ...decide(ctx, S)];
+async function plan(S, ctx, today, failed = new Set()) {
+  // A platform whose sync failed has stale numbers: make no decisions about it this time (it is listed under "Needs attention").
+  const props = [...enforceCap(ctx, S), ...safety(ctx, S), ...decide(ctx, S)].filter(p => !failed.has(p.platform));
   const { accepted, dropped } = guard(props, ctx, S, await loadState(today));
   const saved = []; for (const p of accepted) saved.push(await saveAction(p));
   for (const a of saved.filter(x => x.auto && x.kind !== 'flag')) await executeAction(a.id);
   return { saved, dropped, emergency: props.some(p => p.params?.emergency) };
 }
-export async function runDaily() {
+// Only one run at a time, across every process ("Run the agent now" in the admin and the ads worker could otherwise overlap and act twice).
+const LOCK = 7311001;
+async function exclusive(fn) {
+  const c = await pool.connect();
+  try {
+    if (!(await c.query('SELECT pg_try_advisory_lock($1) ok', [LOCK])).rows[0].ok) return { busy: true };
+    try { return await fn(); } finally { await c.query('SELECT pg_advisory_unlock($1)', [LOCK]).catch(() => {}); }
+  } finally { c.release(); }
+}
+export const runDaily = () => exclusive(dailyRun);
+export const runHourly = () => exclusive(hourlyRun);
+async function dailyRun() {
   const S = typed(await getSettings()), now = new Date(), today = ymd(now);
-  const syncLog = await syncAll(14), ctx = await buildContext(S, now);
-  const { saved, emergency } = await plan(S, ctx, today); await checkLanding().catch(e => console.error('Landing check failed', e));
+  const syncLog = await syncAll(14), ctx = await buildContext(S, now), failed = failedPlatforms(syncLog);
+  const { saved, emergency } = await plan(S, ctx, today, failed); await checkLanding().catch(e => console.error('Landing check failed', e));
   if (emergency) alertAdmin('EMERGENCY: all ads paused', `Today's spend passed ${S.overspend_x}x your daily cap of ${money(S.daily_cap)}. Everything was paused. Review in ${SITE}/admin/ads before turning anything back on.`).catch(() => {});
   const report = await buildReport(ctx, S, { syncLog, now }); await saveAndEmail(report, S.report_to || undefined);
   await setSetting('last_daily', today); await setSetting('last_hourly', now.toISOString()); return { saved: saved.length, report };
 }
-export async function runHourly() {
+async function hourlyRun() {
   const S = typed(await getSettings()), now = new Date();
   await setSetting('last_hourly', now.toISOString()); // set first so a failing platform is retried in an hour, not every minute
   const syncLog = await syncAll(2); const conv = await retryConversions().catch(() => 0);

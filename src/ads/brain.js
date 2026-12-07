@@ -9,7 +9,7 @@ export const aiConfigured = () => !!E().ANTHROPIC_API_KEY;
 async function claude(system, user, max_tokens = 3500) {
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
     headers: { 'x-api-key': E().ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: E().ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens, system, messages: [{ role: 'user', content: user }] }) });
+    body: JSON.stringify({ model: E().ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens, system, messages: [{ role: 'user', content: user }] }), signal: AbortSignal.timeout(120000) }); // never hang a page for ever
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('Claude API: ' + (j.error?.message || r.status));
   return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
@@ -24,6 +24,7 @@ const GOALS = {
   sales: () => `Campaign goal: sell "${E().SALES_OFFER_NAME || 'the paid bundle of church structures, templates, policies and systems'}" to people who already know the organization. Be specific and honest about what is inside and who it is for. Never promise results. ${E().SALES_OFFER_NOTE || ''}`,
   awareness: () => `Campaign goal: brand awareness. Introduce ${E().BRAND} and its teaching to ministry leaders who have not heard of it. No hard sell; invite them to learn more.`,
 };
+const DEFAULT_COUNTRIES = ['Nigeria', 'Ghana', 'Kenya'];
 const goalLine = g => (GOALS[g] || GOALS.leads)();
 export async function knowledge() { // the owner's standing instructions (Admin > Ads agent > Knowledge)
   try { return String((await getSettings()).knowledge || '').trim().slice(0, 6000); } catch { return ''; }
@@ -61,10 +62,14 @@ const clean = list => { const ok = list.filter(c => !c.policy_flags.some(f => f.
 
 export async function writeCreatives({ campaign, n = 5, history = '', angles = [] }) {
   const goal = campaign?.goal || 'leads';
-  if (!aiConfigured()) return (goal === 'leads' ? FALLBACK : FALLBACK_OTHER[goal] || FALLBACK).slice(0, n).map(withFlags);
+  const builtIn = () => (goal === 'leads' ? FALLBACK : FALLBACK_OTHER[goal] || FALLBACK).slice(0, n).map(withFlags);
+  if (!aiConfigured()) return builtIn();
+  try {
   const t = await claude(`You are an expert direct-response ad copywriter for ministries.\n${await OFFER()}\n${RULES}\nReturn JSON only: an array of objects {"angle","headline","primary_text","description","image_brief","cta"}. cta is one of DOWNLOAD, LEARN_MORE, SIGN_UP. image_brief is one sentence describing a simple, reverent, text-free photo or illustration.`,
     `${goalLine(goal)}\nWrite ${n} different ads for the campaign "${campaign?.name || 'new'}" targeting: ${(campaign?.countries || []).join(', ') || 'worldwide'}.\n${angles.length ? 'Use these angles: ' + angles.join('; ') + '.\n' : ''}${history ? 'What the data says so far (copy winning ideas, avoid losing ones):\n' + history + '\n' : ''}`);
-  return clean(parseJson(t).map(withFlags)).slice(0, n);
+  const out = clean(parseJson(t).map(withFlags)).slice(0, n);
+  return out.length ? out : builtIn();
+  } catch (e) { console.error('AI copy failed, using built-in ads:', e.message); return builtIn(); } // the page still works if Claude is down
 }
 
 export async function planCampaign({ goal = 'leads', countries = [], daily_budget = 10, notes = '', history = '' }) {
@@ -74,16 +79,20 @@ export async function planCampaign({ goal = 'leads', countries = [], daily_budge
     sets.forEach(a => { a.daily_budget = Math.max(1, round2((+a.daily_budget || 1) * f)); a.age_min = Math.max(18, +a.age_min || 28); a.age_max = Math.min(65, +a.age_max || 65); a.interests = (a.interests || []).slice(0, 8); });
     return { ...p, adsets: sets, creatives: clean((p.creatives || []).map(withFlags)) };
   };
-  if (!aiConfigured()) {
-    const each = Math.max(1, round2(daily_budget / Math.max(1, countries.length)));
-    return fix({ name: `Leads ${new Date().toISOString().slice(0, 10)}`, rationale: 'Built-in plan (add ANTHROPIC_API_KEY for a tailored plan): one ad set per country, broad ministry interests, Facebook and Instagram feeds.',
-      adsets: countries.map(c => ({ name: c, countries: [c], daily_budget: each, age_min: 28, age_max: 65, interests: ['Pastor', 'Church', 'Christian ministry', 'Bible study', 'Sermon'] })), creatives: goal === 'leads' ? FALLBACK : FALLBACK_OTHER[goal], tests: 'Five different angles compete. The agent pauses the weakest after enough spend.', risks: 'None found.' });
-  }
+  const builtIn = why => {
+    const list = countries.length ? countries : DEFAULT_COUNTRIES, each = Math.max(1, round2(daily_budget / list.length));
+    return fix({ name: `${goal[0].toUpperCase() + goal.slice(1)} ${new Date().toISOString().slice(0, 10)}`, rationale: `Built-in plan (${why}): one ad set per country${countries.length ? '' : ' (you gave no countries, so it uses ' + list.join(', ') + ')'}, broad ministry interests, Facebook and Instagram feeds.`,
+      adsets: list.map(c => ({ name: c, countries: [c], daily_budget: each, age_min: 28, age_max: 65, interests: ['Pastor', 'Church', 'Christian ministry', 'Bible study', 'Sermon'] })), creatives: goal === 'leads' ? FALLBACK : FALLBACK_OTHER[goal], tests: 'Different angles compete. The agent pauses the weakest after enough spend.', risks: 'None found.' });
+  };
+  if (!aiConfigured()) return builtIn('add ANTHROPIC_API_KEY for a tailored plan');
+  try {
   const t = await claude(`You are a senior paid-social strategist for a ministry.\n${await OFFER()}\n${RULES}\nPlatform: Meta (Facebook and Instagram feeds). Optimization target depends on the goal: a CONFIRMED subscriber for leads (quality matters more than cheap clicks), a purchase for sales, reach for awareness. For sales the audience is usually people who already follow the ministry, so use their lookalikes and warm audiences rather than cold interests.
 Plan rules: one ad set per country, or one for a group of countries with very similar cost. Cheaper regions (for example Nigeria, Ghana, Kenya) can take a smaller share of budget than expensive ones only if the data supports it. Interests must be broad, professional or topical (church leadership, Bible study, preaching, nonprofit management). Never target religion itself. Ages 28 to 65. Total of ad set budgets must not exceed the daily budget.
 Return JSON only: {"name","rationale","adsets":[{"name","countries":[],"daily_budget","age_min","age_max","interests":[]}],"creatives":[{"angle","headline","primary_text","description","image_brief","cta"}],"tests","risks"} with 4 to 6 creatives and rationale in 2 to 3 plain sentences.`,
     `${goalLine(goal)}\nGoal: ${goal}. Countries: ${countries.join(', ') || 'choose the best 3 to 5 for English-speaking church leaders'}. Total daily budget: ${money(daily_budget)}.\nNotes from the owner: ${notes || 'none'}\nWhat the data says so far:\n${history || 'No history yet. This is the first campaign.'}`, 5000);
-  return fix(parseJson(t));
+  const p = fix(parseJson(t));
+  return p.adsets.length && p.creatives.length ? p : builtIn('the AI plan came back incomplete');
+  } catch (e) { console.error('AI plan failed, using built-in plan:', e.message); return builtIn('the AI strategist could not be reached: ' + String(e.message).slice(0, 80)); }
 }
 
 const trunc = (a, n) => [...new Set(a.map(s => String(s).trim()).filter(s => s && s.length <= n))];

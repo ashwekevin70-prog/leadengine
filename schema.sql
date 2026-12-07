@@ -23,3 +23,9 @@ ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS last_engaged_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS clicks(id BIGSERIAL PRIMARY KEY, subscriber_id INT REFERENCES subscribers(id) ON DELETE CASCADE, url TEXT, at TIMESTAMPTZ DEFAULT now());
 CREATE INDEX IF NOT EXISTS clicks_at ON clicks(at);
 CREATE TABLE IF NOT EXISTS erased(hash TEXT PRIMARY KEY, at TIMESTAMPTZ DEFAULT now());
+-- Speed (added later). Every confirm, download, click and unsubscribe looks people up by token.
+CREATE UNIQUE INDEX IF NOT EXISTS subs_token ON subscribers(token);
+CREATE INDEX IF NOT EXISTS q_sub ON email_queue(subscriber_id);
+CREATE INDEX IF NOT EXISTS q_sent ON email_queue(sent_at) WHERE status='sent';
+CREATE INDEX IF NOT EXISTS clicks_sub ON clicks(subscriber_id);
+CREATE INDEX IF NOT EXISTS subs_suppressed ON subscribers(suppressed_at) WHERE suppressed_at IS NOT NULL;

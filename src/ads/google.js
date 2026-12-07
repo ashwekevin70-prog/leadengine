@@ -1,7 +1,7 @@
 // Google Ads API (Search, YouTube, Demand Gen, Display): reads results, pauses/enables, changes budgets, uploads conversions.
 // Creating Google/YouTube campaigns is done in Google Ads using the launch pack the agent writes (video assets need uploading there).
 import { num, round2, isoFromName } from './util.js';
-const E = () => process.env, V = () => E().GOOGLE_ADS_API_VERSION || 'v22';
+const E = () => process.env, V = () => E().GOOGLE_ADS_API_VERSION || 'v23';
 const cid = () => String(E().GOOGLE_ADS_CUSTOMER_ID || '').replace(/\D/g, '');
 export const configured = () => !!(E().GOOGLE_ADS_DEVELOPER_TOKEN && E().GOOGLE_ADS_CLIENT_ID && E().GOOGLE_ADS_CLIENT_SECRET && E().GOOGLE_ADS_REFRESH_TOKEN && cid());
 export const conversionsConfigured = () => configured() && !!E().GOOGLE_ADS_CONVERSION_ACTION;

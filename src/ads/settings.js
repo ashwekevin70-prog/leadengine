@@ -17,20 +17,21 @@ export const FIELDS = [
   ['lookback', 'Days of results the agent looks at', 'It always ignores today, because confirmations arrive with a delay.'],
   ['cooldown_hours', 'Hours between budget changes on the same ad set', 'Protects the learning phase.'],
   ['max_actions_day', 'Most changes the agent may propose per day', 'Pauses are never blocked by this.'],
-  ['overspend_x', 'Emergency stop if today spend passes this times the cap', 'Platforms can overspend a little on one day. 1.5 is normal.'],
+  ['overspend_x', 'Emergency stop if today spend passes this times the cap', 'Meta may spend up to 75% over a daily budget on one day (it evens out over the week), so anything under 1.75 would stop your ads on normal days. 1.8 is the default and the lowest allowed is 1.75.'],
   ['report_hour', 'Hour of the day to run and send the report (0 to 23)', 'In your timezone.'],
   ['report_to', 'Send reports to (email)', 'Leave empty to use REPLY_TO.'],
 ];
 export const DEFAULTS = {
   mode: 'dry_run', paused: '0', daily_cap: '30', target_cpl: '3', target_cpa: '25', target_cpl_country: '{}', max_increase_pct: '20', auto_scale: '0',
   kill_x: '3', pause_x: '2.2', scale_x: '0.7', min_conf: '5', judge_x: '1.5', low_ctr: '0.5', min_confirm_rate: '0.35',
-  lookback: '7', cooldown_hours: '72', max_actions_day: '10', overspend_x: '1.5', report_hour: '7', report_to: '', knowledge: '',
+  lookback: '7', cooldown_hours: '72', max_actions_day: '10', overspend_x: '1.8', report_hour: '7', report_to: '', knowledge: '',
 };
 export async function getSettings() {
   const { rows } = await q('SELECT key,value FROM ad_settings'); const m = { ...DEFAULTS };
   for (const r of rows) m[r.key] = r.value; return m;
 }
 export const setSetting = (k, v) => q(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, String(v)]);
+export const OVERSPEND_FLOOR = 1.75; // Meta's own allowance for one day
 const n = (v, d) => (Number.isFinite(+v) && String(v).trim() !== '' ? +v : d);
 export function typed(m) {
   let ct = {}; try { ct = JSON.parse(m.target_cpl_country || '{}') || {}; } catch {}
@@ -40,6 +41,6 @@ export function typed(m) {
     max_increase_pct: Math.min(100, Math.max(1, n(m.max_increase_pct, 20))), kill_x: n(m.kill_x, 3), pause_x: n(m.pause_x, 2.2),
     scale_x: n(m.scale_x, 0.7), min_conf: n(m.min_conf, 5), judge_x: n(m.judge_x, 1.5), low_ctr: n(m.low_ctr, 0.5),
     min_confirm_rate: n(m.min_confirm_rate, 0.35), lookback: Math.min(30, Math.max(3, n(m.lookback, 7))), cooldown_hours: n(m.cooldown_hours, 72),
-    max_actions_day: n(m.max_actions_day, 10), overspend_x: n(m.overspend_x, 1.5), report_hour: n(m.report_hour, 7), report_to: m.report_to || '',
+    max_actions_day: n(m.max_actions_day, 10), overspend_x: Math.max(OVERSPEND_FLOOR, n(m.overspend_x, 1.8)), report_hour: n(m.report_hour, 7), report_to: m.report_to || '',
   };
 }

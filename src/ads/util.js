@@ -8,6 +8,12 @@ export const round2 = n => Math.round(n * 100) / 100;
 const MONEY_FMT = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const money = n => (process.env.ADS_CURRENCY_SYMBOL || '$') + (Number.isFinite(n) ? MONEY_FMT.format(n) : '–');
 export const pct = n => (Number.isFinite(n) ? (n * 100).toFixed(1) : '–') + '%';
+// Sync log lines look like "meta: FAILED ..." when a platform could not be read.
+export const failedPlatforms = log => new Set((log || []).map(l => /^(\w+): FAILED/.exec(l)?.[1]).filter(Boolean));
+// When an ad brought this person: their signup, or the day someone already on the list signed up again from an ad.
+export const ATTR_AT = 'coalesce(attributed_at, created_at)';
+// Confirmed BECAUSE of the ad: confirmed after the ad brought them. People who were already confirmed subscribers count as a signup, not a new subscriber.
+export const FROM_AD_CONFIRMED = `(confirmed_at IS NOT NULL AND confirmed_at >= ${ATTR_AT} - interval '1 minute')`;
 export const num = v => { const n = +v; return Number.isFinite(n) ? n : 0; };
 
 // Country names <-> ISO codes (offline, via the built-in Intl database)

@@ -6,15 +6,17 @@ import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE } from './mail.js';
-import { tidyName, parseCsv, TYPOS, DISPOSABLE } from './util.js';
+import { tidyName, parseCsv, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems } from './util.js';
+import { readPurchase } from './purchase.js';
+import { breakerState, resumeBreaker } from './breaker.js';
 import crypto from 'node:crypto';
 import { makeAdsRouter } from './ads/admin.js';
-import { onConfirmed } from './ads/conversions.js';
-import { trackingFields, trackingScripts, readAttribution } from './ads/tracking.js';
+import { onConfirmed, onPurchase } from './ads/conversions.js';
+import { trackingFields, trackingScripts, readAttribution, hasAttribution } from './ads/tracking.js';
 import { pickLanding } from './ads/landing.js';
 import { startWatchdog } from './ads/watchdog.js';
-import { onPurchase } from './ads/conversions.js';
 const app = express(), E = process.env, validator = new SnsValidator();
+{ const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 app.set('trust proxy', 1);
 const hash = e => crypto.createHash('sha256').update(String(e).toLowerCase()).digest('hex');
 for (const m of ['get', 'post']) { // errors in async routes go to the error handler instead of crashing the server
@@ -22,7 +24,7 @@ for (const m of ['get', 'post']) { // errors in async routes go to the error han
   app[m] = (path, ...h) => orig(path, ...h.map(f => typeof f === 'function' && f.length !== 4 ? (req, res, next) => Promise.resolve(f(req, res, next)).catch(next) : f));
 }
 app.use('/admin', (req, res, next) => { // block cross-site form posts to the admin
-  if (req.method === 'POST' && !String(req.headers.origin || req.headers.referer || '').startsWith(SITE)) return res.status(403).send('Blocked');
+  if (req.method === 'POST' && !sameOrigin(req, SITE)) return res.status(403).send('Blocked');
   next();
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
@@ -33,10 +35,12 @@ const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 async function detectCountry(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
   if (!code || ['XX', 'T1'].includes(code)) {
-    try { const g = (await import('geoip-lite')).default; code = g.lookup(req.headers['cf-connecting-ip'] || req.ip)?.country; } catch {}
+    try { const g = (await import('geoip-lite')).default; code = g.lookup(clientIp(req))?.country; } catch {}
   }
   try { return code ? regionNames.of(code.toUpperCase()) : ''; } catch { return ''; }
 }
+// Tokens are compared as uuid (uses the index); anything that is not a uuid is simply not found.
+const subByToken = t => isUuid(t) ? q('SELECT * FROM subscribers WHERE token=$1', [t]).then(r => r.rows[0]).catch(() => null) : Promise.resolve(null);
 const hits = new Map();
 const limited = ip => { const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > 8; };
 setInterval(() => hits.clear(), 3600e3);
@@ -47,8 +51,14 @@ app.get('/', async (req, r) => { const guess = await detectCountry(req), lp = aw
 <div class=c><input type=checkbox name=consent required style="width:auto"><span>${esc(CONSENT)}</span></div><button>${esc(lp.button)}</button></form><p style="font:12px Arial"><a href=/privacy>Privacy</a></p>${trackingScripts(req)}`)); });
 app.get('/privacy', (_, r) => r.send(page(`<h2>Privacy</h2><p>We collect your name, email and country (we guess your country from your IP address and you can change it) to deliver your free resource and send ministry emails. We never sell your data. You can unsubscribe in one click from any email, or email ${esc(E.REPLY_TO)} to have your data deleted or exported. To see, download or delete your data, <a href=/data>use this page</a>. Replace this text with your lawyer-reviewed policy.</p>`)));
 
+// Someone already on the list who signs up again from an ad: their name is only changed while they are still pending (so a stranger
+// cannot rename a subscriber), and the ad that brought them is recorded if they had none, so ads reaching your existing list are counted.
+const ATTR_COLS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid', 'gclid', 'fbp', 'fbc', 'landing_url', 'user_agent'];
+const FRESH = `subscribers.utm_campaign IS NULL AND subscribers.fbclid IS NULL AND subscribers.gclid IS NULL AND EXCLUDED.attributed_at IS NOT NULL`;
+const UPSERT_SET = [`name=CASE WHEN subscribers.status='pending' THEN EXCLUDED.name ELSE subscribers.name END`,
+  ...[...ATTR_COLS, 'attributed_at'].map(k => `${k}=CASE WHEN ${FRESH} THEN EXCLUDED.${k} ELSE subscribers.${k} END`)].join(',');
 app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res) => {
-  const b = req.body, ip = req.ip, name = tidyName(b.name).slice(0, 80), email = String(b.email || '').trim().toLowerCase(), country = String(b.country || '').trim().slice(0, 60);
+  const b = req.body, ip = clientIp(req), name = tidyName(b.name).slice(0, 80), email = String(b.email || '').trim().toLowerCase(), country = String(b.country || '').trim().slice(0, 60);
   const at = readAttribution(b, req), fail = m => res.status(400).send(page(`<p>${esc(m)} <a href=/>Go back</a></p>`));
   if (b.website) return res.send(page('<p>Check your inbox.</p>')); // honeypot
   if (limited(ip)) return res.status(429).send('Too many attempts');
@@ -59,8 +69,8 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
     if (!v.success) return fail('Bot check failed.');
   }
   try { if (!(await dns.resolveMx(email.split('@')[1])).length) throw 0; } catch { return fail('That email domain cannot receive mail. Please check for typos.'); }
-  const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,utm_source,utm_medium,utm_campaign,utm_content,utm_term,fbclid,gclid,fbp,fbc,landing_url,user_agent,lp_variant) VALUES($1,$2,$3,$4,$5,'landing',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
-   ON CONFLICT(email) DO UPDATE SET name=EXCLUDED.name RETURNING *`, [email, name, country, CONSENT, ip, at.utm_source, at.utm_medium, at.utm_campaign, at.utm_content, at.utm_term, at.fbclid, at.gclid, at.fbp, at.fbc, at.landing_url, at.user_agent, /^\d{1,6}$/.test(String(b.lpv || '')) ? +b.lpv : null]);
+  const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,${ATTR_COLS.join(',')},lp_variant,attributed_at) VALUES($1,$2,$3,$4,$5,'landing',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+   ON CONFLICT(email) DO UPDATE SET ${UPSERT_SET} RETURNING *`, [email, name, country, CONSENT, ip, ...ATTR_COLS.map(k => at[k]), /^\d{1,6}$/.test(String(b.lpv || '')) ? +b.lpv : null, hasAttribution(at) ? new Date() : null]);
   if (s.status === 'pending' || s.status === 'subscribed') {
     const link = `${SITE}/confirm/${s.token}`;
     await send(email, `Confirm your email to get your free ${E.LEAD_MAGNET_NAME}`, `<p>Hi ${esc(name.split(' ')[0])},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p>`, s.token).catch(console.error);
@@ -69,7 +79,7 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
 });
 
 app.get('/confirm/:t', async (req, res) => {
-  const { rows: [s] } = await q('SELECT * FROM subscribers WHERE token::text=$1', [req.params.t]).catch(() => ({ rows: [] }));
+  const s = await subByToken(req.params.t);
   if (!s || s.status === 'suppressed') return res.status(404).send(page('<p>Invalid link.</p>'));
   if (s.status === 'pending') {
     const c = await pool.connect(); let first = false;
@@ -88,41 +98,52 @@ app.get('/confirm/:t', async (req, res) => {
 });
 
 app.get('/download/:t', async (req, res) => { // permanent email link, short-lived presigned file link
-  const { rows: [s] } = await q('SELECT status FROM subscribers WHERE token::text=$1', [req.params.t]).catch(() => ({ rows: [] }));
+  const s = await subByToken(req.params.t);
   if (!s || !['subscribed', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active. Please sign up again on <a href=/>our page</a>.</p>'));
   if (!E.S3_BUCKET) return res.redirect(E.LEAD_MAGNET_URL);
   res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
 });
-const unsub = async (req, res) => { await q(`UPDATE subscribers SET status='unsubscribed' WHERE token::text=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {}); res.send(page('<h2>You are unsubscribed.</h2><p>You will not receive further emails.</p>')); };
+const unsub = async (req, res) => { if (isUuid(req.params.t)) await q(`UPDATE subscribers SET status='unsubscribed' WHERE token=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {}); res.send(page('<h2>You are unsubscribed.</h2><p>You will not receive further emails.</p>')); };
 app.get('/u/:t', (req, res) => res.send(page(`<h2>Unsubscribe?</h2><p>Click the button to stop receiving emails.</p><form method=post action="/u/${esc(req.params.t)}"><button>Yes, unsubscribe me</button></form>`)));
 app.post('/u/:t', express.urlencoded({ extended: false }), unsub); // also serves RFC 8058 one-click // POST supports RFC 8058 one-click
 
+const SNS_TOPICS = String(E.SNS_TOPIC_ARN || '').split(',').map(s => s.trim()).filter(Boolean);
+if (!SNS_TOPICS.length) console.error('WARNING: SNS_TOPIC_ARN is not set. Bounce messages from any Amazon topic are accepted. Set it in .env.');
 app.post('/sns', express.text({ type: '*/*', limit: '1mb' }), (req, res) => { // SES bounces and complaints via SNS
   let m; try { m = JSON.parse(req.body); } catch { return res.sendStatus(400); }
   validator.validate(m, async err => {
     if (err) return res.sendStatus(403);
-    if (m.Type === 'SubscriptionConfirmation') await fetch(m.SubscribeURL);
-    if (m.Type === 'Notification') {
-      const e = JSON.parse(m.Message), t = e.eventType || e.notificationType;
-      let list = [], why = '';
-      if (t === 'Bounce' && e.bounce.bounceType === 'Permanent') { list = e.bounce.bouncedRecipients; why = 'bounce'; }
-      if (t === 'Complaint') { list = e.complaint.complainedRecipients; why = 'complaint'; }
-      for (const r of list) await q(`UPDATE subscribers SET status='suppressed', suppressed_reason=$2, suppressed_at=now() WHERE email=$1`, [r.emailAddress.toLowerCase(), why]);
-    }
-    res.sendStatus(200);
+    // A valid Amazon signature only proves the message came from SOME Amazon account. Only accept your own topic,
+    // or anyone with an AWS account could subscribe this address to their topic and suppress your whole list.
+    if (SNS_TOPICS.length && !SNS_TOPICS.includes(m.TopicArn)) { console.error('SNS message from an unknown topic refused:', m.TopicArn); return res.sendStatus(403); }
+    try {
+      if (m.Type === 'SubscriptionConfirmation') await fetch(m.SubscribeURL);
+      if (m.Type === 'Notification') {
+        const e = JSON.parse(m.Message), t = e.eventType || e.notificationType;
+        let list = [], why = '';
+        if (t === 'Bounce' && e.bounce.bounceType === 'Permanent') { list = e.bounce.bouncedRecipients; why = 'bounce'; }
+        if (t === 'Complaint') { list = e.complaint.complainedRecipients; why = 'complaint'; }
+        for (const r of list) await q(`UPDATE subscribers SET status='suppressed', suppressed_reason=$2, suppressed_at=now() WHERE email=$1`, [r.emailAddress.toLowerCase(), why]);
+      }
+      res.sendStatus(200);
+    } catch (e) { console.error('SNS handling failed', e); res.sendStatus(500); } // Amazon retries on 500
   });
 });
 
 const admin = (req, res, next) => { const [u, p] = Buffer.from((req.headers.authorization || '').slice(6), 'base64').toString().split(':');
-  if (u === E.ADMIN_USER && p === E.ADMIN_PASS) return next(); res.set('WWW-Authenticate', 'Basic').sendStatus(401); };
+  if (safeEqual(u, E.ADMIN_USER) && safeEqual(p, E.ADMIN_PASS)) return next(); res.set('WWW-Authenticate', 'Basic').sendStatus(401); };
 app.get('/admin', admin, async (_, r) => {
+  const br = await breakerState(), warn = [];
+  if (br.paused) warn.push(`<b>Sending is PAUSED by the circuit breaker.</b> Since ${esc(new Date(br.since).toLocaleString('en-GB'))}: ${br.sent} sent, ${br.b} bounces, ${br.c} complaints (limits: 2% bounces, 0.05% complaints). Fix the cause first (usually a bad imported list), then resume. Resuming starts the count again from now.<form method=post action=/admin/breaker/resume onsubmit="return confirm('Resume sending? Only do this after fixing the cause of the bounces or complaints.')"><button style="background:#a33;margin-top:8px">Resume sending</button></form>`);
+  if (!SNS_TOPICS.length) warn.push('<b>SNS_TOPIC_ARN is not set.</b> Put your bounce topic ARN in .env so bounce messages from other Amazon accounts are refused.');
   const quota = await getQuota(), { rows: [cl] } = await q(`SELECT count(*) clicks, count(DISTINCT subscriber_id) people FROM clicks WHERE at>now()-interval '7 days'`); const { rows } = await q(`SELECT status, count(*) FROM subscribers GROUP BY 1`), { rows: [qq] } = await q(`SELECT count(*) FILTER (WHERE status='queued') queued, count(*) FILTER (WHERE status='sent') sent, count(*) FILTER (WHERE status='failed') failed FROM email_queue`);
-  r.send(page(`${NAV}<h2>Dashboard</h2><pre>${rows.map(x => x.status + ': ' + x.count).join('\n')}\n\nQueued: ${qq.queued}  Sent: ${qq.sent}  Failed: ${qq.failed}\nClicks (7 days): ${cl.clicks} from ${cl.people} people\n\nSES: ${quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed, max ' + quota.rate + ' per second' : 'quota unavailable (add ses:GetAccount permission)'}</pre>
+  r.send(page(`${NAV}<h2>Dashboard</h2>${warn.map(w => `<div style="background:#fff3f3;border:1px solid #e0b4b4;padding:12px;border-radius:8px;margin:10px 0;font:14px Arial">${w}</div>`).join('')}<pre>${rows.map(x => x.status + ': ' + x.count).join('\n')}\n\nQueued: ${qq.queued}  Sent: ${qq.sent}  Failed: ${qq.failed}\nClicks (7 days): ${cl.clicks} from ${cl.people} people\n\nSES: ${quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed, max ' + quota.rate + ' per second' : 'quota unavailable (add ses:GetAccount permission)'}</pre>
 <form method=post action=/admin/broadcast><b>Send a broadcast (default: everyone subscribed)</b><label>Subject</label><input name=subject required><label>Body (HTML ok, use {{FirstName}})</label><textarea name=body rows=8 style="width:100%" required></textarea>
 <p style="font:13px Arial">Optional filters. Leave all empty to send to everyone.</p><label>Country</label><input name=country><label>Tag</label><input name=tag placeholder="e.g. css-bundle"><label>Exclude tag (skip these people)</label><input name=xtag placeholder="e.g. customer"><label>Source</label><select name=source style="width:100%;padding:12px;margin:6px 0 12px"><option value="">Any</option><option value=landing>Landing page signups</option><option value=import>Imported leads</option></select>
 <label>Send to the first N only (staged sending, optional)</label><input name=limit type=number min=1 placeholder="e.g. 500"><label>Send at (optional, your time)</label><input name=send_at type=datetime-local><button>Review and send</button></form>
 <p><a href=/admin/export.csv>Excel (CSV)</a> | <a href=/admin/export.xml>XML</a></p>`, 'Admin'));
 });
+app.post('/admin/breaker/resume', admin, async (_, res) => { await resumeBreaker(); res.send(page(`${NAV}<p>Sending resumed. The worker picks this up within a minute. The breaker counts bounces and complaints again from now, and pauses again if they stay high.</p><p><a href=/admin>Back</a></p>`)); });
 const AUD = `s.status='subscribed' AND ($2='' OR lower(s.country)=lower($2)) AND ($3='' OR $3=ANY(s.tags)) AND ($4='' OR s.source=$4) AND ($5='' OR NOT ($5=ANY(s.tags)))
  AND NOT EXISTS (SELECT 1 FROM email_queue e WHERE e.subscriber_id=s.id AND e.kind='broadcast' AND e.subject=$1 AND e.status IN ('queued','sending','sent'))`;
 app.post('/admin/broadcast', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
@@ -212,32 +233,32 @@ app.get('/admin/export.:f', admin, async (req, res) => {
 app.get('/c/:t', async (req, res) => {
   const u = String(req.query.u || '');
   if (!/^https?:\/\//.test(u) || !verifyClick(req.params.t, u, String(req.query.s || ''))) return res.status(400).send('Invalid link');
-  const { rows: [s] } = await q('SELECT id FROM subscribers WHERE token::text=$1', [req.params.t]);
+  const s = await subByToken(req.params.t);
   if (s) { await q('INSERT INTO clicks(subscriber_id,url) VALUES($1,$2)', [s.id, u.slice(0, 500)]); await q(`UPDATE subscribers SET last_engaged_at=now(), status=CASE WHEN status='inactive' THEN 'subscribed' ELSE status END WHERE id=$1`, [s.id]); }
   res.redirect(u);
 });
-app.post('/webhook/purchase', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => { // Paystack or any tool that can send JSON {email, product}
-  const raw = req.body, ps = req.headers['x-paystack-signature']; let email, product = 'purchase', amount = null, currency = null;
-  if (ps && E.PAYSTACK_SECRET) {
-    if (crypto.createHmac('sha512', E.PAYSTACK_SECRET).update(raw).digest('hex') !== ps) return res.sendStatus(403);
-    const ev = JSON.parse(raw); if (ev.event !== 'charge.success') return res.sendStatus(200);
-    email = ev.data?.customer?.email; product = ev.data?.metadata?.product || ev.data?.plan?.name || 'paystack'; amount = (+ev.data?.amount || 0) / 100; currency = ev.data?.currency || null;
-  } else if (E.WEBHOOK_SECRET && req.headers['x-webhook-secret'] === E.WEBHOOK_SECRET) { const j = JSON.parse(raw); email = j.email; product = j.product || product; amount = +j.amount || null; currency = j.currency || null; }
-  else return res.sendStatus(403);
-  const slug = String(product).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'purchase';
-  if (email) await q(`UPDATE subscribers SET tags=(SELECT ARRAY(SELECT DISTINCT unnest(tags||ARRAY['customer','bought-'||$2::text]))) WHERE email=$1`, [String(email).toLowerCase(), slug]);
-  if (email) { const pr = await q(`INSERT INTO purchases(subscriber_id,product,amount,currency) SELECT id,$2,$3,$4 FROM subscribers WHERE email=$1 RETURNING subscriber_id`, [String(email).toLowerCase(), slug, amount, currency]); if (pr.rows[0]) onPurchase(pr.rows[0].subscriber_id, { amount, currency, product: slug }).catch(console.error); }
+app.post('/webhook/purchase', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => { // Paystack or any tool that can send JSON {email, product, amount, currency, reference}
+  const r = readPurchase(req.body, req.headers); if (!r.purchase) return res.sendStatus(r.status);
+  const { product, amount, currency, ref } = r.purchase, email = String(r.purchase.email || '').trim().toLowerCase();
+  if (!email) return res.sendStatus(200);
+  // The payment reference is unique, so a resent webhook inserts nothing and sends nothing to Meta a second time.
+  // Buyers who are not on the list are still recorded (with their email), so sales are never lost.
+  const ins = await q(`INSERT INTO purchases(subscriber_id,email,product,amount,currency,ref) VALUES((SELECT id FROM subscribers WHERE email=$1),$1,$2,$3,$4,$5)
+    ON CONFLICT (ref) DO NOTHING RETURNING id, subscriber_id`, [email, product, amount, currency, ref]);
+  if (!ins.rowCount) return res.sendStatus(200); // already recorded
+  await q(`UPDATE subscribers SET tags=(SELECT ARRAY(SELECT DISTINCT unnest(tags||ARRAY['customer','bought-'||$2::text]))) WHERE email=$1`, [email, product]);
+  const sid = ins.rows[0].subscriber_id;
+  if (sid) onPurchase(sid, { amount, currency, product, event_id: 'purchase-' + (ref || ins.rows[0].id) }).catch(console.error);
   res.sendStatus(200);
 });
 app.get('/health', async (_, r) => { await q('SELECT 1'); r.send('ok'); });
 app.get('/data', (_, r) => r.send(page(`<h2>Your data</h2><p>Enter your email and we will send you a link to download or delete the data we hold about you.</p><form method=post action=/data><input name=email type=email required><button>Send me the link</button></form>`)));
 app.post('/data', express.urlencoded({ extended: false }), async (req, res) => {
-  if (limited(req.ip)) return res.status(429).send('Too many attempts');
+  if (limited(clientIp(req))) return res.status(429).send('Too many attempts');
   const email = String(req.body.email || '').trim().toLowerCase(), { rows: [s] } = await q('SELECT token FROM subscribers WHERE email=$1', [email]);
   if (s) await send(email, 'Your data request', `<p>Use this link to download or delete the data we hold about you:</p><p><a href="${SITE}/data/${s.token}">Manage my data</a></p><p>If you did not ask for this, ignore this email.</p>`, s.token).catch(console.error);
   res.send(page('<p>If that email is on our list, we have sent you a link.</p>'));
 });
-const subByToken = t => q('SELECT * FROM subscribers WHERE token::text=$1', [t]).then(r => r.rows[0]).catch(() => null);
 app.get('/data/:t', async (req, res) => { if (!(await subByToken(req.params.t))) return res.status(404).send(page('<p>Invalid link.</p>')); const t = esc(req.params.t);
   res.send(page(`<h2>Your data</h2><p><a href="/data/${t}/export">Download my data (JSON)</a></p><form method=post action="/data/${t}/delete"><p>This permanently deletes your record and stops all emails.</p><button style="background:#a33">Delete my data</button></form>`)); });
 app.get('/data/:t/export', async (req, res) => { const s = await subByToken(req.params.t); if (!s) return res.sendStatus(404);

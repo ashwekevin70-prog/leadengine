@@ -11,7 +11,7 @@ export async function getQuota() { // real SES limits, cached for 60s
   catch { qc = { t: Date.now(), v: null }; }
   return qc.v;
 }
-const sig = (token, url) => crypto.createHmac('sha256', process.env.CLICK_SECRET || 'dev-secret').update(token + '|' + url).digest('hex').slice(0, 24);
+const sig = (token, url) => crypto.createHmac('sha256', process.env.CLICK_SECRET).update(token + '|' + url).digest('hex').slice(0, 24);
 export const verifyClick = (token, url, s) => sig(token, url) === s;
 const SKIP = ['/u/', '/download/', '/c/', '/confirm/', '/data/'];
 const track = (html, token) => html.replace(/href="(https?:\/\/[^"]+)"/g, (m, u) => {

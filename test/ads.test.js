@@ -74,8 +74,8 @@ test('enforceCap shrinks budgets in proportion', () => {
   const out = enforceCap(ctx([], [hold({ ext: 'a', daily_budget: 30 }), hold({ ext: 'b', daily_budget: 30 })]), S);
   assert.deepEqual(out.map(o => o.params.to), [15, 15]);
 });
-test('safety pauses everything on a large overspend', () => {
-  const c = ctx([], [hold(), hold({ ext: 's2' })], { totals: { active_budget: 20, today_spend: 50 } });
+test('safety pauses everything on a large overspend', () => { // the cap is 30 and the stop is at 1.8x (54); Meta may spend up to 1.75x on a normal day
+  const c = ctx([], [hold(), hold({ ext: 's2' })], { totals: { active_budget: 20, today_spend: 60 } });
   assert.equal(safety(c, S).length, 2); assert.equal(safety({ ...c, totals: { active_budget: 20, today_spend: 20 } }, S).length, 0);
 });
 test('preflight blocks a launch with no approved ads, missing pixel or over-cap budget', () => {

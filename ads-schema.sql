@@ -61,3 +61,12 @@ CREATE TABLE IF NOT EXISTS lp_variants(
  id SERIAL PRIMARY KEY, name TEXT NOT NULL, headline TEXT, subhead TEXT, button TEXT, active BOOLEAN DEFAULT false, created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS lp_views(variant_id INT NOT NULL, day DATE NOT NULL DEFAULT current_date, views INT DEFAULT 0, PRIMARY KEY(variant_id, day));
 ALTER TABLE ad_creatives ADD COLUMN IF NOT EXISTS style_n INT DEFAULT 0;
+
+-- 7. Added later: no double-counted sales, buyers not on the list, ads that reach people already on the list
+ALTER TABLE purchases ADD COLUMN IF NOT EXISTS ref TEXT;      -- payment reference (Paystack resends webhooks; this stops duplicates)
+ALTER TABLE purchases ADD COLUMN IF NOT EXISTS email TEXT;    -- kept even when the buyer is not a subscriber
+CREATE UNIQUE INDEX IF NOT EXISTS purchases_ref ON purchases(ref);
+UPDATE purchases p SET email = s.email FROM subscribers s WHERE p.email IS NULL AND s.id = p.subscriber_id;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS attributed_at TIMESTAMPTZ; -- when an ad first brought this person (new signup, or someone already on the list)
+UPDATE subscribers SET attributed_at = created_at WHERE attributed_at IS NULL AND (utm_campaign IS NOT NULL OR fbclid IS NOT NULL OR gclid IS NOT NULL);
+CREATE INDEX IF NOT EXISTS subs_attr ON subscribers(attributed_at) WHERE attributed_at IS NOT NULL;

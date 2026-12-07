@@ -10,9 +10,10 @@ Landing page, double opt-in, lead magnet, drip sequence, broadcasts, Amazon SES,
 6. SES > Account dashboard > Request production access. Describe: opt-in with double confirmation, one-click unsubscribe, automatic bounce and complaint suppression.
 7. SES > Suppression list: enable account-level suppression for bounces and complaints.
 8. IAM: create user with the ses:SendEmail permission only, put its keys in .env.
+9. Put the ARN of the SNS topic from step 4 in SNS_TOPIC_ARN. Bounce messages from any other Amazon topic are refused (otherwise anyone with an AWS account could suppress your list).
 
 ## 2. Server (Ubuntu VPS)
-Install Node 20, PostgreSQL, Caddy. Point DNS A record for join.theschoolofthelocalchurch.com to the server. Caddy config:
+Install Node 22 or newer (Node 20 is no longer supported), PostgreSQL, Caddy. Point DNS A record for join.theschoolofthelocalchurch.com to the server. Caddy config:
 join.theschoolofthelocalchurch.com { reverse_proxy localhost:3000 }
 Then: cp .env.example .env (fill in), npm install, npm run migrate, then run `npm run web` and `npm run worker` under pm2.
 
@@ -90,9 +91,25 @@ Admin > Ads agent. It is the "brain" on top of the platforms: Facebook and Googl
 **Safety nets added.** A watchdog emails you if the ads worker stops for 3 hours. The report warns if an ad account's time zone differs from `TIMEZONE`, and if your accounts use different currencies (set `ADS_FX_META` and `ADS_FX_GOOGLE`). Meta budgets respect the account's currency decimals (for example none for JPY).
 
 **Things to know**
-- Not tested against live accounts. The code follows the Meta Marketing API and Google Ads API documentation and is covered by unit tests with simulated responses (`npm test`), but the first connection will need a careful dry run. API versions retire after a year or two: check META_API_VERSION and GOOGLE_ADS_API_VERSION against the current release notes. Amounts are assumed to be in a 2-decimal currency, and all platforms in one currency.
+- Not tested against live accounts. The code follows the Meta Marketing API and Google Ads API documentation and is covered by unit tests with simulated responses (`npm test`), but the first connection will need a careful dry run. API versions retire: Google Ads versions last about one year (v22 was switched off in October 2026; v23 is due to go in February 2027). Check META_API_VERSION and GOOGLE_ADS_API_VERSION against the current release notes. Amounts are assumed to be in a 2-decimal currency, and all platforms in one currency.
 - Google: the agent reads results, pauses, starts and changes budgets for Search, YouTube, Demand Gen and Performance Max, and creates Search campaigns. It cannot create video or Performance Max campaigns.
 - Not built: email open tracking (unreliable since Apple Mail Privacy Protection), Meta lead forms and comment or message replies (they bypass your confirmation step), real photo or video generation.
 - Meta may still reject ads under its religion and personal-attribute policies. Rejected ads show up under "Needs attention" in the report.
 - Privacy: ad pixels and conversions are off for visitors from the EU, EEA, UK and Switzerland by default (ADS_TRACKING_BLOCK_COUNTRIES). Update your privacy page to say emails and click IDs are shared with Meta and Google to measure ads, and only upload audiences if it also says emails may be used to show ads.
 - Text-card pictures need the optional `@resvg/resvg-js` package. For real photos paste an image link on the ad.
+
+## 10. Hardening pass 2 (new)
+Run `npm run migrate` again (adds indexes and a few columns; safe to run on a live database). Then check `.env`:
+- **Required now.** `CLICK_SECRET` (at least 16 random characters: `openssl rand -hex 24`) and `ADMIN_PASS` (at least 12 characters). The app and worker refuse to start with missing or example values.
+- **SNS_TOPIC_ARN.** See SES step 9. The dashboard warns until it is set.
+- **Google Ads.** `GOOGLE_ADS_API_VERSION=v23` (v22 no longer works). Press Sync once and check the Overview for errors.
+- **Behind Cloudflare** the real visitor IP is read from the CF-Connecting-IP header (signup limits, consent records and Meta matching all use it). If you are NOT behind Cloudflare, set `TRUST_CF_HEADER=0`. Best: let Caddy accept connections only from Cloudflare's IP ranges.
+
+What changed:
+- **Circuit breaker.** Restarting the worker does not resume sending. When the cause is fixed, press "Resume sending" on the dashboard. It counts again from that moment.
+- **Purchases.** Each payment is recorded once, even when Paystack resends the webhook (the payment reference is kept). Buyers who are not subscribers are still recorded. Other tools can send a `reference` field for the same protection.
+- **Ads reaching people already on your list.** When someone already on the list signs up again from an ad, that ad is recorded (if they had none). They count as a signup for the ad but not as a new confirmed subscriber, so you can see spend going to people you already have. Their name is only changed while they are still pending.
+- **Emergency stop.** Default is now 1.8x the cap and the lowest allowed is 1.75x, because Meta may spend up to 75% over a daily budget on a normal day.
+- **Set a spending limit on the platforms too.** The agent checks spend hourly. As a backstop the platforms enforce themselves, set an account spending limit in Meta (Billing > Payment settings > Account spending limit) and keep Google daily budgets within your cap.
+- **The agent** runs one job at a time (the Run button says so if the worker is already running). If a platform cannot be read, no decisions are made about it that day and the report says why. If Claude is unreachable, the built-in plan and ads are used instead of an error page.
+- **Faster** lookups for confirm, download, click and unsubscribe links, broadcasts and the circuit breaker. The database uses your TIMEZONE so "today" matches your reports.
