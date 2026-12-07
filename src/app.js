@@ -111,6 +111,12 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   const consentText = tick ? CONTENT.consent(E.BRAND) : 'Shown under the button: ' + CONTENT.note(E.BRAND);
   const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,${ATTR_COLS.join(',')},lp_variant,attributed_at) VALUES($1,$2,$3,$4,$5,'landing',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
    ON CONFLICT(email) DO UPDATE SET ${UPSERT_SET} RETURNING *`, [email, name, country, consentText, ip, ...ATTR_COLS.map(k => at[k]), /^\d{1,6}$/.test(String(b.lpv || '')) ? +b.lpv : null, hasAttribution(at) ? new Date() : null]);
+  // Coming back after leaving. A new signup is a new, clear request, so they may join again, but only by confirming
+  // from their inbox (which also proves an old bounced address works now). People who marked us as spam stay blocked.
+  if (s.status === 'unsubscribed' || (s.status === 'suppressed' && s.suppressed_reason !== 'complaint')) {
+    await q(`UPDATE subscribers SET status='pending', source='landing', name=$2, country=$3, consent_text=$4, consent_ip=$5, suppressed_reason=NULL, suppressed_at=NULL, confirm_sends=0, confirm_sent_at=NULL WHERE id=$1`, [s.id, name, country, consentText, ip]);
+    s.status = 'pending';
+  } else if (s.status === 'suppressed') return fail(`We cannot send email to this address. Please use a different email address, or write to ${E.REPLY_TO}.`);
   if (s.status === 'pending' || s.status === 'subscribed') {
     await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
     await sendConfirm(s, name.split(' ')[0]).catch(console.error);
