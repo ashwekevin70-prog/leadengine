@@ -1,6 +1,1 @@
-[
-  { "id": "2026-12-07-block", "file": "block-list.xlsx", "block": true, "label": "Block list: GMass unsubscribes and bounces" },
-  { "id": "2026-12-07-gmass", "file": "gmass-leads.xlsx", "tag": "gmass", "country": "", "label": "GMass leads with names" },
-  { "id": "2026-12-07-skipped", "file": "gmass-skipped.xlsx", "block": true, "reason": "gmass skipped", "label": "Blocked: people in COMPLETE that GMass skipped" },
-  { "id": "2026-12-07-names", "file": "gmass-leads.xlsx", "tag": "gmass", "replaceNames": true, "label": "Names fixed for the GMass leads" }
-]
+[]
