@@ -1,0 +1,98 @@
+# Lead Engine (theschoolofthelocalchurch.com)
+Landing page, double opt-in, lead magnet, drip sequence, broadcasts, Amazon SES, bounce/complaint handling.
+
+## 1. AWS SES (do this first, approval takes about 1 day)
+1. SES > Verified identities > Create identity > Domain: theschoolofthelocalchurch.com, enable Easy DKIM. Add the 3 CNAME records it shows to your DNS.
+2. In the same identity set a custom MAIL FROM domain: bounce.theschoolofthelocalchurch.com (add the MX and TXT records it shows).
+3. Add DNS TXT: name _dmarc, value: v=DMARC1; p=none; rua=mailto:localchurchschool@gmail.com
+4. SES > Configuration sets > create "leads-events". Add event destination: Bounce, Complaint, to a new SNS topic.
+5. SNS > topic > Create subscription: protocol HTTPS, endpoint https://join.theschoolofthelocalchurch.com/sns (start the app first; it auto-confirms).
+6. SES > Account dashboard > Request production access. Describe: opt-in with double confirmation, one-click unsubscribe, automatic bounce and complaint suppression.
+7. SES > Suppression list: enable account-level suppression for bounces and complaints.
+8. IAM: create user with the ses:SendEmail permission only, put its keys in .env.
+
+## 2. Server (Ubuntu VPS)
+Install Node 20, PostgreSQL, Caddy. Point DNS A record for join.theschoolofthelocalchurch.com to the server. Caddy config:
+join.theschoolofthelocalchurch.com { reverse_proxy localhost:3000 }
+Then: cp .env.example .env (fill in), npm install, npm run migrate, then run `npm run web` and `npm run worker` under pm2.
+
+## 3. Before sending to your list
+Warm up: 200 a day, then double every 2 to 3 days. Edit the follow-up emails in the sequence_steps table. Replace the privacy text. Create a Cloudflare Turnstile key and fill the two TURNSTILE values.
+
+## 4. Presigned downloads (new)
+Upload your file to a private S3 bucket (or Cloudflare R2). Fill the S3_* values in .env. Emails contain a permanent link
+(/download/TOKEN). Each click checks the person is a real subscriber, then redirects to a file link that expires in 10 minutes.
+S3: give the IAM user s3:GetObject on that bucket. R2: set S3_REGION=auto, S3_ENDPOINT and R2 keys.
+Existing databases: run `npm run migrate` again to add the step_id column.
+
+## 5. Drip editor (new)
+Open /admin/sequence. Edit, add, delete or test any follow-up email. Changes also update emails already waiting in the queue.
+
+## 6. Country auto-detect (new)
+The country box is pre-filled from the visitor's location and stays editable (VPNs and mobile networks can be wrong).
+Easiest: put the site behind Cloudflare (free, orange cloud on) and make sure Network > IP Geolocation is on. The app reads the CF-IPCountry header.
+Without Cloudflare it falls back to the offline geoip-lite package (installed by npm install, no account needed). Run `npm run migrate` again after updating.
+
+## 7. Your existing 10,000+ leads (new)
+Admin > Import leads. Upload the CSV (Name, Email, Country, optional Tags). Tag the file (for example css-bundle) so you can segment later.
+Broadcasts default to everyone. Filters (country, tag, source) are optional. A review screen shows exactly how many will be sent.
+Staged sending: send to the first 500, check bounces on the dashboard, then send again with the same subject and a bigger number. Nobody gets it twice.
+IAM: add the ses:GetAccount permission so the app reads your real SES limits and never exceeds them.
+
+## 8. Hardening pass (new)
+Run `npm run migrate` again. Then `psql $DATABASE_URL -f sequence-starter.sql` to load five drafted follow-up emails (review them first).
+- Crash safety: errors in any page are caught and logged. CSRF: admin posts from other sites are blocked. Put /admin behind Cloudflare Access (free, two-factor) for stronger protection.
+- Emails now include a plain-text version. Links are click-tracked (clicks count as engagement and reactivate inactive people). Note: some security scanners click links, which can inflate clicks.
+- Alerts: you get an email if the circuit breaker pauses sending or many sends fail. Point an uptime monitor (UptimeRobot, free) at https://join.theschoolofthelocalchurch.com/health.
+- Test before launch: `npm test` (unit tests), then `npm run simulate` with the worker running. It uses Amazon's simulator addresses to prove bounces and complaints are suppressed.
+- Backups: add the cron line from scripts/backup.sh and copy backups offsite.
+- Purchases: Paystack dashboard > Settings > API > Webhook URL = https://join.theschoolofthelocalchurch.com/webhook/purchase and set PAYSTACK_SECRET. Put product=<name> in the payment metadata. Buyers get tags customer and bought-<name>. Other tools: POST JSON {email, product} with header x-webhook-secret.
+- Broadcasts: exclude tags (for example customer), schedule a send time, tags page for bulk tagging. Sunset page retires people who stopped clicking.
+- Data rights: /data lets people download or delete their data. Deleted people are blocked from re-import.
+- Not code, still on you: Google Postmaster Tools for your domain, move DMARC from p=none to p=quarantine after a few clean weeks, and run the imported list through an email verification service before the first big send.
+
+## 9. The ads agent (new): Facebook, Instagram, Google, YouTube
+Admin > Ads agent. It is the "brain" on top of the platforms: Facebook and Google still do the delivery and bidding, the agent decides what to run, what to stop and where the money goes, using what really happened in your funnel (people who CONFIRMED their email, clicked, bought), not just clicks.
+
+**What it does**
+- Plans campaigns (countries, budgets, audiences) and writes ad copy and picture briefs with Claude. Every ad is checked against Meta's personal-attribute and claims rules ("Are you a pastor?", "guaranteed", "overnight" are blocked).
+- Launches on Facebook and Instagram. Google and YouTube get a ready-to-paste launch pack (the agent then watches and manages them).
+- Syncs results every hour, makes decisions once a day, emails you a plain-English report (Admin > Ads agent > Reports keeps copies).
+- Tells Meta and Google about each confirmed subscriber (Conversions API and offline conversions), so their own systems optimise for real subscribers.
+- Builds hashed customer audiences and lookalikes from your best people.
+- Knowledge page (Admin > Ads agent > Knowledge): write your audience, tone, doctrine, words to avoid and what has worked. The agent reads it before every plan, ad and Google pack.
+
+**Safety (you are in control)**
+- Starts in DRY RUN: it proposes and simulates, changes nothing. Switch to Live in Settings.
+- Daily cap across all platforms, maximum increase per change, cooldown between changes, emergency stop if spend runs away, and a KILL SWITCH button.
+- It pauses and cuts budgets by itself (that only saves money). Raising budgets, starting new campaigns and adding ads wait for your approval, unless you turn on auto-scale (still capped).
+- Decisions ignore today (confirmations arrive late) and never judge an ad before it has spent about 3x your target cost.
+- If ads get clicks but no signups match, it assumes the UTM tags are broken, pauses nothing, and tells you.
+
+**Setup**
+1. `npm install` then `npm run migrate` (adds the new tables). Fill the ads section of `.env` (see `.env.example`). Everything is optional; the agent uses what you provide.
+2. Run the worker beside the others: `npm run ads` (add it to pm2 or systemd like the email worker).
+3. Meta: Business Manager > a System User with ads_management and ads_read, generate a token. Fill META_ACCESS_TOKEN, META_AD_ACCOUNT_ID, META_PAGE_ID, META_PIXEL_ID. Create the pixel in Events Manager. Use META_TEST_EVENT_CODE once to see confirmed-subscriber events arrive, then remove it.
+4. Google: a Google Ads developer token (apply in a manager account), OAuth client and refresh token, customer ID. Create a conversion action "Import: Website", put its resource name in GOOGLE_ADS_CONVERSION_ACTION, turn on auto-tagging. Set GOOGLE_TAG_ID if you want the Google tag on the landing page.
+5. ANTHROPIC_API_KEY gives tailored plans, copy and report summaries. Without it the agent uses safe built-in copy.
+6. Admin > Ads agent > Settings: set your daily cap and target cost per confirmed subscriber first.
+
+**How signups are matched to ads.** Ads carry UTM tags (Meta adds them automatically for agent-made ads). For Google, set the campaign Final URL suffix shown on the launch pack. Existing campaigns you made by hand need the same tags or the agent cannot judge them.
+
+**Goals.** Each campaign has a goal. *Leads* (the free kit) is judged on confirmed subscribers. *Sales* (the paid bundle) is judged on sales Meta reports, uses `SALES_URL`, needs the pixel on the sales page, and every Paystack purchase is sent to Meta so it can credit the right ad. *Awareness* has no result rules, only the safety limits.
+
+**Google Search campaigns.** After you make a launch pack, the agent can create the Search campaign for you in Google Ads (paused; countries, English, keywords, negatives, one responsive ad, a low click-price cap). Starting it needs a second approval. YouTube video ads still need the video uploaded in Google Ads; the pack gives the script and a shot list. Campaigns with no ads of their own (for example Performance Max) are now tracked and paused or started as a whole.
+
+**Landing page tests.** Admin > Ads agent > Landing page. Visitors see one version at random. The agent proposes a winner when the difference is real (95%) with 300+ visitors per page. Start with "Ask the agent for 3 new ideas".
+
+**Pictures.** Five text-card looks, a square and a tall Story size (download PNG). Real photos: paste an image link on the ad.
+
+**Safety nets added.** A watchdog emails you if the ads worker stops for 3 hours. The report warns if an ad account's time zone differs from `TIMEZONE`, and if your accounts use different currencies (set `ADS_FX_META` and `ADS_FX_GOOGLE`). Meta budgets respect the account's currency decimals (for example none for JPY).
+
+**Things to know**
+- Not tested against live accounts. The code follows the Meta Marketing API and Google Ads API documentation and is covered by unit tests with simulated responses (`npm test`), but the first connection will need a careful dry run. API versions retire after a year or two: check META_API_VERSION and GOOGLE_ADS_API_VERSION against the current release notes. Amounts are assumed to be in a 2-decimal currency, and all platforms in one currency.
+- Google: the agent reads results, pauses, starts and changes budgets for Search, YouTube, Demand Gen and Performance Max, and creates Search campaigns. It cannot create video or Performance Max campaigns.
+- Not built: email open tracking (unreliable since Apple Mail Privacy Protection), Meta lead forms and comment or message replies (they bypass your confirmation step), real photo or video generation.
+- Meta may still reject ads under its religion and personal-attribute policies. Rejected ads show up under "Needs attention" in the report.
+- Privacy: ad pixels and conversions are off for visitors from the EU, EEA, UK and Switzerland by default (ADS_TRACKING_BLOCK_COUNTRIES). Update your privacy page to say emails and click IDs are shared with Meta and Google to measure ads, and only upload audiences if it also says emails may be used to show ads.
+- Text-card pictures need the optional `@resvg/resvg-js` package. For real photos paste an image link on the ad.

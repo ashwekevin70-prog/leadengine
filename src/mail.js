@@ -1,0 +1,38 @@
+import { SESv2Client, SendEmailCommand, GetAccountCommand } from '@aws-sdk/client-sesv2';
+import crypto from 'node:crypto';
+import { esc, toHtml, merge, toText } from './util.js';
+export { esc, toHtml, merge };
+const ses = new SESv2Client({ region: process.env.AWS_REGION });
+export const SITE = process.env.SITE_URL;
+let qc = { t: 0, v: null };
+export async function getQuota() { // real SES limits, cached for 60s
+  if (Date.now() - qc.t < 60000) return qc.v;
+  try { const s = (await ses.send(new GetAccountCommand({}))).SendQuota; qc = { t: Date.now(), v: { max: s.Max24HourSend, sent: s.SentLast24Hours, rate: s.MaxSendRate } }; }
+  catch { qc = { t: Date.now(), v: null }; }
+  return qc.v;
+}
+const sig = (token, url) => crypto.createHmac('sha256', process.env.CLICK_SECRET || 'dev-secret').update(token + '|' + url).digest('hex').slice(0, 24);
+export const verifyClick = (token, url, s) => sig(token, url) === s;
+const SKIP = ['/u/', '/download/', '/c/', '/confirm/', '/data/'];
+const track = (html, token) => html.replace(/href="(https?:\/\/[^"]+)"/g, (m, u) => {
+  u = u.replace(/&amp;/g, '&');
+  return SKIP.some(p => u.startsWith(SITE + p)) ? m : `href="${SITE}/c/${token}?s=${sig(token, u)}&u=${encodeURIComponent(u)}"`;
+});
+const wrap = (h, url) => `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:600px">${h}<hr style="border:none;border-top:1px solid #ddd;margin:28px 0 12px"><p style="font-size:12px;color:#888">${esc(process.env.BRAND)}, ${esc(process.env.ADDRESS)}<br><a href="${url}" style="color:#888">Unsubscribe</a></p></div>`;
+export async function send(to, subject, html, token) {
+  const url = `${SITE}/u/${token}`, body = wrap(html, url);
+  await ses.send(new SendEmailCommand({
+    FromEmailAddress: process.env.FROM, ReplyToAddresses: [process.env.REPLY_TO],
+    Destination: { ToAddresses: [to] }, ConfigurationSetName: process.env.SES_CONFIG_SET,
+    Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: track(body, token) }, Text: { Data: toText(body) } },
+      Headers: [{ Name: 'List-Unsubscribe', Value: `<${url}>` }, { Name: 'List-Unsubscribe-Post', Value: 'List-Unsubscribe=One-Click' }] } }
+  }));
+}
+export async function alertAdmin(subject, text) { // email alert to you
+  try { await ses.send(new SendEmailCommand({ FromEmailAddress: process.env.FROM, Destination: { ToAddresses: [process.env.REPLY_TO] }, Content: { Simple: { Subject: { Data: '[Lead Engine] ' + subject }, Body: { Text: { Data: text } } } } })); }
+  catch (e) { console.error('alert failed', e.message); }
+}
+export async function emailAdmin(subject, html, text, to) { // plain report email to you (no tracking, no unsubscribe footer)
+  await ses.send(new SendEmailCommand({ FromEmailAddress: process.env.FROM, Destination: { ToAddresses: [to || process.env.REPLY_TO] },
+    Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: html }, Text: { Data: text } } } } }));
+}

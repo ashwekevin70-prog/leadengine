@@ -1,0 +1,263 @@
+import 'dotenv/config';
+import express from 'express';
+import dns from 'node:dns/promises';
+import SnsValidator from 'sns-validator';
+import { q, pool } from './db.js';
+import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { send, esc, merge, toHtml, getQuota, verifyClick, SITE } from './mail.js';
+import { tidyName, parseCsv, TYPOS, DISPOSABLE } from './util.js';
+import crypto from 'node:crypto';
+import { makeAdsRouter } from './ads/admin.js';
+import { onConfirmed } from './ads/conversions.js';
+import { trackingFields, trackingScripts, readAttribution } from './ads/tracking.js';
+import { pickLanding } from './ads/landing.js';
+import { startWatchdog } from './ads/watchdog.js';
+import { onPurchase } from './ads/conversions.js';
+const app = express(), E = process.env, validator = new SnsValidator();
+app.set('trust proxy', 1);
+const hash = e => crypto.createHash('sha256').update(String(e).toLowerCase()).digest('hex');
+for (const m of ['get', 'post']) { // errors in async routes go to the error handler instead of crashing the server
+  const orig = app[m].bind(app);
+  app[m] = (path, ...h) => orig(path, ...h.map(f => typeof f === 'function' && f.length !== 4 ? (req, res, next) => Promise.resolve(f(req, res, next)).catch(next) : f));
+}
+app.use('/admin', (req, res, next) => { // block cross-site form posts to the admin
+  if (req.method === 'POST' && !String(req.headers.origin || req.headers.referer || '').startsWith(SITE)) return res.status(403).send('Blocked');
+  next();
+});
+const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
+const CONSENT = `I agree to receive emails from ${E.BRAND}. I can unsubscribe at any time.`;
+const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/ads>Ads agent</a></p>';
+const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
+async function detectCountry(req) { // Cloudflare header first, then offline GeoIP database if installed
+  let code = req.headers['cf-ipcountry'];
+  if (!code || ['XX', 'T1'].includes(code)) {
+    try { const g = (await import('geoip-lite')).default; code = g.lookup(req.headers['cf-connecting-ip'] || req.ip)?.country; } catch {}
+  }
+  try { return code ? regionNames.of(code.toUpperCase()) : ''; } catch { return ''; }
+}
+const hits = new Map();
+const limited = ip => { const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > 8; };
+setInterval(() => hits.clear(), 3600e3);
+
+app.get('/', async (req, r) => { const guess = await detectCountry(req), lp = await pickLanding(req, r); r.set('Cache-Control', 'private, no-store'); r.send(page(`<h1>${esc(lp.headline)}</h1><p style="font-size:18px">${esc(lp.subhead)}</p>
+<form method=post action=/subscribe><label>Name</label><input name=name required autocomplete=name><label>Email</label><input name=email type=email required autocomplete=email><label>Country</label><input name=country required autocomplete=country-name value="${esc(guess)}">
+<input class=hp name=website tabindex=-1 autocomplete=off>${trackingFields(req)}<input type=hidden name=lpv value="${lp.id ?? ''}">${E.TURNSTILE_SITE ? `<div class=cf-turnstile data-sitekey="${E.TURNSTILE_SITE}"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async></script>` : ''}
+<div class=c><input type=checkbox name=consent required style="width:auto"><span>${esc(CONSENT)}</span></div><button>${esc(lp.button)}</button></form><p style="font:12px Arial"><a href=/privacy>Privacy</a></p>${trackingScripts(req)}`)); });
+app.get('/privacy', (_, r) => r.send(page(`<h2>Privacy</h2><p>We collect your name, email and country (we guess your country from your IP address and you can change it) to deliver your free resource and send ministry emails. We never sell your data. You can unsubscribe in one click from any email, or email ${esc(E.REPLY_TO)} to have your data deleted or exported. To see, download or delete your data, <a href=/data>use this page</a>. Replace this text with your lawyer-reviewed policy.</p>`)));
+
+app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res) => {
+  const b = req.body, ip = req.ip, name = tidyName(b.name).slice(0, 80), email = String(b.email || '').trim().toLowerCase(), country = String(b.country || '').trim().slice(0, 60);
+  const at = readAttribution(b, req), fail = m => res.status(400).send(page(`<p>${esc(m)} <a href=/>Go back</a></p>`));
+  if (b.website) return res.send(page('<p>Check your inbox.</p>')); // honeypot
+  if (limited(ip)) return res.status(429).send('Too many attempts');
+  if (!name || !country || !b.consent || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please complete every field with a valid email.');
+  { const dom = email.split('@')[1]; if (TYPOS[dom]) return fail(`Did you mean ${email.split('@')[0]}@${TYPOS[dom]}?`); if (DISPOSABLE.has(dom)) return fail('Please use a permanent email address.'); }
+  if (E.TURNSTILE_SECRET) {
+    const v = await (await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret: E.TURNSTILE_SECRET, response: b['cf-turnstile-response'] || '', remoteip: ip }) })).json();
+    if (!v.success) return fail('Bot check failed.');
+  }
+  try { if (!(await dns.resolveMx(email.split('@')[1])).length) throw 0; } catch { return fail('That email domain cannot receive mail. Please check for typos.'); }
+  const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,utm_source,utm_medium,utm_campaign,utm_content,utm_term,fbclid,gclid,fbp,fbc,landing_url,user_agent,lp_variant) VALUES($1,$2,$3,$4,$5,'landing',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+   ON CONFLICT(email) DO UPDATE SET name=EXCLUDED.name RETURNING *`, [email, name, country, CONSENT, ip, at.utm_source, at.utm_medium, at.utm_campaign, at.utm_content, at.utm_term, at.fbclid, at.gclid, at.fbp, at.fbc, at.landing_url, at.user_agent, /^\d{1,6}$/.test(String(b.lpv || '')) ? +b.lpv : null]);
+  if (s.status === 'pending' || s.status === 'subscribed') {
+    const link = `${SITE}/confirm/${s.token}`;
+    await send(email, `Confirm your email to get your free ${E.LEAD_MAGNET_NAME}`, `<p>Hi ${esc(name.split(' ')[0])},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p>`, s.token).catch(console.error);
+  }
+  res.send(page('<h2>Almost done!</h2><p style="font-size:18px">Check your inbox for a confirmation email. If you do not see it, check spam or promotions.</p>'));
+});
+
+app.get('/confirm/:t', async (req, res) => {
+  const { rows: [s] } = await q('SELECT * FROM subscribers WHERE token::text=$1', [req.params.t]).catch(() => ({ rows: [] }));
+  if (!s || s.status === 'suppressed') return res.status(404).send(page('<p>Invalid link.</p>'));
+  if (s.status === 'pending') {
+    const c = await pool.connect(); let first = false;
+    try {
+      await c.query('BEGIN');
+      const u = await c.query(`UPDATE subscribers SET status='subscribed', confirmed_at=now() WHERE id=$1 AND status='pending'`, [s.id]);
+      if (u.rowCount) { first = true; // only the first click schedules emails
+        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'welcome',$2,$3)`, [s.id, `Your free ${E.LEAD_MAGNET_NAME}`, `<p>Hi {{FirstName}},</p><p>Thank you for confirming. Here is your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>:</p><p><a href="${SITE}/download/${s.token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a></p>`]);
+        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT $1,'drip',subject,body,now()+make_interval(days=>day_offset),id FROM sequence_steps`, [s.id]);
+      }
+      await c.query('COMMIT');
+    } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+    if (first) onConfirmed(s.id).catch(console.error); // tell Meta and Google this person is a real, confirmed lead
+  }
+  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>`));
+});
+
+app.get('/download/:t', async (req, res) => { // permanent email link, short-lived presigned file link
+  const { rows: [s] } = await q('SELECT status FROM subscribers WHERE token::text=$1', [req.params.t]).catch(() => ({ rows: [] }));
+  if (!s || !['subscribed', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active. Please sign up again on <a href=/>our page</a>.</p>'));
+  if (!E.S3_BUCKET) return res.redirect(E.LEAD_MAGNET_URL);
+  res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
+});
+const unsub = async (req, res) => { await q(`UPDATE subscribers SET status='unsubscribed' WHERE token::text=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {}); res.send(page('<h2>You are unsubscribed.</h2><p>You will not receive further emails.</p>')); };
+app.get('/u/:t', (req, res) => res.send(page(`<h2>Unsubscribe?</h2><p>Click the button to stop receiving emails.</p><form method=post action="/u/${esc(req.params.t)}"><button>Yes, unsubscribe me</button></form>`)));
+app.post('/u/:t', express.urlencoded({ extended: false }), unsub); // also serves RFC 8058 one-click // POST supports RFC 8058 one-click
+
+app.post('/sns', express.text({ type: '*/*', limit: '1mb' }), (req, res) => { // SES bounces and complaints via SNS
+  let m; try { m = JSON.parse(req.body); } catch { return res.sendStatus(400); }
+  validator.validate(m, async err => {
+    if (err) return res.sendStatus(403);
+    if (m.Type === 'SubscriptionConfirmation') await fetch(m.SubscribeURL);
+    if (m.Type === 'Notification') {
+      const e = JSON.parse(m.Message), t = e.eventType || e.notificationType;
+      let list = [], why = '';
+      if (t === 'Bounce' && e.bounce.bounceType === 'Permanent') { list = e.bounce.bouncedRecipients; why = 'bounce'; }
+      if (t === 'Complaint') { list = e.complaint.complainedRecipients; why = 'complaint'; }
+      for (const r of list) await q(`UPDATE subscribers SET status='suppressed', suppressed_reason=$2, suppressed_at=now() WHERE email=$1`, [r.emailAddress.toLowerCase(), why]);
+    }
+    res.sendStatus(200);
+  });
+});
+
+const admin = (req, res, next) => { const [u, p] = Buffer.from((req.headers.authorization || '').slice(6), 'base64').toString().split(':');
+  if (u === E.ADMIN_USER && p === E.ADMIN_PASS) return next(); res.set('WWW-Authenticate', 'Basic').sendStatus(401); };
+app.get('/admin', admin, async (_, r) => {
+  const quota = await getQuota(), { rows: [cl] } = await q(`SELECT count(*) clicks, count(DISTINCT subscriber_id) people FROM clicks WHERE at>now()-interval '7 days'`); const { rows } = await q(`SELECT status, count(*) FROM subscribers GROUP BY 1`), { rows: [qq] } = await q(`SELECT count(*) FILTER (WHERE status='queued') queued, count(*) FILTER (WHERE status='sent') sent, count(*) FILTER (WHERE status='failed') failed FROM email_queue`);
+  r.send(page(`${NAV}<h2>Dashboard</h2><pre>${rows.map(x => x.status + ': ' + x.count).join('\n')}\n\nQueued: ${qq.queued}  Sent: ${qq.sent}  Failed: ${qq.failed}\nClicks (7 days): ${cl.clicks} from ${cl.people} people\n\nSES: ${quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed, max ' + quota.rate + ' per second' : 'quota unavailable (add ses:GetAccount permission)'}</pre>
+<form method=post action=/admin/broadcast><b>Send a broadcast (default: everyone subscribed)</b><label>Subject</label><input name=subject required><label>Body (HTML ok, use {{FirstName}})</label><textarea name=body rows=8 style="width:100%" required></textarea>
+<p style="font:13px Arial">Optional filters. Leave all empty to send to everyone.</p><label>Country</label><input name=country><label>Tag</label><input name=tag placeholder="e.g. css-bundle"><label>Exclude tag (skip these people)</label><input name=xtag placeholder="e.g. customer"><label>Source</label><select name=source style="width:100%;padding:12px;margin:6px 0 12px"><option value="">Any</option><option value=landing>Landing page signups</option><option value=import>Imported leads</option></select>
+<label>Send to the first N only (staged sending, optional)</label><input name=limit type=number min=1 placeholder="e.g. 500"><label>Send at (optional, your time)</label><input name=send_at type=datetime-local><button>Review and send</button></form>
+<p><a href=/admin/export.csv>Excel (CSV)</a> | <a href=/admin/export.xml>XML</a></p>`, 'Admin'));
+});
+const AUD = `s.status='subscribed' AND ($2='' OR lower(s.country)=lower($2)) AND ($3='' OR $3=ANY(s.tags)) AND ($4='' OR s.source=$4) AND ($5='' OR NOT ($5=ANY(s.tags)))
+ AND NOT EXISTS (SELECT 1 FROM email_queue e WHERE e.subscriber_id=s.id AND e.kind='broadcast' AND e.subject=$1 AND e.status IN ('queued','sending','sent'))`;
+app.post('/admin/broadcast', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
+  const b = req.body, lim = parseInt(b.limit) > 0 ? parseInt(b.limit) : 1000000, p = [b.subject, b.country || '', (b.tag || '').trim().toLowerCase(), b.source || '', (b.xtag || '').trim().toLowerCase()];
+  if (!b.confirm) {
+    const { rows: [c] } = await q(`SELECT count(*) FROM (SELECT 1 FROM subscribers s WHERE ${AUD} LIMIT $6) x`, [...p, lim]);
+    const hid = ['subject', 'body', 'country', 'tag', 'xtag', 'source', 'limit', 'send_at'].map(k => `<input type=hidden name=${k} value="${esc(b[k] || '')}">`).join('');
+    return res.send(page(`${NAV}<h2>Review</h2><p>This will queue <b>${c.count}</b> emails.<br>Subject: ${esc(b.subject)}<br>Filters: country=${esc(b.country || 'any')}, tag=${esc(b.tag || 'any')}, exclude=${esc(b.xtag || 'none')}, source=${esc(b.source || 'any')}<br>Send time: ${esc(b.send_at || 'now')}</p><p style="font:13px Arial">People who already received this exact subject are skipped, so you can send in stages.</p><form method=post action=/admin/broadcast>${hid}<input type=hidden name=confirm value=1><button>Send to ${c.count} people</button></form><p><a href=/admin>Cancel</a></p>`, 'Review'));
+  }
+  await q('INSERT INTO campaigns(subject,body) VALUES($1,$2)', [b.subject, b.body]);
+  const r = await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT s.id,'broadcast',$1::text,$6::text,COALESCE($8::timestamp AT TIME ZONE $9::text, now()) FROM subscribers s WHERE ${AUD} ORDER BY s.id LIMIT $7`, [...p, b.body.replace(/\n/g, '<br>'), lim, b.send_at || null, E.TIMEZONE || 'Africa/Lagos']);
+  res.send(page(`${NAV}<p>Queued ${r.rowCount} emails${b.send_at ? ' for ' + esc(b.send_at) : ''}. The worker sends them at a safe pace within your SES limits. <a href=/admin>Back</a></p>`));
+});
+
+// ---- Import existing leads ----
+app.get('/admin/import', admin, (_, r) => r.send(page(`${NAV}<h2>Import existing leads</h2><p style="font:14px Arial">CSV with columns Name, Email, Country and optionally Tags (separate several with ;). A header row is detected automatically. Invalid emails and domains that cannot receive mail are skipped. Duplicates are merged, and anyone unsubscribed or suppressed stays that way.</p><input type=file id=f accept=".csv,.txt"><label>Tag for everyone in this file (optional)</label><input id=t placeholder="e.g. css-bundle"><button onclick="go()">Import</button><pre id=o></pre><script>async function go(){const f=document.getElementById('f').files[0];if(!f)return;const o=document.getElementById('o');o.textContent='Importing. Large lists take a minute or two...';const r=await fetch('/admin/import?tag='+encodeURIComponent(document.getElementById('t').value),{method:'POST',headers:{'Content-Type':'text/plain'},body:await f.text()});o.textContent=await r.text();}</script>`, 'Import')));
+app.post('/admin/import', admin, express.text({ type: '*/*', limit: '25mb' }), async (req, res) => {
+  const rows = parseCsv(String(req.body || '')); if (!rows.length) return res.send('The file is empty.');
+  const h = rows[0].map(x => x.trim().toLowerCase()), hasH = h.includes('email');
+  const c = hasH ? { name: h.indexOf('name'), email: h.indexOf('email'), country: h.indexOf('country'), tags: h.indexOf('tags') } : { name: 0, email: 1, country: 2, tags: -1 };
+  const erased = new Set((await q('SELECT hash FROM erased')).rows.map(x => x.hash));
+  const fileTag = String(req.query.tag || '').trim().toLowerCase(), seen = new Set(), good = []; let invalid = 0, dup = 0, fixed = 0, junk = 0;
+  for (const r of rows.slice(hasH ? 1 : 0)) {
+    let email = (r[c.email] || '').trim().toLowerCase(); { const [lp, dm] = email.split('@'); if (TYPOS[dm]) { email = lp + '@' + TYPOS[dm]; fixed++; } }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { invalid++; continue; }
+    if (DISPOSABLE.has(email.split('@')[1]) || erased.has(hash(email))) { junk++; continue; }
+    if (seen.has(email)) { dup++; continue; } seen.add(email);
+    const tags = [...new Set([fileTag, ...(c.tags >= 0 ? r[c.tags] || '' : '').split(';')].map(x => x.trim().toLowerCase()).filter(Boolean))];
+    good.push({ email, name: tidyName(r[c.name]).slice(0, 80), country: (r[c.country] || '').trim().slice(0, 60) || 'Unknown', tags });
+  }
+  const mx = new Map(), doms = [...new Set(good.map(g => g.email.split('@')[1]))];
+  for (let i = 0; i < doms.length; i += 50) await Promise.all(doms.slice(i, i + 50).map(async d => { try { mx.set(d, (await dns.resolveMx(d)).length > 0); } catch { mx.set(d, false); } }));
+  let added = 0, existing = 0, noMx = 0;
+  for (const g of good) {
+    if (!mx.get(g.email.split('@')[1])) { noMx++; continue; }
+    const r = await q(`INSERT INTO subscribers(email,name,country,status,consent_text,source,tags,confirmed_at) VALUES($1,$2,$3,'subscribed','Imported existing lead','import',$4,now())
+     ON CONFLICT(email) DO UPDATE SET tags=(SELECT ARRAY(SELECT DISTINCT unnest(subscribers.tags||EXCLUDED.tags))) RETURNING (xmax=0) AS inserted`, [g.email, g.name, g.country, g.tags]);
+    r.rows[0].inserted ? added++ : existing++;
+  }
+  res.send(`Done.\nAdded: ${added}\nAlready in the system (tags merged): ${existing}\nDuplicates inside the file: ${dup}\nInvalid emails: ${invalid}\nDomains that cannot receive mail: ${noMx}\nTypos fixed (for example gmial.com): ${fixed}\nSkipped (disposable addresses or people who asked for deletion): ${junk}\n\nImported leads do not get the welcome sequence. They are ready for broadcasts.`);
+});
+
+// ---- Drip sequence editor ----
+const urlenc = express.urlencoded({ extended: false, limit: '1mb' });
+app.use('/admin/ads', admin, makeAdsRouter({ page, NAV })); // the ads agent
+app.get('/admin/sequence', admin, async (_, r) => {
+  const { rows } = await q(`SELECT s.*, (SELECT count(*) FROM email_queue e WHERE e.step_id=s.id AND e.status='queued') pending FROM sequence_steps s ORDER BY day_offset, id`);
+  const form = (s, isNew) => `<form method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0"><b>${isNew ? 'Add a new email' : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>
+<label>Send this many days after confirmation</label><input name=day_offset type=number min=0 value="${isNew ? 7 : s.day_offset}" required><label>Subject</label><input name=subject value="${esc(isNew ? '' : s.subject)}" required>
+<label>Body (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea name=body rows=7 style="width:100%" required>${esc(isNew ? '' : s.body)}</textarea>
+${isNew ? '<div class=c><input type=checkbox name=backfill style="width:auto"><span>Also schedule it for people already subscribed</span></div><button>Add email</button>'
+  : '<button>Save changes</button><button formaction="/admin/sequence/' + s.id + '/test" style="background:#666;margin-top:8px">Send test to ' + esc(E.REPLY_TO) + '</button><button formaction="/admin/sequence/' + s.id + '/delete" style="background:#a33;margin-top:8px" onclick="return confirm(\'Delete this email and cancel its pending sends?\')">Delete</button>'}</form>`;
+  r.send(page(`${NAV}<h2>Drip sequence</h2><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr>${form({}, true)}`, 'Sequence'));
+});
+const back = (res, m) => res.send(page(`${NAV}<p>${esc(m)}</p><p><a href=/admin/sequence>Back to sequence</a></p>`, 'Sequence'));
+app.post('/admin/sequence/new', admin, urlenc, async (req, res) => {
+  const { day_offset, subject, body, backfill } = req.body, d = Math.max(0, parseInt(day_offset) || 0);
+  const { rows: [s] } = await q('INSERT INTO sequence_steps(day_offset,subject,body) VALUES($1,$2,$3) RETURNING id', [d, subject, body]);
+  let n = 0;
+  if (backfill) n = (await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT id,'drip',$2,$3,GREATEST(now(),confirmed_at+make_interval(days=>$4)),$1 FROM subscribers WHERE status='subscribed'`, [s.id, subject, body, d])).rowCount;
+  back(res, `Added. ${n} existing subscribers scheduled.`);
+});
+app.post('/admin/sequence/:id', admin, urlenc, async (req, res) => {
+  const { day_offset, subject, body } = req.body, id = +req.params.id, d = Math.max(0, parseInt(day_offset) || 0);
+  await q('UPDATE sequence_steps SET day_offset=$2,subject=$3,body=$4 WHERE id=$1', [id, d, subject, body]);
+  const r = await q(`UPDATE email_queue e SET subject=$2, html=$3, scheduled_at=s.confirmed_at+make_interval(days=>$4) FROM subscribers s WHERE e.subscriber_id=s.id AND e.step_id=$1 AND e.status='queued'`, [id, subject, body, d]);
+  back(res, `Saved. Updated ${r.rowCount} waiting emails.`);
+});
+app.post('/admin/sequence/:id/delete', admin, urlenc, async (req, res) => {
+  const id = +req.params.id;
+  const r = await q(`UPDATE email_queue SET status='skipped' WHERE step_id=$1 AND status='queued'`, [id]);
+  await q('DELETE FROM sequence_steps WHERE id=$1', [id]);
+  back(res, `Deleted. Cancelled ${r.rowCount} waiting emails.`);
+});
+app.post('/admin/sequence/:id/test', admin, urlenc, async (req, res) => {
+  const { subject, body } = req.body, fake = { name: 'Test Friend', country: 'Nigeria' };
+  await send(E.REPLY_TO, '[TEST] ' + merge(subject, fake), merge(toHtml(body), fake), '00000000-0000-0000-0000-000000000000');
+  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text currently in the form, saved or not.');
+});
+app.get('/admin/export.:f', admin, async (req, res) => {
+  const { rows } = await q('SELECT name,email,country,status,created_at,confirmed_at FROM subscribers ORDER BY id');
+  if (req.params.f === 'xml') return res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<leads count="${rows.length}">\n${rows.map(r => `  <lead><name>${esc(r.name)}</name><email>${esc(r.email)}</email><country>${esc(r.country)}</country><status>${r.status}</status><date>${r.created_at.toISOString()}</date></lead>`).join('\n')}\n</leads>`);
+  res.type('text/csv').attachment('leads.csv').send('Name,Email,Country,Status,Signup\n' + rows.map(r => [r.name, r.email, r.country, r.status, r.created_at.toISOString()].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'));
+});
+
+// ---- Click tracking, purchases, data rights, health, tags, sunset ----
+app.get('/c/:t', async (req, res) => {
+  const u = String(req.query.u || '');
+  if (!/^https?:\/\//.test(u) || !verifyClick(req.params.t, u, String(req.query.s || ''))) return res.status(400).send('Invalid link');
+  const { rows: [s] } = await q('SELECT id FROM subscribers WHERE token::text=$1', [req.params.t]);
+  if (s) { await q('INSERT INTO clicks(subscriber_id,url) VALUES($1,$2)', [s.id, u.slice(0, 500)]); await q(`UPDATE subscribers SET last_engaged_at=now(), status=CASE WHEN status='inactive' THEN 'subscribed' ELSE status END WHERE id=$1`, [s.id]); }
+  res.redirect(u);
+});
+app.post('/webhook/purchase', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => { // Paystack or any tool that can send JSON {email, product}
+  const raw = req.body, ps = req.headers['x-paystack-signature']; let email, product = 'purchase', amount = null, currency = null;
+  if (ps && E.PAYSTACK_SECRET) {
+    if (crypto.createHmac('sha512', E.PAYSTACK_SECRET).update(raw).digest('hex') !== ps) return res.sendStatus(403);
+    const ev = JSON.parse(raw); if (ev.event !== 'charge.success') return res.sendStatus(200);
+    email = ev.data?.customer?.email; product = ev.data?.metadata?.product || ev.data?.plan?.name || 'paystack'; amount = (+ev.data?.amount || 0) / 100; currency = ev.data?.currency || null;
+  } else if (E.WEBHOOK_SECRET && req.headers['x-webhook-secret'] === E.WEBHOOK_SECRET) { const j = JSON.parse(raw); email = j.email; product = j.product || product; amount = +j.amount || null; currency = j.currency || null; }
+  else return res.sendStatus(403);
+  const slug = String(product).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'purchase';
+  if (email) await q(`UPDATE subscribers SET tags=(SELECT ARRAY(SELECT DISTINCT unnest(tags||ARRAY['customer','bought-'||$2::text]))) WHERE email=$1`, [String(email).toLowerCase(), slug]);
+  if (email) { const pr = await q(`INSERT INTO purchases(subscriber_id,product,amount,currency) SELECT id,$2,$3,$4 FROM subscribers WHERE email=$1 RETURNING subscriber_id`, [String(email).toLowerCase(), slug, amount, currency]); if (pr.rows[0]) onPurchase(pr.rows[0].subscriber_id, { amount, currency, product: slug }).catch(console.error); }
+  res.sendStatus(200);
+});
+app.get('/health', async (_, r) => { await q('SELECT 1'); r.send('ok'); });
+app.get('/data', (_, r) => r.send(page(`<h2>Your data</h2><p>Enter your email and we will send you a link to download or delete the data we hold about you.</p><form method=post action=/data><input name=email type=email required><button>Send me the link</button></form>`)));
+app.post('/data', express.urlencoded({ extended: false }), async (req, res) => {
+  if (limited(req.ip)) return res.status(429).send('Too many attempts');
+  const email = String(req.body.email || '').trim().toLowerCase(), { rows: [s] } = await q('SELECT token FROM subscribers WHERE email=$1', [email]);
+  if (s) await send(email, 'Your data request', `<p>Use this link to download or delete the data we hold about you:</p><p><a href="${SITE}/data/${s.token}">Manage my data</a></p><p>If you did not ask for this, ignore this email.</p>`, s.token).catch(console.error);
+  res.send(page('<p>If that email is on our list, we have sent you a link.</p>'));
+});
+const subByToken = t => q('SELECT * FROM subscribers WHERE token::text=$1', [t]).then(r => r.rows[0]).catch(() => null);
+app.get('/data/:t', async (req, res) => { if (!(await subByToken(req.params.t))) return res.status(404).send(page('<p>Invalid link.</p>')); const t = esc(req.params.t);
+  res.send(page(`<h2>Your data</h2><p><a href="/data/${t}/export">Download my data (JSON)</a></p><form method=post action="/data/${t}/delete"><p>This permanently deletes your record and stops all emails.</p><button style="background:#a33">Delete my data</button></form>`)); });
+app.get('/data/:t/export', async (req, res) => { const s = await subByToken(req.params.t); if (!s) return res.sendStatus(404);
+  const { rows: em } = await q('SELECT kind,subject,status,sent_at FROM email_queue WHERE subscriber_id=$1 ORDER BY id', [s.id]); const { token, ...mine } = s;
+  res.attachment('my-data.json').type('json').send(JSON.stringify({ subscriber: mine, emails: em }, null, 2)); });
+app.post('/data/:t/delete', async (req, res) => { const s = await subByToken(req.params.t);
+  if (s) { await q('INSERT INTO erased(hash) VALUES($1) ON CONFLICT DO NOTHING', [hash(s.email)]); await q('DELETE FROM email_queue WHERE subscriber_id=$1', [s.id]); await q('DELETE FROM subscribers WHERE id=$1', [s.id]); }
+  res.send(page('<h2>Done</h2><p>Your data has been deleted and you will not receive further emails.</p>')); });
+app.get('/admin/tags', admin, async (_, r) => { const { rows } = await q('SELECT t, count(*) FROM subscribers, unnest(tags) t GROUP BY t ORDER BY 2 DESC');
+  r.send(page(`${NAV}<h2>Tags</h2><pre>${rows.map(x => esc(x.t) + ': ' + x.count).join('\n') || 'No tags yet'}</pre><form method=post action=/admin/tags><label>Emails (one per line)</label><textarea name=emails rows=8 style="width:100%"></textarea><label>Tag</label><input name=tag placeholder="e.g. customer" required><label>Action</label><select name=mode style="width:100%;padding:12px;margin:6px 0 12px"><option value=add>Add tag</option><option value=remove>Remove tag</option></select><button>Apply</button></form>`, 'Tags')); });
+app.post('/admin/tags', admin, express.urlencoded({ extended: false, limit: '5mb' }), async (req, res) => {
+  const list = String(req.body.emails || '').toLowerCase().split(/[\s,;]+/).filter(x => x.includes('@')), tag = String(req.body.tag).trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+  const r = req.body.mode === 'remove' ? await q('UPDATE subscribers SET tags=array_remove(tags,$2::text) WHERE email=ANY($1)', [list, tag]) : await q('UPDATE subscribers SET tags=(SELECT ARRAY(SELECT DISTINCT unnest(tags||ARRAY[$2::text]))) WHERE email=ANY($1)', [list, tag]);
+  res.send(page(`${NAV}<p>${r.rowCount} subscribers updated.</p>`)); });
+const SUN = `s.status='subscribed' AND coalesce(s.last_engaged_at, s.confirmed_at) < now() - make_interval(days=>$1) AND (SELECT count(*) FROM email_queue e WHERE e.subscriber_id=s.id AND e.status='sent') >= 3`;
+app.get('/admin/sunset', admin, async (req, res) => { const d = Math.max(30, parseInt(req.query.days) || 120), { rows: [c] } = await q(`SELECT count(*) FROM subscribers s WHERE ${SUN}`, [d]);
+  res.send(page(`${NAV}<h2>Sunset inactive subscribers</h2><p>People who received at least 3 emails from this system and clicked nothing for ${d} days: <b>${c.count}</b>. Marking them inactive stops sending to them. They return automatically if they click a link later.</p><form method=get><label>Days without a click</label><input name=days type=number value=${d}><button>Recount</button></form><form method=post action=/admin/sunset><input type=hidden name=days value=${d}><button style="background:#a33;margin-top:10px">Mark ${c.count} inactive</button></form>`, 'Sunset')); });
+app.post('/admin/sunset', admin, express.urlencoded({ extended: false }), async (req, res) => { const r = await q(`UPDATE subscribers s SET status='inactive' WHERE ${SUN}`, [Math.max(30, parseInt(req.body.days) || 120)]); res.send(page(`${NAV}<p>${r.rowCount} marked inactive.</p>`)); });
+app.use((err, req, res, next) => { console.error(err); if (res.headersSent) return next(err); res.status(500).send(page('<p>Something went wrong. Please try again in a moment.</p>')); });
+process.on('unhandledRejection', e => console.error('Unhandled', e));
+
+app.listen(E.PORT || 3000, () => console.log('Web running'));
+startWatchdog(); // emails you if the ads worker goes quiet

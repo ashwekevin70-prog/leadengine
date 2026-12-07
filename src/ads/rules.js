@@ -1,0 +1,150 @@
+// The agent's judgment, as plain functions with no database or network, so every rule can be tested.
+import { money, round2 } from './util.js';
+
+export const targetFor = (countries, S) => {
+  const o = S.countryTargets || {}, list = (countries || []).map(c => String(c).toLowerCase());
+  const hits = list.map(c => +Object.entries(o).find(([k]) => k.toLowerCase() === c)?.[1]).filter(v => v > 0);
+  return list.length && hits.length === list.length ? hits.reduce((a, b) => a + b, 0) / hits.length : S.target_cpl;
+};
+const act = (kind, platform, target_kind, t, reason, params = {}) => ({ kind, platform, target_kind, target_ext: t.ext, target_name: t.name, reason, params });
+const x = (n, t) => (n / t).toFixed(1) + 'x';
+
+// ctx = { ads, holders, tracking, totals }  (built by engine.buildContext)
+// Each ad or budget holder has a goal: "leads" (judged by confirmed subscribers), "sales" (judged by the sales the platform reports) or "awareness" (no result rules, only safety and click-through).
+const goalOf = x => x.goal || 'leads';
+const outcome = x => (goalOf(x) === 'sales' ? x.sales || 0 : x.confirmed);
+const targetOf = (x, S) => (goalOf(x) === 'sales' ? S.target_cpa : targetFor(x.countries, S));
+const unit = x => (goalOf(x) === 'sales' ? 'sales' : 'confirmed subscribers');
+export function decide(ctx, S) {
+  const out = [];
+  for (const [platform, t] of Object.entries(ctx.tracking || {})) if (!t.ok)
+    out.push(act('flag', platform, 'account', { ext: platform, name: platform }, `Tracking looks broken: ${t.clicks} clicks but no signups were matched to ${platform} ads. Check that the ad links carry the UTM tags. No pause decisions are made on this platform until this is fixed.`));
+  const trustOf = x => { const g = goalOf(x); return g === 'awareness' ? false : g === 'sales' ? true : ctx.tracking?.[x.platform]?.ok !== false && x.attributed !== false; };
+  for (const a of ctx.ads) {
+    if (a.status !== 'ACTIVE') continue;
+    const t = targetOf(a, S), trusted = trustOf(a), res = outcome(a), cp = res ? a.spend / res : Infinity, u = unit(a);
+    if (trusted && a.spend >= S.kill_x * t && res === 0)
+      out.push(act('pause', a.platform, 'ad', a, `Spent ${money(a.spend)} (${x(a.spend, t)} the ${money(t)} target) with 0 ${u}${goalOf(a) === 'leads' && a.signups ? `; ${a.signups} signed up but none confirmed` : ''}.`));
+    else if (trusted && a.spend >= S.kill_x * t && cp > S.pause_x * t)
+      out.push(act('pause', a.platform, 'ad', a, `Costs ${money(cp)} per ${goalOf(a) === 'sales' ? 'sale' : 'confirmed subscriber'}, ${x(cp, t)} the ${money(t)} target.`));
+    else if (a.impressions >= 2000 && a.spend >= S.judge_x * t && a.ctr * 100 < S.low_ctr)
+      out.push(act('pause', a.platform, 'ad', a, `Click-through rate is only ${(a.ctr * 100).toFixed(2)}% after ${a.impressions} views. People are scrolling past it.`));
+    else if (a.frequency >= 3.5 && a.prev_ctr > 0 && a.ctr < 0.7 * a.prev_ctr && a.impressions >= 1000)
+      out.push(act('refresh_creative', a.platform, 'ad', a, `Ad fatigue: shown ${a.frequency.toFixed(1)} times per person and click-through fell from ${(a.prev_ctr * 100).toFixed(2)}% to ${(a.ctr * 100).toFixed(2)}%. Fresh versions are needed.`, { holder_ext: a.holder_ext }));
+  }
+  for (const h of ctx.holders) {
+    if (h.status !== 'ACTIVE') continue;
+    const t = targetOf(h, S), trusted = trustOf(h), res = outcome(h), cp = res ? h.spend / res : Infinity, u = unit(h), per = goalOf(h) === 'sales' ? 'sale' : 'confirmed subscriber';
+    if (trusted && h.spend >= S.kill_x * 1.5 * t && res === 0)
+      out.push(act('pause', h.platform, h.kind, h, `Whole ${h.kind === 'adset' ? 'ad set' : 'campaign'} spent ${money(h.spend)} with 0 ${u}.`, { freed: h.daily_budget || 0 }));
+    else if (trusted && h.daily_budget > 0 && !h.shared && res >= S.min_conf && cp <= S.scale_x * t)
+      out.push(act('increase_budget', h.platform, h.kind, h, `Working well: ${res} ${u} at ${money(cp)} each, ${x(cp, t)} the ${money(t)} target.`, { from: h.daily_budget, to: round2(h.daily_budget * (1 + S.max_increase_pct / 100)) }));
+    else if (trusted && h.daily_budget > 0 && !h.shared && res > 0 && h.spend >= S.kill_x * t && cp > 1.6 * t && cp <= S.pause_x * t)
+      out.push(act('decrease_budget', h.platform, h.kind, h, `Costs ${money(cp)} per ${per}, ${x(cp, t)} the target. Reducing budget 20% while it is watched.`, { from: h.daily_budget, to: round2(h.daily_budget * 0.8) }));
+    if (goalOf(h) === 'leads' && h.signups >= 10 && h.confirmed / h.signups < S.min_confirm_rate)
+      out.push(act('flag', h.platform, h.kind, h, `Only ${h.confirmed} of ${h.signups} signups confirmed their email (${Math.round(100 * h.confirmed / h.signups)}%). The traffic may be low quality. Check placements and the confirmation email.`));
+  }
+  return out;
+}
+
+// Hard cap: if budgets add up to more than the cap, shrink them all in proportion.
+export function enforceCap(ctx, S) {
+  const live = ctx.holders.filter(h => h.status === 'ACTIVE' && h.daily_budget > 0 && !h.shared);
+  const total = live.reduce((s, h) => s + h.daily_budget, 0);
+  if (!S.daily_cap || total <= S.daily_cap || !total) return [];
+  const f = S.daily_cap / total;
+  return live.map(h => act('decrease_budget', h.platform, h.kind, h, `Daily budgets add up to ${money(total)}, above your ${money(S.daily_cap)} cap.`, { from: h.daily_budget, to: Math.floor(h.daily_budget * f * 100) / 100, hard: true }));
+}
+// Emergency brake: today's spend is far above the cap.
+export function safety(ctx, S) {
+  if (!S.daily_cap || ctx.totals.today_spend <= S.overspend_x * S.daily_cap) return [];
+  return ctx.holders.filter(h => h.status === 'ACTIVE').map(h => act('pause', h.platform, h.kind, h, `EMERGENCY: today's spend ${money(ctx.totals.today_spend)} is above ${S.overspend_x}x your ${money(S.daily_cap)} cap. Everything is paused until you review.`, { freed: h.daily_budget || 0, emergency: true }));
+}
+
+const RANK = { pause: 0, decrease_budget: 1, flag: 2, increase_budget: 3 };
+export const isAuto = (p, S) => ['pause', 'decrease_budget', 'flag'].includes(p.kind) || (p.kind === 'increase_budget' && S.auto_scale);
+
+// Applies every guardrail to the proposed changes. state = { openKeys:Set, cooldown:Map(key -> hours), actionsToday:number }
+export function guard(props, ctx, S, state = {}) {
+  const accepted = [], dropped = [], open = state.openKeys || new Set(), cd = state.cooldown || new Map();
+  let total = ctx.holders.filter(h => h.status === 'ACTIVE').reduce((s, h) => s + (h.daily_budget || 0), 0), n = state.actionsToday || 0;
+  const seen = new Set();
+  for (const p of [...props].sort((a, b) => (RANK[a.kind] ?? 4) - (RANK[b.kind] ?? 4))) {
+    p.params = { ...(p.params || {}) };
+    const key = `${p.platform}:${p.kind}:${p.target_ext}`, no = why => dropped.push({ ...p, dropped: why });
+    if (open.has(key) || seen.has(key)) { no('already pending'); continue; }
+    if (S.paused && !['pause', 'decrease_budget', 'flag'].includes(p.kind)) { no('kill switch is on'); continue; }
+    if (p.kind === 'increase_budget' || p.kind === 'decrease_budget') {
+      const since = cd.get(`${p.platform}:${p.target_ext}`);
+      if (!p.params.hard && since !== undefined && since < S.cooldown_hours) { no(`budget changed ${Math.round(since)}h ago`); continue; }
+    }
+    if (p.kind === 'increase_budget') {
+      const maxTo = p.params.from * (1 + S.max_increase_pct / 100);
+      p.params.to = Math.min(p.params.to, round2(maxTo));
+      const room = S.daily_cap - total;
+      if (room <= 0) { no('daily cap reached'); continue; }
+      p.params.to = Math.min(p.params.to, round2(p.params.from + room));
+      if (p.params.to <= p.params.from) { no('no room under the cap'); continue; }
+      total += p.params.to - p.params.from;
+    } else if (p.kind === 'decrease_budget') total -= Math.max(0, p.params.from - p.params.to);
+    else if (p.kind === 'pause' && p.params.freed) total -= p.params.freed;
+    if (!['pause', 'flag'].includes(p.kind) && n >= S.max_actions_day) { no('daily limit of changes reached'); continue; }
+    if (!['pause', 'flag'].includes(p.kind)) n++;
+    p.auto = isAuto(p, S); seen.add(key); accepted.push(p);
+  }
+  return { accepted, dropped };
+}
+
+// Checks before a new campaign may be created on a platform. Returns a list of problems (empty = fine).
+export function preflightLaunch(campaign, creatives, S, activeBudget, env = process.env) {
+  const bad = [], plan = campaign.plan || {}, ad = (plan.adsets || []);
+  if (!ad.length) bad.push('The plan has no ad sets.');
+  const budget = ad.reduce((s, a) => s + (+a.daily_budget || 0), 0);
+  if (activeBudget + budget > S.daily_cap) bad.push(`Starting this would raise total daily budgets to ${money(activeBudget + budget)}, above your ${money(S.daily_cap)} cap.`);
+  if (ad.some(a => (+a.daily_budget || 0) < 1)) bad.push('Every ad set needs a daily budget of at least 1.');
+  const ok = creatives.filter(c => c.status === 'approved');
+  if (!ok.length) bad.push('No approved ads yet. Approve at least one.');
+  if (ok.some(c => (c.policy_flags || []).some(f => f.level === 'block'))) bad.push('An approved ad has a policy problem. Edit it first.');
+  const goal = campaign.goal || 'leads';
+  if (campaign.platform === 'meta' && goal !== 'awareness' && !env.META_PIXEL_ID) bad.push('Add META_PIXEL_ID. Without it Meta cannot learn from your results.');
+  if (goal === 'sales' && !env.SALES_URL) bad.push('Add SALES_URL: the page where your paid bundle is sold.');
+  return bad;
+}
+
+// Ad policy self-check. "block" stops a launch. "warn" is shown in red but allowed.
+export function checkCopy({ headline = '', primary_text = '', description = '' } = {}) {
+  const all = `${headline}\n${primary_text}\n${description}`, flags = [], add = (level, msg) => flags.push({ level, msg });
+  if (/\bguarantee[sd]?\b|\b100\s?%|\bget rich\b|\bovernight\b|\bmiracle\b|\binstantly\b/i.test(all)) add('block', 'Contains a guarantee or an unrealistic promise (guarantee, 100%, overnight, miracle, instantly).');
+  if (/\bare you (a|an|the)\b|\byou(?:'| a)re (a|an) (pastor|bishop|reverend|minister|christian|believer|apostle|prophet|evangelist)/i.test(all)) add('block', 'Says or implies who the viewer is ("Are you a..."). Meta rejects ads that assert personal attributes such as religion.');
+  if (/\byour (faith|religion|sins?|salvation|beliefs?)\b/i.test(all)) add('block', 'Refers to the viewer\'s beliefs. Describe the resource instead.');
+  if (/\b(struggling|failing|broken|hopeless|desperate|depressed)\b/i.test(all)) add('warn', 'Negative framing of the viewer ("struggling", "failing"). Meta may reject it.');
+  if (/\b(last chance|limited time|only \d+ left|expires)\b/i.test(all)) add('warn', 'Urgency wording. Only use it if it is true.');
+  if (/\bheal(ing|s|ed)?\b|\bcure[sd]?\b/i.test(all)) add('warn', 'Health or healing claims are tightly restricted.');
+  if ((all.match(/!/g) || []).length > 1) add('warn', 'More than one exclamation mark.');
+  if (/\b[A-Z]{4,}\b.*\b[A-Z]{4,}\b/.test(all)) add('warn', 'Several ALL-CAPS words.');
+  if (headline.length > 40) add('warn', `Headline is ${headline.length} characters. Over 40 is cut off.`);
+  if (primary_text.length > 300) add('warn', 'Main text is long. Under 125 characters shows without "See more".');
+  if (!headline.trim() || !primary_text.trim()) add('block', 'Headline and main text are both required.');
+  return { ok: !flags.some(f => f.level === 'block'), flags };
+}
+
+// Checks before a Google Search campaign is created.
+export function preflightGoogle(campaign, S, activeBudget) {
+  const bad = [], p = campaign.plan?.pack || {}, budget = +campaign.plan?.adsets?.[0]?.daily_budget || 0;
+  if ((p.headlines || []).length < 3) bad.push('Need at least 3 headlines.');
+  if ((p.descriptions || []).length < 2) bad.push('Need at least 2 descriptions.');
+  if (!(p.keywords || []).length) bad.push('Need at least 1 keyword.');
+  if (!(campaign.countries || []).length) bad.push('Choose at least one country.');
+  if (budget < 1) bad.push('Daily budget must be at least 1.');
+  if (activeBudget + budget > S.daily_cap) bad.push(`Starting this would raise total daily budgets to ${money(activeBudget + budget)}, above your ${money(S.daily_cap)} cap.`);
+  return bad;
+}
+
+// Landing-page test: is the best page really better than the runner-up? (two-proportion z-test on confirmed subscribers per visitor)
+const erf = z => { const t = 1 / (1 + 0.3275911 * Math.abs(z)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z); return z >= 0 ? y : -y; };
+export function compareVariants(rows, minViews = 300) {
+  const r = rows.filter(v => v.views > 0).map(v => ({ ...v, rate: v.confirmed / v.views })).sort((a, b) => b.rate - a.rate);
+  if (r.length < 2) return { leader: r[0] || null, runnerUp: null, confidence: 0, enough: false };
+  const [a, b] = r, p = (a.confirmed + b.confirmed) / (a.views + b.views), se = Math.sqrt(p * (1 - p) * (1 / a.views + 1 / b.views)), z = se ? (a.rate - b.rate) / se : 0;
+  return { leader: a, runnerUp: b, confidence: Math.max(0, erf(z / Math.SQRT2)), enough: a.views >= minViews && b.views >= minViews };
+}

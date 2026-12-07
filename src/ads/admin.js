@@ -1,0 +1,228 @@
+// Admin screens for the ads agent, mounted at /admin/ads (already behind your admin login).
+import express from 'express';
+import { q } from '../db.js';
+import { platforms } from './platforms.js';
+import { getSettings, setSetting, typed, FIELDS } from './settings.js';
+import * as engine from './engine.js';
+import * as brain from './brain.js';
+import { clearLandingCache } from './landing.js';
+import { cardSvg, png, STYLE_COUNT } from './image.js';
+import { checkCopy, preflightLaunch, preflightGoogle } from './rules.js';
+import { money, pct, num, isoFromName, trackingBlocked } from './util.js';
+import { esc } from '../util.js';
+
+const CSS = `<style>.w{max-width:1000px!important}.t{width:100%;border-collapse:collapse;font:13px Arial}.t td,.t th{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}.b{width:auto!important;padding:6px 12px!important;font:600 13px Arial!important;margin:2px;cursor:pointer}.red{background:#a33!important}.grn{background:#2b7a3d!important}.gry{background:#667!important}.card{background:#fff;border-radius:10px;padding:14px 18px;margin:12px 0;font:14px Arial;line-height:1.5}.warn{color:#a33}.ok{color:#2b7a3d}textarea,select{width:100%;padding:10px;border:1px solid #cfd6de;border-radius:8px;box-sizing:border-box;font:14px Arial}h2,h3{font-family:Georgia,serif}.pill{display:inline-block;padding:2px 8px;border-radius:10px;background:#e8edf3;font:12px Arial}</style>`;
+const SUB = '<p style="font:14px Arial"><a href=/admin/ads>Overview</a> | <a href=/admin/ads/campaigns>Campaigns</a> | <a href=/admin/ads/landing>Landing page</a> | <a href=/admin/ads/knowledge>Knowledge</a> | <a href=/admin/ads/audiences>Audiences</a> | <a href=/admin/ads/reports>Reports</a> | <a href=/admin/ads/settings>Settings</a></p>';
+const inl = 'style="display:inline;padding:0;background:none"';
+const btn = (action, label, cls = '', hidden = '') => `<form method=post action="${action}" ${inl}>${hidden}<button class="b ${cls}">${label}</button></form>`;
+const KIND = { launch_google: 'Create Google campaign', declare_winner: 'Pick winning page', pause: 'Pause', enable: 'Start spending', increase_budget: 'Raise budget', decrease_budget: 'Lower budget', refresh_creative: 'Write fresh ads', launch_campaign: 'Create campaign', add_creatives: 'Add new ads', flag: 'Attention' };
+
+export function makeAdsRouter({ page, NAV }) {
+  const r = express.Router(), form = express.urlencoded({ extended: false, limit: '1mb' });
+  const wrap = f => (req, res, next) => Promise.resolve(f(req, res, next)).catch(next);
+  const get = (p, ...h) => r.get(p, ...h.map(wrap)), post = (p, ...h) => r.post(p, form, ...h.map(wrap));
+  const view = (req, b, t = 'Ads agent') => page(`${CSS}${NAV}${SUB}${req.query.m ? `<div class=card><b>${esc(req.query.m)}</b></div>` : ''}${b}`, t);
+  const back = (res, to, m) => res.redirect(`/admin/ads${to}${m ? (to.includes('?') ? '&' : '?') + 'm=' + encodeURIComponent(m) : ''}`);
+  const settings = async () => typed(await getSettings());
+
+  const actRow = (a, buttons) => `<tr><td>${esc(KIND[a.kind] || a.kind)}<br><span class=pill>${esc(a.platform || '')}</span></td><td><b>${esc(a.target_name || a.target_ext || '')}</b><br>${esc(a.reason || '')}${a.params?.from !== undefined ? `<br>${money(a.params.from)} to <b>${money(a.params.to)}</b> a day` : ''}${a.result ? `<br><i>${esc(a.result)}</i>` : ''}</td>
+    <td>${esc(a.status === 'dry_run' ? 'simulated' : a.status)}<br><small>${new Date(a.created_at).toLocaleString('en-GB')}</small></td>${buttons ? `<td>${btn(`/admin/ads/actions/${a.id}/approve`, a.kind === 'launch_campaign' || a.kind === 'enable' ? 'Approve' : 'Approve', 'grn')}${btn(`/admin/ads/actions/${a.id}/reject`, 'Reject', 'red')}</td>` : ''}</tr>`;
+
+  get('/', async (req, res) => {
+    const S = await settings(), st = await getSettings(), ctx = await engine.buildContext(S);
+    const sum = k => ctx.ads.reduce((t, a) => t + a[k], 0), spend = sum('spend'), conf = sum('confirmed'), sign = sum('signups');
+    const { rows: pend } = await q(`SELECT * FROM ad_actions WHERE status='proposed' AND kind<>'flag' ORDER BY id`);
+    const { rows: recent } = await q(`SELECT * FROM ad_actions WHERE status<>'proposed' ORDER BY id DESC LIMIT 25`);
+    const conn = [['Facebook and Instagram ads', platforms.meta.configured(), 'META_ACCESS_TOKEN, META_AD_ACCOUNT_ID'], ['Page for new ads', !!process.env.META_PAGE_ID, 'META_PAGE_ID'], ['Meta pixel and confirmed-subscriber signal', platforms.meta.capiConfigured(), 'META_PIXEL_ID'],
+      ['Google and YouTube ads', platforms.google.configured(), 'the 5 GOOGLE_ADS_ values'], ['Google conversion upload', platforms.google.conversionsConfigured(), 'GOOGLE_ADS_CONVERSION_ACTION'], ['AI strategist (Claude)', brain.aiConfigured(), 'ANTHROPIC_API_KEY']];
+    const warns = engine.accountWarnings(JSON.parse(st.account_info || '{}')), hb = st.heartbeat ? Math.round((Date.now() - new Date(st.heartbeat).getTime()) / 60000) : null;
+    const top = [...ctx.ads].sort((a, b) => b.spend - a.spend).slice(0, 12);
+    res.send(view(req, `<h2>Ads agent</h2>
+<div class=card>${S.mode === 'live' ? '<b class=warn>LIVE</b>: approved changes are made on Meta and Google with real money.' : '<b>DRY RUN</b>: the agent thinks and proposes, but changes nothing on Meta or Google. Switch to live in Settings when you are ready.'}
+${S.paused ? '<br><b class=warn>KILL SWITCH IS ON</b>: only pauses and budget cuts are allowed.' : ''}<br>Daily budgets running: <b>${money(ctx.totals.active_budget)}</b> of your ${money(S.daily_cap)} cap. Spent so far today: ${money(ctx.totals.today_spend)}.<br><small>Last sync: ${esc(st.last_sync || 'never')}</small>${hb === null ? '<br><b class=warn>The ads worker has never run. Start it with: npm run ads</b>' : hb > 180 ? `<br><b class=warn>The ads worker last checked in ${Math.round(hb / 60)} hours ago. It may have stopped.</b>` : ''}${warns.map(w => `<br><b class=warn>${esc(w)}</b>`).join('')}<br>
+${btn('/admin/ads/run', 'Run the agent now', 'grn')}${btn('/admin/ads/sync', 'Sync results', 'gry')}${btn('/admin/ads/kill', S.paused ? 'Turn kill switch off' : 'KILL SWITCH: pause all spending', S.paused ? 'gry' : 'red')}</div>
+<div class=card><b>Last ${S.lookback} days</b> (today left out): spent ${money(spend)} | ${sign} signups | <b>${conf} confirmed</b> | cost per confirmed <b>${conf ? money(spend / conf) : '–'}</b> (target ${money(S.target_cpl)}) | confirm rate ${pct(sign ? conf / sign : NaN)}
+${Object.entries(ctx.tracking).filter(([, t]) => !t.ok).map(([p]) => `<br><b class=warn>${esc(p)}: clicks but no matching signups. Check the UTM tags on your ad links.</b>`).join('')}</div>
+<h3>Waiting for your decision (${pend.length})</h3>${pend.length ? `<table class=t>${pend.map(a => actRow(a, true)).join('')}</table>` : '<p>Nothing waiting.</p>'}
+<h3>Ads by spend</h3>${top.length ? `<table class=t><tr><th>Ad<th>Status<th>Spent<th>Signups<th>Confirmed<th>Cost each<th>Click rate</tr>${top.map(a => { const c = a.confirmed ? a.spend / a.confirmed : NaN; return `<tr><td>${esc(a.name)}<br><span class=pill>${esc(a.platform)}</span><td>${esc(a.status)}<td>${money(a.spend)}<td>${a.signups}<td>${a.confirmed}<td class="${c > S.target_cpl ? 'warn' : 'ok'}">${money(c)}<td>${(a.ctr * 100).toFixed(2)}%</tr>`; }).join('')}</table>` : '<p>No ads synced yet. Connect a platform (below), then press Sync.</p>'}
+<h3>Recent activity</h3>${recent.length ? `<table class=t>${recent.map(a => actRow(a, false)).join('')}</table>` : '<p>Nothing yet.</p>'}
+<h3>Tracking tags for campaigns you make by hand</h3><div class=card style="font-size:13px">Without these the agent cannot tell which of your own ads brought a signup.<br><b>Meta</b>: in each ad, under Tracking > URL parameters, paste:<br><code>utm_source=meta&amp;utm_medium=paid&amp;utm_campaign={{campaign.id}}&amp;utm_content={{ad.id}}&amp;utm_term={{placement}}</code><br><b>Google</b>: on the campaign, Final URL suffix:<br><code>utm_source=google&amp;utm_medium=cpc&amp;utm_campaign={campaignid}&amp;utm_content={creative}&amp;utm_term={network}</code></div><h3>Connections</h3><table class=t>${conn.map(c => `<tr><td>${esc(c[0])}<td class="${c[1] ? 'ok' : 'warn'}">${c[1] ? 'Connected' : 'Not set: ' + esc(c[2])}</tr>`).join('')}</table>`));
+  });
+  post('/run', async (req, res) => { const o = await engine.runDaily(); back(res, '', `Done. ${o.saved} item(s) proposed or applied. The report was emailed and saved under Reports.`); });
+  post('/sync', async (req, res) => back(res, '', (await engine.syncAll(14)).join(' | ') || 'No platform is connected yet.'));
+  post('/kill', async (req, res) => {
+    const on = (await settings()).paused; await setSetting('paused', on ? '0' : '1');
+    if (!on) { const ctx = await engine.buildContext(await settings()); for (const h of ctx.holders.filter(h => h.status === 'ACTIVE')) { const id = await engine.requestAction({ platform: h.platform, kind: 'pause', target_kind: h.kind, target_ext: h.ext, target_name: h.name, reason: 'Kill switch pressed.' }); await engine.executeAction(id).catch(console.error); } }
+    back(res, '', on ? 'Kill switch off.' : 'Kill switch ON. Everything that was spending has been paused (or simulated, in dry run).');
+  });
+  post('/actions/:id/:d', async (req, res) => { await engine.resolveAction(+req.params.id, req.params.d === 'approve'); const { rows: [a] } = await q('SELECT status,result FROM ad_actions WHERE id=$1', [req.params.id]); back(res, '', a ? `${a.status === 'dry_run' ? 'Simulated (dry run)' : a.status}: ${a.result || ''}` : ''); });
+
+  // ---- Campaigns ----
+  get('/campaigns', async (req, res) => {
+    const { rows } = await q('SELECT * FROM ad_campaigns ORDER BY id DESC');
+    res.send(view(req, `<h2>Campaigns</h2>${rows.length ? `<table class=t><tr><th>Name<th>Status<th>Countries<th>Daily budget</tr>${rows.map(c => `<tr><td><a href=/admin/ads/campaigns/${c.id}>${esc(c.name)}</a> <span class=pill>${esc(c.platform)} ${esc(c.goal || 'leads')}</span><td>${esc(c.status)}<td>${esc((c.countries || []).join(', '))}<td>${money(num(c.daily_budget))}</tr>`).join('')}</table>` : '<p>No campaigns yet.</p>'}
+<form method=post action=/admin/ads/campaigns/plan><h3>Ask the agent to plan a new Facebook and Instagram campaign</h3>
+<label>Countries (comma separated, or leave empty and let the agent choose)</label><input name=countries placeholder="Nigeria, Ghana, Kenya, United States">
+<label>Goal</label><select name=goal><option value=leads>Leads: free kit signups (judged on confirmed subscribers)</option><option value=sales>Sales: sell the paid bundle (needs SALES_URL and the Meta pixel on the sales page)</option><option value=awareness>Awareness: introduce the ministry (no result rules)</option></select><label>Total daily budget</label><input name=budget type=number step=0.01 min=1 value=10 required><label>Anything the agent should know (optional)</label><textarea name=notes rows=3 placeholder="For example: focus on church planters, or avoid Sundays"></textarea><button>Draft the plan and ads</button></form>
+<p style="font:13px Arial">Nothing is created on Meta until you review the plan, approve the ads, request the launch and then approve it again on the Overview page. For Google and YouTube, open a campaign and use the launch pack.</p>`));
+  });
+  post('/campaigns/plan', async (req, res) => {
+    const S = await settings(), b = req.body, countries = String(b.countries || '').split(',').map(s => s.trim()).filter(Boolean), budget = Math.max(1, Math.min(num(b.budget), S.daily_cap));
+    const bad = countries.filter(c => !isoFromName(c)); if (bad.length) return back(res, '/campaigns', `Country not recognised: ${bad.join(', ')}`);
+    const goal = ['leads', 'sales', 'awareness'].includes(b.goal) ? b.goal : 'leads';
+    const p = await brain.planCampaign({ goal, countries, daily_budget: budget, notes: String(b.notes || '').slice(0, 1000), history: await engine.historyText(S) });
+    const names = [...new Set(p.adsets.flatMap(a => a.countries))];
+    const { rows: [c] } = await q(`INSERT INTO ad_campaigns(platform,name,countries,daily_budget,plan,notes,goal) VALUES('meta',$1,$2,$3,$4,$5,$6) RETURNING id`, [String(p.name || 'New campaign').slice(0, 120), names, p.adsets.reduce((s, a) => s + a.daily_budget, 0), JSON.stringify({ adsets: p.adsets, rationale: p.rationale, tests: p.tests, risks: p.risks }), b.notes || null, goal]);
+    for (const x of p.creatives) await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_brief,policy_flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [c.id, x.angle, x.headline, x.primary_text, x.description, x.cta, x.image_brief, JSON.stringify(x.policy_flags)]);
+    back(res, `/campaigns/${c.id}`, 'Plan drafted. Review every ad before approving.');
+  });
+  const load = async id => { const { rows: [c] } = await q('SELECT * FROM ad_campaigns WHERE id=$1', [id]); if (!c) return {}; return { c, cr: (await q('SELECT * FROM ad_creatives WHERE campaign_id=$1 ORDER BY id', [id])).rows }; };
+  get('/campaigns/:id', async (req, res) => {
+    const { c, cr } = await load(req.params.id); if (!c) return res.status(404).send('Not found');
+    const plan = c.plan || {}, sets = plan.adsets || [];
+    if (c.platform === 'google') return res.send(view(req, `<h2>${esc(c.name)}</h2><p><span class=pill>${esc(c.status)}</span> ${c.ext_id ? 'In Google Ads as ' + esc(c.ext_id) : 'Not created yet'}</p><div class=card>Countries: ${esc((c.countries || []).join(', '))}<br>Daily budget: ${money(num(c.daily_budget))}<br>Headlines: ${(plan.pack?.headlines || []).length}, descriptions: ${(plan.pack?.descriptions || []).length}, keywords: ${(plan.pack?.keywords || []).length}</div>${!c.ext_id ? `<form method=post action=/admin/ads/campaigns/${c.id}/launch-google style="padding:0;background:none"><label>Daily budget</label><input name=budget type=number step=0.01 min=1 value="${num(c.daily_budget)}" style="width:140px"><button class="b grn">Request creation in Google Ads</button></form>` : ''}`));
+    res.send(view(req, `<h2>${esc(c.name)}</h2><p><span class=pill>${esc(c.status)}</span> <span class=pill>goal: ${esc(c.goal || 'leads')}</span> ${c.ext_id ? 'On Meta as ' + esc(c.ext_id) : 'Not on Meta yet'}</p>
+${plan.rationale ? `<div class=card><b>Why this plan</b><br>${esc(plan.rationale)}${plan.tests ? `<br><b>What it tests:</b> ${esc(plan.tests)}` : ''}${plan.risks ? `<br><b>Watch out for:</b> ${esc(plan.risks)}` : ''}</div>` : ''}
+${!c.ext_id ? `<form method=post action=/admin/ads/campaigns/${c.id}/budgets><h3>Ad sets</h3><table class=t><tr><th>Ad set<th>Countries<th>Daily budget<th>Audience IDs (optional, from Audiences)</tr>${sets.map((a, i) => `<tr><td>${esc(a.name)}<br><small>${esc((a.interests || []).join(', '))}</small><td>${esc((a.countries || []).join(', '))}<td><input name=b${i} type=number step=0.01 min=1 value="${a.daily_budget}"><td><input name=a${i} value="${esc((a.audience_ids || []).join(','))}"></tr>`).join('')}</table><button class="b" style="margin-top:8px">Save ad sets</button></form>` : ''}
+<h3>Ads</h3>${cr.map(x => `<div class=card><div style="display:flex;gap:16px;flex-wrap:wrap"><div style="width:180px"><img src="${/^https:\/\//.test(x.image_url || '') ? esc(x.image_url) : `/admin/ads/creative/${x.id}.svg`}" style="width:180px;border-radius:8px"><br><small>${esc(x.image_brief || '')}</small><br><small><a href=/admin/ads/creative/${x.id}.png>Square PNG</a> | <a href="/admin/ads/creative/${x.id}.png?story=1">Story PNG</a></small><br>${btn(`/admin/ads/campaigns/${c.id}/creative/${x.id}/style`, 'Next look', 'gry')}</div>
+<form method=post action=/admin/ads/campaigns/${c.id}/creative/${x.id} style="flex:1;min-width:260px;padding:0;background:none"><b>${esc(x.angle || 'Ad')}</b> <span class=pill>${esc(x.status)}</span>
+<label>Headline</label><input name=headline value="${esc(x.headline)}" maxlength=60><label>Main text</label><textarea name=primary_text rows=3>${esc(x.primary_text)}</textarea><label>Short description</label><input name=description value="${esc(x.description || '')}" maxlength=60>
+<label>Button</label><select name=cta>${['DOWNLOAD', 'LEARN_MORE', 'SIGN_UP'].map(o => `<option ${o === x.cta ? 'selected' : ''}>${o}</option>`).join('')}</select><label>Picture link (https, optional; otherwise a text card is made)</label><input name=image_url value="${esc(x.image_url || '')}">
+${(x.policy_flags || []).map(f => `<div class="${f.level === 'block' ? 'warn' : ''}">${f.level === 'block' ? 'BLOCKS LAUNCH: ' : 'Careful: '}${esc(f.msg)}</div>`).join('')}<button class="b gry" style="margin-top:8px">Save changes</button></form></div>
+<div>${x.status !== 'live' ? btn(`/admin/ads/campaigns/${c.id}/creative/${x.id}/status`, c.ext_id ? 'Approve and add to live campaign' : 'Approve', 'grn', '<input type=hidden name=s value=approved>') + btn(`/admin/ads/campaigns/${c.id}/creative/${x.id}/status`, 'Reject', 'red', '<input type=hidden name=s value=rejected>') : '<small>Running</small>'}</div></div>`).join('')}
+<p>${btn(`/admin/ads/campaigns/${c.id}/more`, 'Write 3 more ad versions', 'gry')}${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/launch`, 'Request launch on Facebook and Instagram', 'grn') : ''}${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/delete`, 'Delete this draft', 'red') : ''}</p>
+<form method=post action=/admin/ads/campaigns/${c.id}/google><button class="b gry">Make the Google and YouTube launch pack</button></form>`));
+  });
+  post('/campaigns/:id/budgets', async (req, res) => {
+    const { c } = await load(req.params.id); if (!c || c.ext_id) return back(res, '/campaigns', 'Cannot edit');
+    const plan = c.plan || {}; (plan.adsets || []).forEach((a, i) => { const v = num(req.body['b' + i]); if (v >= 1) a.daily_budget = v; a.audience_ids = String(req.body['a' + i] || '').split(',').map(s => s.trim()).filter(s => /^\d+$/.test(s)); });
+    await q('UPDATE ad_campaigns SET plan=$2, daily_budget=$3, updated_at=now() WHERE id=$1', [c.id, JSON.stringify(plan), plan.adsets.reduce((s, a) => s + a.daily_budget, 0)]); back(res, `/campaigns/${c.id}`, 'Saved.');
+  });
+  post('/campaigns/:id/creative/:cid', async (req, res) => {
+    const b = req.body, v = { headline: String(b.headline || '').trim().slice(0, 60), primary_text: String(b.primary_text || '').trim().slice(0, 600), description: String(b.description || '').trim().slice(0, 60) };
+    const img = String(b.image_url || '').trim(); const flags = checkCopy(v).flags;
+    await q(`UPDATE ad_creatives SET headline=$3, primary_text=$4, description=$5, cta=$6, image_url=$7, policy_flags=$8, status=CASE WHEN status IN ('approved','rejected') THEN 'draft' ELSE status END WHERE id=$1 AND campaign_id=$2 AND status<>'live'`,
+      [req.params.cid, req.params.id, v.headline, v.primary_text, v.description, ['DOWNLOAD', 'LEARN_MORE', 'SIGN_UP'].includes(b.cta) ? b.cta : 'DOWNLOAD', /^https:\/\//.test(img) ? img : null, JSON.stringify(flags)]);
+    back(res, `/campaigns/${req.params.id}`, 'Saved. Edited ads go back to draft, so approve them again.');
+  });
+  post('/campaigns/:id/creative/:cid/status', async (req, res) => {
+    const { c, cr } = await load(req.params.id), x = cr?.find(k => k.id === +req.params.cid); if (!x) return back(res, '/campaigns', 'Not found');
+    const to = req.body.s === 'approved' ? 'approved' : 'rejected';
+    if (to === 'approved' && !checkCopy(x).ok) return back(res, `/campaigns/${c.id}`, 'This ad breaks an ad rule (shown in red). Edit it first.');
+    await q('UPDATE ad_creatives SET status=$2, policy_flags=$3 WHERE id=$1', [x.id, to, JSON.stringify(checkCopy(x).flags)]);
+    if (to === 'approved' && c.ext_id) { const id = await engine.requestAction({ platform: 'meta', kind: 'add_creatives', target_kind: 'campaign', target_ext: String(c.id), target_name: c.name, params: { creative_ids: [x.id] }, reason: 'You approved a new ad for a live campaign.' }, 'approved'); await engine.executeAction(id); const { rows: [a] } = await q('SELECT status,result FROM ad_actions WHERE id=$1', [id]); return back(res, `/campaigns/${c.id}`, `${a.status === 'dry_run' ? 'Simulated (dry run)' : a.status}: ${a.result}`); }
+    back(res, `/campaigns/${c.id}`, to === 'approved' ? 'Approved.' : 'Rejected.');
+  });
+  post('/campaigns/:id/more', async (req, res) => {
+    const { c } = await load(req.params.id), S = await settings(); const list = await brain.writeCreatives({ campaign: c, n: 3, history: await engine.historyText(S) });
+    for (const x of list) await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_brief,policy_flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [c.id, x.angle, x.headline, x.primary_text, x.description, x.cta, x.image_brief, JSON.stringify(x.policy_flags)]);
+    back(res, `/campaigns/${c.id}`, `${list.length} new ad versions added.`);
+  });
+  post('/campaigns/:id/launch', async (req, res) => {
+    const { c, cr } = await load(req.params.id), S = await settings(), bad = preflightLaunch(c, cr, S, (await engine.buildContext(S)).totals.active_budget);
+    if (bad.length) return back(res, `/campaigns/${c.id}`, 'Not ready: ' + bad.join(' '));
+    await engine.requestAction({ platform: 'meta', kind: 'launch_campaign', target_kind: 'campaign', target_ext: String(c.id), target_name: c.name, reason: `Create this campaign on Meta. It is created paused, then you approve the start.` });
+    back(res, '', 'Launch requested. Approve it below.');
+  });
+  post('/campaigns/:id/delete', async (req, res) => { await q(`DELETE FROM ad_campaigns WHERE id=$1 AND ext_id IS NULL`, [req.params.id]); back(res, '/campaigns', 'Deleted.'); });
+  r.post('/campaigns/:id/google', form, wrap(async (req, res) => {
+    const { c } = await load(req.params.id), p = await brain.writeGooglePack({ campaign: c }), li = (a, n) => a.map(t => `<li>${esc(t)} <small>(${t.length}${n ? '/' + n : ''})</small></li>`).join('');
+    const S = await settings(), name = `${c.name} (Google Search)`.slice(0, 120), budget = Math.max(1, Math.min(num(c.daily_budget) || 5, S.daily_cap));
+    const plan = { pack: p, adsets: [{ name, countries: c.countries || [], daily_budget: budget }] };
+    let g = (await q(`SELECT * FROM ad_campaigns WHERE platform='google' AND name=$1 AND ext_id IS NULL`, [name])).rows[0];
+    g = g ? (await q('UPDATE ad_campaigns SET plan=$2, countries=$3, daily_budget=$4, updated_at=now() WHERE id=$1 RETURNING *', [g.id, JSON.stringify(plan), c.countries || [], budget])).rows[0]
+      : (await q(`INSERT INTO ad_campaigns(platform,name,goal,countries,daily_budget,plan) VALUES('google',$1,'leads',$2,$3,$4) RETURNING *`, [name, c.countries || [], budget, JSON.stringify(plan)])).rows[0];
+    res.send(view(req, `<h2>Google and YouTube launch pack</h2><p>${esc(c.name)}.</p>
+<div class=card><b>Create the Search campaign for you (paused)</b><br>The agent can build this Search campaign in Google Ads: countries, English, keywords, negatives and a responsive search ad. It starts paused and needs your approval twice (create, then start).<form method=post action=/admin/ads/campaigns/${g.id}/launch-google style="padding:0;background:none"><label>Daily budget</label><input name=budget type=number step=0.01 min=1 value="${budget}" style="width:140px"><button class="b grn" ${platforms.google.configured() ? '' : 'disabled'}>Request creation in Google Ads</button></form>${platforms.google.configured() ? '' : '<small>Connect Google Ads first (see the Overview).</small>'}</div>
+<div class=card><b>Final URL</b><br><code>${esc(process.env.SITE_URL)}</code><br><b>Final URL suffix (the agent adds this itself to campaigns it creates; add it by hand otherwise)</b><br><code>utm_source=google&amp;utm_medium=cpc&amp;utm_campaign={campaignid}&amp;utm_content={creative}&amp;utm_term={network}</code></div>
+<div class=card><b>Headlines (30 characters each)</b><ol>${li(p.headlines, 30)}</ol><b>Descriptions (90 characters each)</b><ol>${li(p.descriptions, 90)}</ol></div>
+<div class=card><b>Search keywords (phrase match)</b><ul>${li(p.keywords)}</ul><b>Negative keywords</b><ul>${li(p.negatives)}</ul></div>
+<div class=card><b>YouTube video ad</b> (made in Google Ads: upload the video to YouTube first)<br>Hook: ${esc(p.youtube.hook || '')}<br>Title: ${esc(p.youtube.title || '')}<br>Button: ${esc(p.youtube.cta || '')}<br><br><b>Script</b><br>${esc(p.youtube.script || '')}${(p.youtube.shots || []).length ? `<br><br><b>Shot list (easy to film on a phone)</b><ol>${li(p.youtube.shots)}</ol>` : ''}</div>
+<div class=card><b>Set up once in Google Ads</b><ol><li>Create a conversion action of type "Import: Website" (offline click conversions), name it "Confirmed subscriber", and put its resource name in GOOGLE_ADS_CONVERSION_ACTION.</li><li>Turn on auto-tagging so each click carries a gclid.</li><li>Start with the low click-price cap the agent sets and review after about 30 confirmed subscribers.</li></ol></div>`));
+  }));
+  post('/campaigns/:id/launch-google', async (req, res) => {
+    const { c } = await load(req.params.id), S = await settings(); if (!c || c.platform !== 'google' || c.ext_id) return back(res, '/campaigns', 'Not available');
+    const budget = Math.max(0, num(req.body.budget)), plan = { ...c.plan, adsets: [{ ...c.plan.adsets[0], daily_budget: budget }] }, probe = { ...c, plan };
+    const bad = preflightGoogle(probe, S, (await engine.buildContext(S)).totals.active_budget); if (bad.length) return back(res, `/campaigns/${c.id}`, 'Not ready: ' + bad.join(' '));
+    await q('UPDATE ad_campaigns SET plan=$2, daily_budget=$3 WHERE id=$1', [c.id, JSON.stringify(plan), budget]);
+    await engine.requestAction({ platform: 'google', kind: 'launch_google', target_kind: 'campaign', target_ext: String(c.id), target_name: c.name, reason: 'Create this Search campaign in Google Ads. It is created paused, then you approve the start.', params: { from: 0, to: budget } });
+    back(res, '', 'Creation requested. Approve it on this page.');
+  });
+  get('/creative/:cid.svg', async (req, res) => { const { rows: [x] } = await q('SELECT * FROM ad_creatives WHERE id=$1', [req.params.cid]); if (!x) return res.sendStatus(404); res.type('image/svg+xml').send(cardSvg({ ...x, id: x.id + num(x.style_n) }, { story: !!req.query.story })); });
+  post('/campaigns/:id/creative/:cid/style', async (req, res) => { await q('UPDATE ad_creatives SET style_n = (coalesce(style_n,0) + 1) % $2 WHERE id=$1 AND campaign_id=$3', [req.params.cid, STYLE_COUNT, req.params.id]); back(res, `/campaigns/${req.params.id}`, 'Look changed.'); });
+  get('/creative/:cid.png', async (req, res) => { const { rows: [x] } = await q('SELECT * FROM ad_creatives WHERE id=$1', [req.params.cid]); if (!x) return res.sendStatus(404); try { res.type('image/png').send(await png({ ...x, id: x.id + num(x.style_n) }, { story: !!req.query.story })); } catch { res.sendStatus(501); } });
+
+  // ---- Audiences ----
+  const SEG = { warm: ['Warm: engaged but not yet customers (for sales ads)', `status='subscribed' AND last_engaged_at > now() - interval '90 days' AND NOT ('customer' = ANY(tags))`], engaged: ["Engaged subscribers (clicked a link in the last 90 days)", `status='subscribed' AND last_engaged_at > now() - interval '90 days'`], customers: ['Customers (bought something)', `'customer' = ANY(tags)`], ads: ['Everyone who confirmed from your ads', `confirmed_at IS NOT NULL AND utm_campaign IS NOT NULL AND status IN ('subscribed','inactive')`] };
+  get('/audiences', async (req, res) => {
+    const counts = {}; for (const [k, [, w]] of Object.entries(SEG)) counts[k] = num((await q(`SELECT count(*) n FROM subscribers WHERE ${w}`)).rows[0].n);
+    const made = JSON.parse((await getSettings()).audiences || '[]');
+    res.send(view(req, `<h2>Audiences</h2><p>Give Meta a list of your best people. It finds lookalikes, people similar to them, which is usually the cheapest way to reach more church leaders. Hashed emails only. People in the EU, UK and Switzerland are left out.</p>
+<form method=post action=/admin/ads/audiences><label>Who to upload</label><select name=seg>${Object.entries(SEG).map(([k, [l]]) => `<option value=${k}>${esc(l)} (${counts[k]})</option>`).join('')}</select>
+<label>Lookalike countries (comma separated)</label><input name=countries placeholder="Nigeria, Ghana, Kenya"><label>Lookalike size</label><select name=ratio><option value=0.01>1% (most similar)</option><option value=0.02>2%</option><option value=0.05>5% (widest)</option></select>
+<div class=c><input type=checkbox name=ok value=1 required style="width:auto"><span>I confirm my privacy policy tells subscribers their email may be used to show them ads, and I have the right to upload this list.</span></div>
+<button ${platforms.meta.configured() ? '' : 'disabled'}>Create audience and lookalikes</button></form>
+${made.length ? `<h3>Created</h3><table class=t><tr><th>ID<th>What<th>Date</tr>${made.map(m => `<tr><td>${esc(m.id)}<td>${esc(m.name)}<td>${esc(m.at.slice(0, 10))}</tr>`).join('')}</table><p style="font:13px Arial">Paste a lookalike ID into an ad set (Campaigns, before launch).</p>` : ''}`));
+  });
+  post('/audiences', async (req, res) => {
+    const b = req.body, seg = SEG[b.seg]; if (!seg || !b.ok) return back(res, '/audiences', 'Please tick the confirmation box.');
+    const emails = (await q(`SELECT email, country FROM subscribers WHERE ${seg[1]}`)).rows.filter(r => !trackingBlocked(r.country)).map(r => r.email);
+    if (emails.length < 100) return back(res, '/audiences', `Only ${emails.length} people qualify. Meta needs at least 100.`);
+    const made = JSON.parse((await getSettings()).audiences || '[]'), at = new Date().toISOString();
+    const id = await platforms.meta.createAudience(`${seg[0].split(' (')[0]} ${at.slice(0, 10)}`, emails); made.unshift({ id, name: `${seg[0].split(' (')[0]} (${emails.length} people)`, at });
+    for (const c of String(b.countries || '').split(',').map(s => s.trim()).filter(Boolean)) { try { made.unshift({ id: await platforms.meta.createLookalike(id, c, +b.ratio || 0.01), name: `Lookalike ${Math.round((+b.ratio || 0.01) * 100)}% in ${c}`, at }); } catch (e) { made.unshift({ id: '-', name: `Lookalike ${c} failed: ${e.message}`.slice(0, 160), at }); } }
+    await setSetting('audiences', JSON.stringify(made.slice(0, 30))); back(res, '/audiences', 'Audience created.');
+  });
+
+  // ---- Knowledge: standing instructions the agent reads before every plan, ad and pack ----
+  const STARTER = `WHO WE SERVE\n(Who your best subscribers are: roles, countries, church sizes, what keeps them up at night.)\n\nOUR MESSAGE AND TONE\n(How you want to sound: warm, plain, reverent, practical. Any scripture or doctrine the ads must respect.)\n\nWORDS TO USE\n\nWORDS AND IDEAS TO AVOID\n\nWHAT HAS WORKED\n(Messages, offers or countries that brought good subscribers.)\n\nWHAT HAS NOT WORKED\n\nOFFERS AND PRODUCTS\n(What the free kit is, what the paid bundle contains, prices, who it is for.)`;
+  get('/knowledge', async (req, res) => {
+    const k = (await getSettings()).knowledge || '';
+    res.send(view(req, `<h2>Knowledge</h2><p>Write what the agent should know about your ministry. It reads this before it plans a campaign, writes an ad or makes a Google pack, so its work sounds like you. It cannot override the ad-policy rules, so it will never write wording that Meta rejects. Update it whenever you learn something.</p>
+<form method=post action=/admin/ads/knowledge><textarea name=k rows=22 maxlength=6000>${esc(k || STARTER)}</textarea><div style="font:12px Arial;color:#667;margin:6px 0 10px">Up to 6,000 characters. Do not put passwords or private details of people here.</div><button>Save</button></form>`));
+  });
+  post('/knowledge', async (req, res) => { const k = String(req.body.k || '').trim().slice(0, 6000); await setSetting('knowledge', k === STARTER.trim() ? '' : k); back(res, '/knowledge', 'Saved. The agent will use this from the next plan or ad it writes.'); });
+
+  // ---- Landing page tests ----
+  get('/landing', async (req, res) => {
+    const L = await engine.landingStats(), c = L.cmp, rate = v => (v.views ? (100 * v.confirmed / v.views).toFixed(1) + '%' : '–');
+    res.send(view(req, `<h2>Landing page tests</h2><p>Visitors are shown one version of your signup page at random. The agent compares how many visitors end up confirming their email and proposes a winner when the difference is real (95% sure, at least 300 visitors each). Counting since ${esc(String(L.since).slice(0, 10))}.</p>
+<table class=t><tr><th>Page<th>Showing<th>Visitors<th>Signups<th>Confirmed<th>Confirmed per visitor<th></tr>${L.list.map(v => `<tr><td><b>${esc(v.name)}</b>${v.headline ? `<br>${esc(v.headline)}<br><small>${esc(v.subhead || '')} [${esc(v.button || '')}]</small>` : '<br><small>The page as it is now</small>'}<td>${v.active ? '<b class=ok>Yes</b>' : 'No'}<td>${v.views}<td>${v.signups}<td>${v.confirmed}<td><b>${rate(v)}</b><td>${v.id === 0 ? btn('/admin/ads/landing/control', v.active ? 'Stop showing' : 'Show again', 'gry') : btn(`/admin/ads/landing/${v.id}/toggle`, v.active ? 'Stop showing' : 'Start showing', v.active ? 'gry' : 'grn') + btn(`/admin/ads/landing/${v.id}/delete`, 'Delete', 'red')}</tr>`).join('')}</table>
+${c ? `<div class=card>${c.enough ? `Best so far: <b>${esc(c.leader.name)}</b>, ${Math.min(99, Math.round(c.confidence * 100))}% sure it beats the runner-up. ${c.confidence >= 0.95 ? 'The agent will propose it as the winner in the next run.' : 'Not sure enough yet. Keep it running.'}` : 'Not enough visitors yet for a fair comparison (300 per page).'}</div>` : '<div class=card>Switch on at least two pages (the original counts as one) to start a test.</div>'}
+<p>${btn('/admin/ads/landing/ai', 'Ask the agent for 3 new ideas', 'grn')}${btn('/admin/ads/landing/fresh', 'Start counting fresh from today', 'gry')}</p>
+<form method=post action=/admin/ads/landing/new><h3>Add a version yourself</h3><label>Name</label><input name=name required maxlength=40><label>Headline</label><input name=headline required maxlength=80><label>Line under it</label><textarea name=subhead rows=2 maxlength=200></textarea><label>Button words</label><input name=button maxlength=30><button>Add (not shown until you start it)</button></form>
+<p style="font:13px Arial">The agent writes ideas using your Knowledge page and the ad rules. Keep the promise honest: visitors confirm their email, then get the free kit. Visitors from a Facebook or Google ad keep seeing the same version on repeat visits.</p>`));
+  });
+  const lpDone = (res, m) => { clearLandingCache(); back(res, '/landing', m); };
+  post('/landing/new', async (req, res) => { const b = req.body; await q('INSERT INTO lp_variants(name,headline,subhead,button) VALUES($1,$2,$3,$4)', [String(b.name).slice(0, 40), String(b.headline).slice(0, 80), String(b.subhead || '').slice(0, 200), String(b.button || '').slice(0, 30)]); lpDone(res, 'Added. Start showing it when ready.'); });
+  post('/landing/ai', async (req, res) => { for (const v of await brain.writeLandingVariants(3)) await q('INSERT INTO lp_variants(name,headline,subhead,button) VALUES($1,$2,$3,$4)', [v.name, v.headline, v.subhead, v.button]); lpDone(res, '3 ideas added below. Read them, then start showing the ones you like.'); });
+  post('/landing/fresh', async (req, res) => { await setSetting('lp_test_started', new Date().toISOString().slice(0, 10)); lpDone(res, 'Counting fresh from today.'); });
+  post('/landing/control', async (req, res) => { const on = (await getSettings()).lp_control !== '0'; await setSetting('lp_control', on ? '0' : '1'); lpDone(res, on ? 'The original page is no longer shown.' : 'The original page is shown again.'); });
+  post('/landing/:id/toggle', async (req, res) => { await q('UPDATE lp_variants SET active = NOT active WHERE id=$1', [req.params.id]); lpDone(res, 'Updated.'); });
+  post('/landing/:id/delete', async (req, res) => { await q('DELETE FROM lp_variants WHERE id=$1', [req.params.id]); lpDone(res, 'Deleted.'); });
+
+  // ---- Reports and settings ----
+  get('/reports', async (req, res) => { const { rows } = await q('SELECT id, at, subject FROM ad_reports ORDER BY id DESC LIMIT 40'); res.send(view(req, `<h2>Reports</h2>${rows.length ? `<table class=t>${rows.map(x => `<tr><td>${new Date(x.at).toLocaleString('en-GB')}<td><a href=/admin/ads/reports/${x.id}>${esc(x.subject)}</a></tr>`).join('')}</table>` : '<p>No reports yet. They are created by the daily run.</p>'}`)); });
+  get('/reports/:id', async (req, res) => { const { rows: [x] } = await q('SELECT * FROM ad_reports WHERE id=$1', [req.params.id]); if (!x) return res.sendStatus(404); res.send(view(req, x.html)); });
+  get('/settings', async (req, res) => {
+    const st = await getSettings();
+    res.send(view(req, `<h2>Guardrails</h2><p>The agent can never go past these. Amounts are in your ad account currency.</p><form method=post action=/admin/ads/settings>
+<label><b>Mode</b></label><select name=mode><option value=dry_run ${st.mode !== 'live' ? 'selected' : ''}>Dry run (safe: proposes and simulates only)</option><option value=live ${st.mode === 'live' ? 'selected' : ''}>Live (real changes, real money)</option></select>
+<div class=c><input type=checkbox name=confirm_live value=1 style="width:auto"><span>I understand Live mode changes real campaigns and spends real money, up to my daily cap.</span></div>
+${FIELDS.map(([k, l, h]) => `<label>${esc(l)}</label><input name=${k} value="${esc(st[k])}"><div style="font:12px Arial;color:#667;margin:-8px 0 10px">${esc(h)}</div>`).join('')}<button>Save settings</button></form>`));
+  });
+  post('/settings', async (req, res) => {
+    const b = req.body, st = await getSettings(), errs = [];
+    if (b.mode === 'live' && st.mode !== 'live' && !b.confirm_live) errs.push('Tick the box to switch to Live.');
+    for (const [k, l] of FIELDS) {
+      const v = String(b[k] ?? '').trim();
+      if (k === 'report_to') { if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) errs.push(`${l}: not an email`); }
+      else if (k === 'target_cpl_country') { try { const o = JSON.parse(v || '{}'); if (typeof o !== 'object' || Object.values(o).some(n => !(+n > 0))) throw 0; } catch { errs.push(`${l}: must look like {"Nigeria":1.5}`); } }
+      else if (!(v !== '' && Number.isFinite(+v) && +v >= 0)) errs.push(`${l}: must be a number`);
+    }
+    if (errs.length) return back(res, '/settings', errs.join(' | '));
+    for (const [k] of FIELDS) await setSetting(k, String(b[k]).trim()); await setSetting('mode', b.mode === 'live' ? 'live' : 'dry_run');
+    back(res, '/settings', 'Saved.');
+  });
+  return r;
+}

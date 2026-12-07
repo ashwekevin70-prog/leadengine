@@ -1,0 +1,25 @@
+CREATE TABLE IF NOT EXISTS subscribers(
+ id SERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, country TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'pending', token UUID NOT NULL DEFAULT gen_random_uuid(),
+ consent_text TEXT, consent_ip TEXT, source TEXT, created_at TIMESTAMPTZ DEFAULT now(),
+ confirmed_at TIMESTAMPTZ, suppressed_reason TEXT, suppressed_at TIMESTAMPTZ);
+CREATE TABLE IF NOT EXISTS sequence_steps(id SERIAL PRIMARY KEY, day_offset INT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS email_queue(
+ id BIGSERIAL PRIMARY KEY, subscriber_id INT REFERENCES subscribers(id), kind TEXT, subject TEXT, html TEXT,
+ scheduled_at TIMESTAMPTZ DEFAULT now(), sent_at TIMESTAMPTZ, status TEXT DEFAULT 'queued', error TEXT);
+CREATE INDEX IF NOT EXISTS qdue ON email_queue(status, scheduled_at);
+CREATE TABLE IF NOT EXISTS campaigns(id SERIAL PRIMARY KEY, subject TEXT, body TEXT, created_at TIMESTAMPTZ DEFAULT now());
+INSERT INTO sequence_steps(day_offset,subject,body)
+SELECT * FROM (VALUES (2,'{{FirstName}}, did you open your kit?','Hi {{FirstName}},<br><br>Edit this follow-up in the sequence_steps table.'),
+ (4,'One practical step for this Sunday','Hi {{FirstName}},<br><br>Edit this follow-up too.'),
+ (7,'A quick question for you','Hi {{FirstName}},<br><br>Reply and tell me your biggest church challenge right now.')) v
+WHERE NOT EXISTS (SELECT 1 FROM sequence_steps);
+ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS step_id INT;
+ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS picked_at TIMESTAMPTZ;
+ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS attempts INT DEFAULT 0;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS tags TEXT[] DEFAULT '{}';
+CREATE INDEX IF NOT EXISTS subs_tags ON subscribers USING GIN(tags);
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS last_engaged_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS clicks(id BIGSERIAL PRIMARY KEY, subscriber_id INT REFERENCES subscribers(id) ON DELETE CASCADE, url TEXT, at TIMESTAMPTZ DEFAULT now());
+CREATE INDEX IF NOT EXISTS clicks_at ON clicks(at);
+CREATE TABLE IF NOT EXISTS erased(hash TEXT PRIMARY KEY, at TIMESTAMPTZ DEFAULT now());
