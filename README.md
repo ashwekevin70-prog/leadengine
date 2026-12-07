@@ -1,20 +1,21 @@
-# Lead Engine (theschoolofthelocalchurch.com)
+# Lead Engine (kevinashwe.com)
 Landing page, double opt-in, lead magnet, drip sequence, broadcasts, Amazon SES, bounce/complaint handling.
 
 ## 1. AWS SES (do this first, approval takes about 1 day)
-1. SES > Verified identities > Create identity > Domain: theschoolofthelocalchurch.com, enable Easy DKIM. Add the 3 CNAME records it shows to your DNS.
-2. In the same identity set a custom MAIL FROM domain: bounce.theschoolofthelocalchurch.com (add the MX and TXT records it shows).
+1. SES > Verified identities > Create identity > Domain: kevinashwe.com, enable Easy DKIM. Add the 3 CNAME records it shows to your DNS.
+2. In the same identity set a custom MAIL FROM domain: bounce.kevinashwe.com (add the MX and TXT records it shows).
 3. Add DNS TXT: name _dmarc, value: v=DMARC1; p=none; rua=mailto:localchurchschool@gmail.com
 4. SES > Configuration sets > create "leads-events". Add event destination: Bounce, Complaint, to a new SNS topic.
-5. SNS > topic > Create subscription: protocol HTTPS, endpoint https://join.theschoolofthelocalchurch.com/sns (start the app first; it auto-confirms).
+5. SNS > topic > Create subscription: protocol HTTPS, endpoint https://kevinashwe.com/sns (start the app first; it auto-confirms).
 6. SES > Account dashboard > Request production access. Describe: opt-in with double confirmation, one-click unsubscribe, automatic bounce and complaint suppression.
 7. SES > Suppression list: enable account-level suppression for bounces and complaints.
 8. IAM: create user with the ses:SendEmail permission only, put its keys in .env.
 9. Put the ARN of the SNS topic from step 4 in SNS_TOPIC_ARN. Bounce messages from any other Amazon topic are refused (otherwise anyone with an AWS account could suppress your list).
 
 ## 2. Server (Ubuntu VPS)
-Install Node 22 or newer (Node 20 is no longer supported), PostgreSQL, Caddy. Point DNS A record for join.theschoolofthelocalchurch.com to the server. Caddy config:
-join.theschoolofthelocalchurch.com { reverse_proxy localhost:3000 }
+Install Node 22 or newer (Node 20 is no longer supported), PostgreSQL, Caddy. Point DNS A record for kevinashwe.com to the server. Caddy config:
+Easier: use Docker instead, see section 13.
+kevinashwe.com { reverse_proxy localhost:3000 }
 Then: cp .env.example .env (fill in), npm install, npm run migrate, then run `npm run web` and `npm run worker` under pm2.
 
 ## 3. Before sending to your list
@@ -44,10 +45,10 @@ IAM: add the ses:GetAccount permission so the app reads your real SES limits and
 Run `npm run migrate` again. Then `psql $DATABASE_URL -f sequence-starter.sql` to load five drafted follow-up emails (review them first).
 - Crash safety: errors in any page are caught and logged. CSRF: admin posts from other sites are blocked. Put /admin behind Cloudflare Access (free, two-factor) for stronger protection.
 - Emails now include a plain-text version. Links are click-tracked (clicks count as engagement and reactivate inactive people). Note: some security scanners click links, which can inflate clicks.
-- Alerts: you get an email if the circuit breaker pauses sending or many sends fail. Point an uptime monitor (UptimeRobot, free) at https://join.theschoolofthelocalchurch.com/health.
+- Alerts: you get an email if the circuit breaker pauses sending or many sends fail. Point an uptime monitor (UptimeRobot, free) at https://kevinashwe.com/health.
 - Test before launch: `npm test` (unit tests), then `npm run simulate` with the worker running. It uses Amazon's simulator addresses to prove bounces and complaints are suppressed.
 - Backups: add the cron line from scripts/backup.sh and copy backups offsite.
-- Purchases: Paystack dashboard > Settings > API > Webhook URL = https://join.theschoolofthelocalchurch.com/webhook/purchase and set PAYSTACK_SECRET. Put product=<name> in the payment metadata. Buyers get tags customer and bought-<name>. Other tools: POST JSON {email, product} with header x-webhook-secret.
+- Purchases: Paystack dashboard > Settings > API > Webhook URL = https://kevinashwe.com/webhook/purchase and set PAYSTACK_SECRET. Put product=<name> in the payment metadata. Buyers get tags customer and bought-<name>. Other tools: POST JSON {email, product} with header x-webhook-secret.
 - Broadcasts: exclude tags (for example customer), schedule a send time, tags page for bulk tagging. Sunset page retires people who stopped clicking.
 - Data rights: /data lets people download or delete their data. Deleted people are blocked from re-import.
 - Not code, still on you: Google Postmaster Tools for your domain, move DMARC from p=none to p=quarantine after a few clean weeks, and run the imported list through an email verification service before the first big send.
@@ -133,3 +134,15 @@ Run `npm run migrate` again (adds two columns). Set `LEAD_MAGNET_NAME=23 Signs Y
 - **The proof number** is 10,000 plus everyone who confirmed through this page, rounded down to the hundred. It updates every 10 minutes.
 - **Check your email page:** a button that opens Gmail, Yahoo, Outlook or iCloud, tips for finding the email, a "send it again" button (up to 4 sends, 2 minutes apart) and a link to fix a wrong address.
 - **Match a page to an ad.** Each landing page version has its own link (Admin > Ads agent > Landing page), for example `/?v=3`. Use it as the ad's website link so the page repeats the ad's promise. Visits from these links are not counted in the A/B test, so the test stays fair.
+
+## 13. Running on a VPS with Docker (new)
+The files `Dockerfile` and `docker-compose.yml` run everything: the database, the web page, the email worker and the ads worker. They restart by themselves after a crash or a reboot.
+1. On the VPS: `git clone` this repository, then `cd leadengine`.
+2. `cp .env.example .env` and fill it in. Set `DB_PASSWORD` to a long random password (`openssl rand -hex 24`). Leave `DATABASE_URL` as it is; Docker sets it.
+3. `docker compose up -d --build`. The database tables are created automatically.
+4. Load the follow-up emails once: `docker compose exec -T db psql -U leads -d leads < sequence-starter.sql`
+5. Point the domain at the app with Caddy: `kevinashwe.com { reverse_proxy localhost:3000 }` (Caddy installed on the VPS), or `reverse_proxy leadengine-web:3000` if Caddy runs in Docker (then join its network, see the comments in docker-compose.yml).
+6. Check: `docker compose ps` shows everything Up, and https://kevinashwe.com/health says ok.
+
+Updating later: `git pull && docker compose up -d --build`. Logs: `docker compose logs -f web worker ads`.
+Backups: `docker compose exec -T db pg_dump -U leads leads > backup.sql` (copy it off the server regularly).

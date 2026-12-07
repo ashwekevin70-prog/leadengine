@@ -1,0 +1,82 @@
+# Lead Engine on a VPS. Start everything with:  docker compose up -d --build
+# It runs five parts: the database, a one-time database setup, the web page, the email worker and the ads worker.
+# Settings come from the .env file next to this one (copy .env.example to .env and fill it in).
+name: leadengine
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: leads
+      POSTGRES_DB: leads
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leads -d leads"]
+      interval: 5s
+      retries: 20
+
+  # Creates and updates the database tables, then stops. Safe to run every time.
+  migrate:
+    build: .
+    image: leadengine
+    env_file: .env
+    environment: &common
+      DATABASE_URL: postgres://leads:${DB_PASSWORD}@db:5432/leads
+      PORT: "3000"
+      # Visitors reach the app through Caddy, not Cloudflare. Set to 1 only if the domain is proxied by Cloudflare.
+      TRUST_CF_HEADER: ${TRUST_CF_HEADER:-0}
+    command: ["node", "src/migrate.js"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  web:
+    build: .
+    image: leadengine
+    container_name: leadengine-web
+    env_file: .env
+    environment: *common
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    # Only reachable from the VPS itself. Caddy forwards the public web address here.
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      retries: 3
+    # If Caddy runs in its own Docker container, join its network so it can reach "leadengine-web:3000".
+    # Uncomment these lines and the "networks" section at the bottom, using Caddy's network name.
+    # networks: [default, caddy]
+
+  worker:
+    build: .
+    image: leadengine
+    env_file: .env
+    environment: *common
+    command: ["node", "src/worker.js"]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  ads:
+    build: .
+    image: leadengine
+    env_file: .env
+    environment: *common
+    command: ["node", "src/ads-worker.js"]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  dbdata:
+
+# networks:
+#   caddy:
+#     external: true
+#     name: CADDY_NETWORK_NAME
