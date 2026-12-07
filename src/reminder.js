@@ -7,7 +7,7 @@ export const DEFAULTS = {
   on: '1',
   hours: '20', // about the same time of day as they signed up, a day later, but a few hours earlier
   subject: '{{FirstName}}, your free {{Magnet}} is waiting',
-  body: `Hi {{FirstName}},
+  body: `Beloved {{FirstName}},
 
 You asked for the free {{Magnet}}, but your email address is not confirmed yet, so we cannot send it to you.
 

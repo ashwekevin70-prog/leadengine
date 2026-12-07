@@ -4,6 +4,8 @@ import express from 'express';
 import { q } from './db.js';
 import { send, esc, merge, toHtml } from './mail.js';
 import { writeNewsletter, aiConfigured } from './ads/brain.js';
+import { getSettings, setSetting } from './ads/settings.js';
+import { STYLE_GUIDE, NICHE, TOPIC_IDEAS } from './writing-style.js';
 
 const E = process.env, ZERO = '00000000-0000-0000-0000-000000000000', FAKE = { name: 'Test Friend', country: 'Nigeria' };
 const CSS = `<style>.w{max-width:860px!important}.t{width:100%;border-collapse:collapse;font:13px Arial}.t td,.t th{border-bottom:1px solid #ddd;padding:7px 6px;text-align:left;vertical-align:top}
@@ -42,8 +44,8 @@ export function makeNewsletterRouter({ page, NAV }) {
   const load = async id => (await q('SELECT * FROM newsletters WHERE id=$1', [+id || 0])).rows[0];
   const save = (id, b) => q(`UPDATE newsletters SET subject=$2, body=$3, filters=$4, updated_at=now() WHERE id=$1 AND status='draft'`, [id, String(b.subject || '').slice(0, 200), String(b.body || ''), JSON.stringify(readFilters(b))]);
   const filterFields = (f = {}) => `<div class=row><div><label>Country (optional)</label><input name=country value="${esc(f.country)}" placeholder="e.g. Nigeria"></div>
-<div><label>Only people with tag</label><input name=tag value="${esc(f.tag)}" placeholder="e.g. customer"></div></div>
-<div class=row><div><label>Skip people with tag</label><input name=xtag value="${esc(f.xtag)}" placeholder="e.g. customer"></div>
+<div><label>Only people with tag</label><input name=tag value="${esc(f.tag)}" placeholder="e.g. bought-church-structure-bundle"></div></div>
+<div class=row><div><label>Skip people with tag</label><input name=xtag value="${esc(f.xtag)}" placeholder="optional"></div>
 <div><label>Where they came from</label><select name=source style="width:100%;padding:12px;margin:6px 0 12px">${Object.entries(SOURCES).map(([k, v]) => `<option value="${k}" ${f.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>`;
   const sendFields = () => `<div class=row><div><label>Send to the first N only (optional, for sending in stages)</label><input name=limit type=number min=1 placeholder="e.g. 500"></div>
 <div><label>Send at (optional, ${esc(E.TIMEZONE || 'Africa/Lagos')} time)</label><input name=send_at type=datetime-local></div></div>`;
@@ -55,6 +57,7 @@ export function makeNewsletterRouter({ page, NAV }) {
 <td>${n.status === 'draft' ? '<span class=pill>Draft</span>' : s.waiting ? `<span class=pill>${s.waiting} waiting</span>` : '<span class=pill>Sent</span>'}</td><td>${s ? s.sent : ''}</td><td>${s ? `${s.clickers} (${rate(s.clickers, s.sent)})` : ''}</td><td>${s ? `${s.unsubs} (${rate(s.unsubs, s.sent)})` : ''}</td></tr>`;
     res.send(view(req, `<h2>Newsletters</h2><p style="font:14px Arial">Write a tip or article, send a test to yourself, then send it to everyone or a group, now or later.</p>
 <form method=post action=/admin/newsletters/new><button>Write a new newsletter</button></form>
+<p style="font:14px Arial"><a href=/admin/newsletters/style>Writing style</a>: teach the writing helper your voice with your own emails and articles.</p>
 ${rows.length ? `<table class=t><tr><th>Subject</th><th>Status</th><th>Sent</th><th>People who clicked</th><th>Unsubscribed</th></tr>${list.map(tr).join('')}</table>
 <p class=mini>Clicks are the honest measure of interest: many email apps hide or fake opens, so opens are not counted. Unsubscribes are people who left within 7 days of receiving it.</p>` : '<div class=card>No newsletters yet.</div>'}`));
   });
@@ -65,22 +68,44 @@ ${rows.length ? `<table class=t><tr><th>Subject</th><th>Status</th><th>Sent</th>
     back(res, n.id, from ? 'Copied into a new draft. Change what you like, then send.' : '');
   });
 
+  get('/style', async (req, res) => {
+    const st = await getSettings();
+    res.send(view(req, `<h2>Writing style</h2><p style="font:14px Arial">The writing helper reads all of this before every draft. It already knows your voice from your manual "23 Signs". The more of your own writing you add here, the more it sounds like you.</p>
+<form method=post action=/admin/newsletters/style class=card>
+<b>1. Your own writing (most important)</b><p class=mini>Paste past emails, articles, Facebook posts or book chapters you wrote. Put a line with --- between pieces. Up to 12,000 characters. Only your own words, not other people's.</p>
+<textarea name=style_samples rows=14 style="width:100%" maxlength=12000>${esc(st.style_samples || '')}</textarea>
+<b>2. Style guide</b><p class=mini>How you write. Already filled in from your manual. Change anything that is not quite you.</p>
+<textarea name=style_guide rows=14 style="width:100%" maxlength=8000>${esc(st.style_guide || STYLE_GUIDE)}</textarea>
+<b>3. Your ministry, readers and resources</b><p class=mini>What the helper should know about you, who you write to and what you offer. Update it when you release a new book or training.</p>
+<textarea name=style_niche rows=14 style="width:100%" maxlength=8000>${esc(st.style_niche || NICHE)}</textarea>
+<button>Save</button></form>
+<form method=post action=/admin/newsletters/style/reset onsubmit="return confirm('Put the style guide and the ministry section back to the original? Your own writing samples are kept.')"><button class=b2>Reset sections 2 and 3 to the original</button></form>`, 'Writing style'));
+  });
+  post('/style', async (req, res) => {
+    const g = String(req.body.style_guide || '').trim().slice(0, 8000), n = String(req.body.style_niche || '').trim().slice(0, 8000);
+    await setSetting('style_samples', String(req.body.style_samples || '').trim().slice(0, 12000));
+    await setSetting('style_guide', g === STYLE_GUIDE.trim() ? '' : g); await setSetting('style_niche', n === NICHE.trim() ? '' : n);
+    res.redirect('/admin/newsletters/style?m=' + encodeURIComponent('Saved. The writing helper uses this from the next draft.'));
+  });
+  post('/style/reset', async (req, res) => { await setSetting('style_guide', ''); await setSetting('style_niche', ''); res.redirect('/admin/newsletters/style?m=' + encodeURIComponent('Sections 2 and 3 are back to the original.')); });
+
   get('/:id', async (req, res) => {
     const n = await load(req.params.id); if (!n) return back(res, null, 'That newsletter was not found.');
     const f = n.filters || {};
     if (n.status === 'draft') {
       const helper = `<form method=post action=/admin/newsletters/${n.id}/write class=card onsubmit="return !document.getElementById('body').value.trim() || confirm('Replace the current subject and text with a new draft?')">
 <b>Writing helper</b><p class=mini>${aiConfigured() ? 'Give it a topic. It drafts the email in your voice (plain, short sentences, no dashes). Always read and edit before sending.' : 'Without ANTHROPIC_API_KEY in .env it gives you a simple outline to fill in. Add the key for full drafts in your voice.'}</p>
-<label>Topic</label><input name=topic required maxlength=300 placeholder="e.g. How to train ushers who welcome visitors well">
+<label>Topic (type your own or pick a suggestion)</label><input name=topic required maxlength=300 list=ideas placeholder="e.g. How to train ushers who welcome visitors well"><datalist id=ideas>${TOPIC_IDEAS.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
 <label>Points, a story or scriptures to include (optional)</label><textarea name=notes rows=3 style="width:100%" maxlength=3000></textarea>
 <label>Link to include (optional, e.g. an article on your website)</label><input name=link type=url placeholder="https://">
-<button class=b2>Draft it for me</button><p class=mini>This takes up to a minute.</p></form>`;
+<button class=b2>Draft it for me</button><p class=mini>This takes up to a minute. It writes like you by studying your <a href=/admin/newsletters/style>Writing style</a> page.</p></form>`;
       return res.send(view(req, `<h2>${n.subject ? esc(n.subject) : 'New newsletter'}</h2>${helper}
 <form method=post action=/admin/newsletters/${n.id}/save class=card><b>The email</b>
 <label>Subject</label><input name=subject value="${esc(n.subject)}" maxlength=200 required>
 <label>Text (plain text is best. Links become clickable by themselves. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea id=body name=body rows=16 style="width:100%" required>${esc(n.body)}</textarea>
 <b>Who gets it</b> <span class=mini>(leave empty for everyone subscribed)</span>${filterFields(f)}
 <button>Save draft</button>
+${aiConfigured() ? `<button formaction=/admin/newsletters/${n.id}/rewrite class=b2 style="margin-top:8px" onclick="return confirm('Rewrite your text in your style? Your points stay, the wording changes.')">Rewrite my text in my style</button>` : ''}
 <button formaction=/admin/newsletters/${n.id}/test class=b2 style="margin-top:8px">Save and send a test to ${esc(E.REPLY_TO)}</button>
 <button formaction=/admin/newsletters/${n.id}/review style="margin-top:8px">Save and choose when to send</button></form>
 ${n.body ? `<div class=card><b>Preview</b> <span class=mini>(as "Test Friend" sees it. The unsubscribe line is added at the bottom of every email.)</span>${preview(n.body)}</div>` : ''}
@@ -106,6 +131,16 @@ ${s.waiting ? `<form method=post action=/admin/newsletters/${n.id}/cancel onsubm
   const LOCKED = 'This newsletter has already been sent, so it cannot be changed. Use "Copy into a new draft" instead.';
   post('/:id/save', async (req, res) => { const n = await load(req.params.id); if (!n) return back(res); if (n.status !== 'draft') return back(res, n.id, LOCKED); await save(n.id, req.body); back(res, n.id, 'Saved.'); });
   post('/:id/delete', async (req, res) => { const r = await q(`DELETE FROM newsletters WHERE id=$1 AND status='draft'`, [+req.params.id || 0]); r.rowCount ? back(res, null, 'Draft deleted.') : back(res, req.params.id, 'Only drafts can be deleted.'); });
+
+  post('/:id/rewrite', async (req, res) => {
+    const n = await load(req.params.id); if (!n || n.status !== 'draft') return back(res, n?.id);
+    await save(n.id, req.body);
+    if (!String(req.body.body || '').trim()) return back(res, n.id, 'Write some text first, then the helper can rewrite it in your style.');
+    let d; try { d = await writeNewsletter({ topic: req.body.subject, draft: req.body.body }); } catch (e) { return back(res, n.id, 'The helper could not rewrite it right now: ' + e.message); }
+    if (!d.ai) return back(res, n.id, 'Rewriting needs ANTHROPIC_API_KEY in .env. Your text is saved.');
+    await q(`UPDATE newsletters SET subject=$2, body=$3, updated_at=now() WHERE id=$1`, [n.id, d.subject, d.body]);
+    back(res, n.id, 'Rewritten in your style. Check that every point is still right before sending.');
+  });
 
   post('/:id/write', async (req, res) => {
     const n = await load(req.params.id); if (!n || n.status !== 'draft') return back(res, n?.id);

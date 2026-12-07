@@ -4,7 +4,7 @@
 -- Plain text is fine. Web addresses become links by themselves.
 DELETE FROM sequence_steps;
 INSERT INTO sequence_steps(day_offset,subject,body) VALUES
-(2,'{{FirstName}}, start with sign number 1',$$Hi {{FirstName}},
+(2,'{{FirstName}}, start with sign number 1',$$Beloved {{FirstName}},
 
 Have you opened your copy of 23 Signs Your Church Structure or System Is Broken?
 
@@ -21,7 +21,7 @@ Reply and tell me what you found. I read every reply.
 Blessings,
 Kevin Ashwe$$),
 
-(5,'What Bishop Felix found in his church',$$Hi {{FirstName}},
+(5,'What Bishop Felix found in his church',$$Beloved {{FirstName}},
 
 Bishop Felix Young is the General Overseer of Greenfield Ministry in Nigeria. This is what he wrote to me:
 
@@ -36,7 +36,7 @@ Go through the list this week and tick every sign you see in your church. You ma
 Blessings,
 Kevin$$),
 
-(8,'Fix three signs, not twenty-three',$$Hi {{FirstName}},
+(8,'Fix three signs, not twenty-three',$$Beloved {{FirstName}},
 
 By now you may have ticked several of the 23 signs. Please do not try to fix them all at once.
 
@@ -55,7 +55,7 @@ Which three did you choose? Hit reply and tell me.
 Blessings,
 Kevin$$),
 
-(12,'The tools to fix what you found',$$Hi {{FirstName}},
+(12,'The tools to fix what you found',$$Beloved {{FirstName}},
 
 The manual shows you what is broken. Fixing it means putting real structure in place: clear roles, job descriptions, written processes and policies, and a way to train your workers.
 
@@ -79,7 +79,7 @@ If the materials do not add value to your ministry after you apply them, you can
 Blessings,
 Kevin$$),
 
-(15,'Can I ask you something, {{FirstName}}?',$$Hi {{FirstName}},
+(15,'Can I ask you something, {{FirstName}}?',$$Beloved {{FirstName}},
 
 Apostle Thabo Tukela from South Africa wrote to me:
 
@@ -96,5 +96,5 @@ And if now is not the right time, that is fine. Just reply and tell me your bigg
 
 Blessings,
 Kevin$$);
--- The last two emails sell the bundle, so people who already bought it do not get them.
-UPDATE sequence_steps SET skip_buyers=true WHERE body ILIKE '%selar.com%';
+-- The last two emails sell the bundle, so people who already bought THE BUNDLE do not get them (they still get everything else).
+UPDATE sequence_steps SET skip_tag='bought-church-structure-bundle' WHERE body ILIKE '%selar.com/016120o510%';

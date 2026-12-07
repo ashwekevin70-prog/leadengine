@@ -14,7 +14,7 @@ test('reminder always carries the confirm button, even if the text is edited', (
 
 test('reminder fills the magnet name, and the worker fills the first name', () => {
   const h = merge(reminderHtml({ body: DEFAULTS.body, token: T, site: 'https://s', magnet: 'Church Structures Starter Kit' }), { name: 'Ada Obi' });
-  assert.match(h, /Hi Ada,/); assert.match(h, /free Church Structures Starter Kit/); assert.ok(!h.includes('{{'));
+  assert.match(h, /Beloved Ada,/); assert.match(h, /free Church Structures Starter Kit/); assert.ok(!h.includes('{{'));
   assert.equal(merge(reminderSubject(DEFAULTS.subject, 'Starter Kit'), { name: 'Ada Obi' }), 'Ada, your free Starter Kit is waiting');
 });
 

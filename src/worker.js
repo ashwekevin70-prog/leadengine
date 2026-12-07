@@ -23,13 +23,14 @@ async function tick() {
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
      AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id)
    SELECT j.*, s.email, s.name, s.country, s.token, s.status AS sub_status, s.created_at AS signed_up,
-     coalesce((SELECT skip_buyers FROM sequence_steps t WHERE t.id=j.step_id), false) AND 'customer' = ANY(coalesce(s.tags, '{}')) AS bought
+     coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought
    FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id`, [n]);
   await Promise.all(rows.map(async j => {
     // Reminders go only to people still unconfirmed (and not if the signup is very old, e.g. after a long pause).
     // Everything else goes only to confirmed subscribers.
     const ok = j.kind === 'reminder' ? j.sub_status === 'pending' && Date.now() - new Date(j.signed_up).getTime() < REMIND.maxAgeDays * 864e5 : j.sub_status === 'subscribed';
-    // A sales email is skipped for people who already bought (the email is marked "skip buyers" in Admin > Drip sequence).
+    // A sales follow-up is skipped for people who already bought that product (its skip tag, set in Admin > Drip sequence).
+    // Newsletters always go to buyers too.
     if (!ok || j.bought) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
     const s = { email: j.email, name: j.name, country: j.country, token: j.token };
     try { await send(s.email, merge(j.subject, s), merge(toHtml(j.html), s), s.token, { nid: j.newsletter_id }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }

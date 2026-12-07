@@ -70,3 +70,21 @@ UPDATE purchases p SET email = s.email FROM subscribers s WHERE p.email IS NULL 
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS attributed_at TIMESTAMPTZ; -- when an ad first brought this person (new signup, or someone already on the list)
 UPDATE subscribers SET attributed_at = created_at WHERE attributed_at IS NULL AND (utm_campaign IS NOT NULL OR fbclid IS NOT NULL OR gclid IS NOT NULL);
 CREATE INDEX IF NOT EXISTS subs_attr ON subscribers(attributed_at) WHERE attributed_at IS NOT NULL;
+
+-- One-time changes, each runs once and is remembered here.
+-- 1. Every email greets people with "Beloved {{FirstName}}," instead of "Hi {{FirstName}},".
+-- 2. Sales follow-ups skip only people who bought THAT product (tag), not every customer.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM ad_settings WHERE key='done_beloved_greeting') THEN
+    UPDATE sequence_steps SET body=regexp_replace(body, '^(<p>)?Hi \{\{FirstName\}\},', '\1Beloved {{FirstName}},') WHERE body ~ '^(<p>)?Hi \{\{FirstName\}\},';
+    UPDATE email_queue SET html=regexp_replace(html, '^(<p>)?Hi \{\{FirstName\}\},', '\1Beloved {{FirstName}},') WHERE status='queued' AND html ~ '^(<p>)?Hi \{\{FirstName\}\},';
+    UPDATE ad_settings SET value=regexp_replace(value, '^Hi \{\{FirstName\}\},', 'Beloved {{FirstName}},') WHERE key='reminder_body';
+    UPDATE newsletters SET body=regexp_replace(body, '^Hi \{\{FirstName\}\},', 'Beloved {{FirstName}},') WHERE status='draft';
+    INSERT INTO ad_settings(key,value) VALUES('done_beloved_greeting','1');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM ad_settings WHERE key='done_skip_tag') THEN
+    UPDATE sequence_steps SET skip_tag='bought-church-structure-bundle' WHERE skip_buyers AND body ILIKE '%selar.com/016120o510%';
+    UPDATE sequence_steps SET skip_tag='customer' WHERE skip_buyers AND skip_tag IS NULL;
+    INSERT INTO ad_settings(key,value) VALUES('done_skip_tag','1');
+  END IF;
+END $$;

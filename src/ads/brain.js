@@ -156,7 +156,7 @@ export const cleanLetter = t => String(t || '')
   .replace(/,\s*,/g, ',').replace(/\n{3,}/g, '\n\n').trim();
 export const letterTemplate = (topic, link = '') => ({
   subject: String(topic || 'A short note for you').slice(0, 80),
-  body: `Hi {{FirstName}},
+  body: `Beloved {{FirstName}},
 
 [One or two sentences about the problem pastors face with: ${topic}]
 
@@ -172,24 +172,43 @@ ${link ? `\nYou can read more here: ${link}\n` : ''}
 Blessings,
 Kevin Ashwe`,
 });
-export async function writeNewsletter({ topic, notes = '', link = '' }) {
-  topic = String(topic || '').trim().slice(0, 300); notes = String(notes || '').slice(0, 3000); link = String(link || '').trim().slice(0, 500);
-  if (!aiConfigured()) return { ...letterTemplate(topic, link), ai: false };
-  const k = await knowledge();
-  const sys = `You write email newsletters for Kevin Ashwe, a senior pastor in Abuja, Nigeria, and Director of The School of the Local Church and Church Workers Academy. He trains church leaders and workers, and longs to see efficient, effective and vibrant local churches.
-Readers: pastors, bishops, ministers and church workers around the world. Many read English as a second language. They gave their email to get his free manual "${E().LEAD_MAGNET_NAME}".
-Write in Kevin's voice, first person, as a pastor writing to fellow pastors:
-- Plain, simple English. Short sentences. Short paragraphs (one to three sentences).
-- Warm and respectful, practical, never preachy or salesy.
-- One clear idea per email, with practical steps a church can use this week.
+// Kevin's style guide, his own writing samples and his niche: the built-in versions from his manual, plus what he adds or changes
+// in Admin > Newsletters > Writing style. His own added samples come first, because they are the best teacher.
+export async function writingProfile() {
+  const { STYLE_GUIDE, SAMPLES, NICHE } = await import('../writing-style.js');
+  let st = {}; try { st = await getSettings(); } catch {}
+  const mine = String(st.style_samples || '').trim().slice(0, 12000);
+  return { guide: String(st.style_guide || '').trim() || STYLE_GUIDE, niche: String(st.style_niche || '').trim() || NICHE,
+    samples: (mine ? `Kevin's own emails and articles (the best guide to his voice):\n${mine}\n\n` : '') + SAMPLES, notes: await knowledge() };
+}
+export const letterSystem = (p, link = '') => `You write email newsletters as Kevin Ashwe, in his exact voice. Study the style guide and the samples closely. Match his rhythm, his pictures and his words. Do not copy sentences from the samples; write new ones in the same way.
+
+STYLE GUIDE
+${p.guide}
+
+ABOUT KEVIN, HIS READERS AND HIS RESOURCES
+${p.niche}
+
+SAMPLES OF KEVIN'S WRITING
+${p.samples}
+${p.notes ? `\nKEVIN'S OWN NOTES ABOUT HIS MINISTRY AND TONE\n${p.notes}\n` : ''}
+RULES THAT ALWAYS APPLY
+- Start with "Beloved {{FirstName}}," exactly.
 - NEVER use em dashes or en dashes. Use commas or full stops instead.
-- No HTML, no markdown (no ** or #). Plain text only. Numbered steps are fine.
+- Plain text only. No HTML, no markdown (no ** or #), no emojis.
+- 250 to 450 words. One main idea. Practical steps a church can take this week.
+- End with one short question that invites a reply, then "Blessings," and "Kevin Ashwe" on its own line.
+- Subject line: under 60 characters, clear and specific, no clickbait, no ALL CAPS.
 - Quote scripture only if you are certain of the exact words, with the reference.
-- Never promise results. No hype words, no ALL CAPS, no "free!!!".
-- 250 to 450 words. Start with "Hi {{FirstName}}," and end with a short question that invites a reply, then "Blessings," and "Kevin Ashwe" on its own line.
-- Subject line: under 60 characters, clear and specific, no clickbait.${link ? `\n- Include this link once, naturally, near the end: ${link}` : ''}${k ? `\n\nKevin's own notes about his ministry, audience and tone. Follow them closely:\n${k}` : ''}
+- Never promise results.${link ? `\n- Include this link once, naturally, near the end: ${link}` : ''}
 Return JSON only: {"subject":"...","body":"..."} with line breaks in the body as \\n.`;
-  const j = parseJson(await claude(sys, `Topic: ${topic}${notes ? `\nPoints, stories or scriptures to use:\n${notes}` : ''}`, 3000));
+export async function writeNewsletter({ topic, notes = '', link = '', draft = '' }) {
+  topic = String(topic || '').trim().slice(0, 300); notes = String(notes || '').slice(0, 3000); link = String(link || '').trim().slice(0, 500); draft = String(draft || '').slice(0, 8000);
+  if (!aiConfigured()) return { ...letterTemplate(topic, link), ai: false };
+  const ask = draft.trim()
+    ? `Rewrite this draft in Kevin's voice. Keep every point, fact, story and scripture it contains, and do not add new claims. Make the rhythm, words and structure his.${topic ? `\nSubject or topic: ${topic}` : ''}\n\nDRAFT:\n${draft}`
+    : `Topic: ${topic}${notes ? `\nPoints, stories or scriptures to use:\n${notes}` : ''}`;
+  const j = parseJson(await claude(letterSystem(await writingProfile(), link), ask, 3000));
   const out = { subject: cleanLetter(j.subject).replace(/\s+/g, ' ').slice(0, 120), body: cleanLetter(j.body), ai: true };
   if (!out.subject || !out.body) throw new Error('The AI reply was incomplete');
   return out;

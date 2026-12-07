@@ -58,10 +58,10 @@ const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).upd
 const confirmSubject = () => `Confirm your email to get your free ${E.LEAD_MAGNET_NAME}`;
 const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
 // The email that delivers the manual, sent the moment someone confirms.
-const welcomeHtml = token => `<p>Hi {{FirstName}},</p><p>Thank you for confirming. Here is your free copy of <b>${esc(E.LEAD_MAGNET_NAME)}</b>:</p><p><a href="${SITE}/download/${token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a></p><p>A tip: do not read it all at once. Start with sign number 1 and ask yourself honestly if you see it in your church. Then take the next one.</p><p>Over the next two weeks I will send you a few short emails to help you act on what you find.</p><p>One small favour: please reply to this email with one word, "Received". It tells your email provider that my emails are welcome, so the next ones do not end up in spam.</p><p>Blessings,<br>Kevin Ashwe</p>`;
+const welcomeHtml = token => `<p>Beloved {{FirstName}},</p><p>Thank you for confirming. Here is your free copy of <b>${esc(E.LEAD_MAGNET_NAME)}</b>:</p><p><a href="${SITE}/download/${token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a></p><p>A tip: do not read it all at once. Start with sign number 1 and ask yourself honestly if you see it in your church. Then take the next one.</p><p>Over the next two weeks I will send you a few short emails to help you act on what you find.</p><p>One small favour: please reply to this email with one word, "Received". It tells your email provider that my emails are welcome, so the next ones do not end up in spam.</p><p>Blessings,<br>Kevin Ashwe</p>`;
 async function sendConfirm(s, first) {
   const link = `${SITE}/confirm/${s.token}`;
-  await send(s.email, confirmSubject(), `<p>Hi ${esc(first || 'Friend')},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`, s.token);
+  await send(s.email, confirmSubject(), `<p>Beloved ${esc(first || 'Friend')},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`, s.token);
 }
 // Tokens are compared as uuid (uses the index); anything that is not a uuid is simply not found.
 const subByToken = t => isUuid(t) ? q('SELECT * FROM subscribers WHERE token=$1', [t]).then(r => r.rows[0]).catch(() => null) : Promise.resolve(null);
@@ -243,7 +243,7 @@ app.get('/admin/sequence', admin, async (_, r) => {
   const form = (s, isNew) => `<form method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0"><b>${isNew ? 'Add a new email' : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>
 <label>Send this many days after confirmation</label><input name=day_offset type=number min=0 value="${isNew ? 7 : s.day_offset}" required><label>Subject</label><input name=subject value="${esc(isNew ? '' : s.subject)}" required>
 <label>Body (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea name=body rows=7 style="width:100%" required>${esc(isNew ? '' : s.body)}</textarea>
-<div class=c><input type=checkbox name=skip_buyers value=1 ${s.skip_buyers ? 'checked' : ''} style="width:auto"><span>This email sells something. Do not send it to people who already bought (tag "customer").</span></div>
+<label>If this email sells a product: skip people who already bought it (their tag, e.g. bought-church-structure-bundle). Leave empty to send to everyone.</label><input name=skip_tag value="${esc(s.skip_tag || '')}" maxlength=80>
 ${isNew ? '<div class=c><input type=checkbox name=backfill style="width:auto"><span>Also schedule it for people already subscribed</span></div><button>Add email</button>'
   : '<button>Save changes</button><button formaction="/admin/sequence/' + s.id + '/test" style="background:#666;margin-top:8px">Send test to ' + esc(E.REPLY_TO) + '</button><button formaction="/admin/sequence/' + s.id + '/delete" style="background:#a33;margin-top:8px" onclick="return confirm(\'Delete this email and cancel its pending sends?\')">Delete</button>'}</form>`;
   r.send(page(`${NAV}<h2>Drip sequence</h2>${reminderBox}<h3>Follow-up emails after confirmation</h3><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr>${form({}, true)}`, 'Sequence'));
@@ -261,14 +261,14 @@ app.post('/admin/reminder/test', admin, express.urlencoded({ extended: false, li
 const back = (res, m) => res.send(page(`${NAV}<p>${esc(m)}</p><p><a href=/admin/sequence>Back to sequence</a></p>`, 'Sequence'));
 app.post('/admin/sequence/new', admin, urlenc, async (req, res) => {
   const { day_offset, subject, body, backfill } = req.body, d = Math.max(0, parseInt(day_offset) || 0);
-  const { rows: [s] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_buyers) VALUES($1,$2,$3,$4) RETURNING id', [d, subject, body, req.body.skip_buyers === '1']);
+  const { rows: [s] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES($1,$2,$3,$4) RETURNING id', [d, subject, body, String(req.body.skip_tag || '').trim().toLowerCase().slice(0, 80) || null]);
   let n = 0;
   if (backfill) n = (await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT id,'drip',$2,$3,GREATEST(now(),confirmed_at+make_interval(days=>$4)),$1 FROM subscribers WHERE status='subscribed'`, [s.id, subject, body, d])).rowCount;
   back(res, `Added. ${n} existing subscribers scheduled.`);
 });
 app.post('/admin/sequence/:id', admin, urlenc, async (req, res) => {
   const { day_offset, subject, body } = req.body, id = +req.params.id, d = Math.max(0, parseInt(day_offset) || 0);
-  await q('UPDATE sequence_steps SET day_offset=$2,subject=$3,body=$4,skip_buyers=$5 WHERE id=$1', [id, d, subject, body, req.body.skip_buyers === '1']);
+  await q('UPDATE sequence_steps SET day_offset=$2,subject=$3,body=$4,skip_tag=$5 WHERE id=$1', [id, d, subject, body, String(req.body.skip_tag || '').trim().toLowerCase().slice(0, 80) || null]);
   const r = await q(`UPDATE email_queue e SET subject=$2, html=$3, scheduled_at=s.confirmed_at+make_interval(days=>$4) FROM subscribers s WHERE e.subscriber_id=s.id AND e.step_id=$1 AND e.status='queued'`, [id, subject, body, d]);
   back(res, `Saved. Updated ${r.rowCount} waiting emails.`);
 });

@@ -10,9 +10,9 @@ CREATE TABLE IF NOT EXISTS email_queue(
 CREATE INDEX IF NOT EXISTS qdue ON email_queue(status, scheduled_at);
 CREATE TABLE IF NOT EXISTS campaigns(id SERIAL PRIMARY KEY, subject TEXT, body TEXT, created_at TIMESTAMPTZ DEFAULT now());
 INSERT INTO sequence_steps(day_offset,subject,body)
-SELECT * FROM (VALUES (2,'{{FirstName}}, did you open your manual?','Hi {{FirstName}},<br><br>Edit this follow-up in the sequence_steps table.'),
- (4,'One practical step for this Sunday','Hi {{FirstName}},<br><br>Edit this follow-up too.'),
- (7,'A quick question for you','Hi {{FirstName}},<br><br>Reply and tell me your biggest church challenge right now.')) v
+SELECT * FROM (VALUES (2,'{{FirstName}}, did you open your manual?','Beloved {{FirstName}},<br><br>Edit this follow-up in the sequence_steps table.'),
+ (4,'One practical step for this Sunday','Beloved {{FirstName}},<br><br>Edit this follow-up too.'),
+ (7,'A quick question for you','Beloved {{FirstName}},<br><br>Reply and tell me your biggest church challenge right now.')) v
 WHERE NOT EXISTS (SELECT 1 FROM sequence_steps);
 ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS step_id INT;
 ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS picked_at TIMESTAMPTZ;
@@ -54,3 +54,5 @@ CREATE INDEX IF NOT EXISTS eq_newsletter ON email_queue(newsletter_id, subscribe
 ALTER TABLE clicks ADD COLUMN IF NOT EXISTS newsletter_id INT;
 CREATE INDEX IF NOT EXISTS clicks_newsletter ON clicks(newsletter_id) WHERE newsletter_id IS NOT NULL;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS unsubscribed_at TIMESTAMPTZ;
+-- Sales follow-ups skip people with this tag (for example bought-church-structure-bundle). Replaces the yes/no skip_buyers. Added later.
+ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS skip_tag TEXT;

@@ -12,7 +12,7 @@ test('AI text is cleaned: no em dashes, no markdown, no HTML', () => {
 test('without an API key the helper gives an outline to fill in', async () => {
   delete process.env.ANTHROPIC_API_KEY;
   const d = await writeNewsletter({ topic: 'Training ushers', link: 'https://kevinashwe.com/ushers' });
-  assert.equal(d.ai, false); assert.equal(d.subject, 'Training ushers'); assert.match(d.body, /Hi \{\{FirstName\}\},/); assert.match(d.body, /kevinashwe\.com\/ushers/); assert.match(d.body, /Kevin Ashwe$/);
+  assert.equal(d.ai, false); assert.equal(d.subject, 'Training ushers'); assert.match(d.body, /^Beloved \{\{FirstName\}\},/); assert.match(d.body, /kevinashwe\.com\/ushers/); assert.match(d.body, /Kevin Ashwe$/);
 });
 test('with a key it asks Claude in Kevin\'s style and cleans the reply', async () => {
   process.env.ANTHROPIC_API_KEY = 'k'; let sent;
@@ -21,7 +21,8 @@ test('with a key it asks Claude in Kevin\'s style and cleans the reply', async (
   try {
     const d = await writeNewsletter({ topic: 'Ushers', notes: 'Story about a visitor' });
     assert.equal(d.ai, true); assert.equal(d.subject, 'Ushers, the first welcome'); assert.ok(!/—/.test(d.body));
-    assert.match(sent.system, /NEVER use em dashes/); assert.match(sent.messages[0].content, /Story about a visitor/);
+    assert.match(sent.system, /NEVER use em dashes/); assert.match(sent.system, /Start with "Beloved \{\{FirstName\}\}," exactly/);
+    assert.match(sent.system, /That is not a system\.\nThat is chance\./); assert.match(sent.system, /Efficient Church Structure and System Bundle/); assert.match(sent.system, /tissue paper/); assert.match(sent.messages[0].content, /Story about a visitor/);
   } finally { globalThis.fetch = orig; delete process.env.ANTHROPIC_API_KEY; }
 });
 test('filters are tidied and described in plain words', () => {
@@ -34,4 +35,18 @@ test('links in a newsletter carry its number; our own links are left alone', () 
   assert.match(h, /\/c\/tok\?s=[0-9a-f]{24}&amp;n=7&amp;u=https%3A%2F%2Fkevinashwe\.com%2Fa%3Fx%3D1%26y%3D2/);
   assert.match(h, /href="https:\/\/join\.example\.com\/u\/t"/);
   assert.ok(!/n=/.test(track('<a href="https://kevinashwe.com/">a</a>', 'tok')));
+});
+
+test('rewrite mode keeps the points and asks for Kevin\'s voice', async () => {
+  process.env.ANTHROPIC_API_KEY = 'k'; let sent; const orig = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ type: 'text', text: '{"subject":"S","body":"Beloved {{FirstName}},\\n\\nText.\\n\\nBlessings,\\nKevin Ashwe"}' }] }) }; };
+  try {
+    await writeNewsletter({ topic: 'Ushers', draft: 'My own rough text about ushers and the 48 hour call.' });
+    assert.match(sent.messages[0].content, /Rewrite this draft in Kevin's voice/); assert.match(sent.messages[0].content, /48 hour call/); assert.match(sent.messages[0].content, /do not add new claims/);
+  } finally { globalThis.fetch = orig; delete process.env.ANTHROPIC_API_KEY; }
+});
+test('every built-in email greets with Beloved', async () => {
+  const fs = await import('node:fs');
+  for (const f of ['sequence-starter.sql', 'schema.sql', 'src/reminder.js', 'src/app.js']) assert.ok(!/Hi \{\{FirstName|<p>Hi \$\{/.test(fs.readFileSync(f, 'utf8')), f);
+  assert.equal((fs.readFileSync('sequence-starter.sql', 'utf8').match(/\$\$Beloved \{\{FirstName\}\},/g) || []).length, 5);
 });
