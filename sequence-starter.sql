@@ -96,3 +96,5 @@ And if now is not the right time, that is fine. Just reply and tell me your bigg
 
 Blessings,
 Kevin$$);
+-- The last two emails sell the bundle, so people who already bought it do not get them.
+UPDATE sequence_steps SET skip_buyers=true WHERE body ILIKE '%selar.com%';

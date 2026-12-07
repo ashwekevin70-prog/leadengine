@@ -48,6 +48,9 @@ Run `npm run migrate` again. Then `psql $DATABASE_URL -f sequence-starter.sql` t
 - Alerts: you get an email if the circuit breaker pauses sending or many sends fail. Point an uptime monitor (UptimeRobot, free) at https://join.kevinashwe.com/health.
 - Test before launch: `npm test` (unit tests), then `npm run simulate` with the worker running. It uses Amazon's simulator addresses to prove bounces and complaints are suppressed.
 - Backups: add the cron line from scripts/backup.sh and copy backups offsite.
+- The manual is kept on this server (files/23-signs.pdf) and given only through each subscriber's own download link. No Amazon S3 needed. To replace it, swap that file and redeploy.
+- Sales emails: in Admin > Drip sequence, tick "This email sells something" and people tagged customer will not get it. The two emails that link to Selar are ticked already.
+- Selar sales: Selar has no direct webhook, so use Zapier. Trigger: Selar "New Sale". Action: Webhooks by Zapier, POST to https://join.kevinashwe.com/webhook/purchase, JSON with email, product, amount, currency and reference (use Selar's order or sale id), and a header x-webhook-secret with WEBHOOK_SECRET from .env.
 - Purchases: Paystack dashboard > Settings > API > Webhook URL = https://join.kevinashwe.com/webhook/purchase and set PAYSTACK_SECRET. Put product=<name> in the payment metadata. Buyers get tags customer and bought-<name>. Other tools: POST JSON {email, product} with header x-webhook-secret.
 - Broadcasts: exclude tags (for example customer), schedule a send time, tags page for bulk tagging. Sunset page retires people who stopped clicking.
 - Data rights: /data lets people download or delete their data. Deleted people are blocked from re-import.

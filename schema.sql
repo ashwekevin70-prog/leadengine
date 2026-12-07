@@ -38,3 +38,11 @@ ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_sends INT DEFAULT 0;
 -- Who actually downloads the manual (added later): the best early sign of a real, interested lead.
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS downloaded_at TIMESTAMPTZ;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS downloads INT DEFAULT 0;
+-- Follow-up emails that sell something can skip people who already bought (tag "customer"). Added later.
+-- The first time this column is added, emails that link to Selar are switched to "skip buyers". After that it is only changed in Admin.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='sequence_steps' AND column_name='skip_buyers') THEN
+    ALTER TABLE sequence_steps ADD COLUMN skip_buyers BOOLEAN DEFAULT false;
+    UPDATE sequence_steps SET skip_buyers=true WHERE body ILIKE '%selar.com%';
+  END IF;
+END $$;

@@ -147,11 +147,13 @@ app.get('/confirm/:t', async (req, res) => {
   res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>`));
 });
 
+const LOCAL_FILE = new URL('../files/' + (E.LOCAL_FILE || '23-signs.pdf').replace(/[^\w.-]/g, ''), import.meta.url).pathname;
 app.get('/download/:t', async (req, res) => { // permanent email link, short-lived presigned file link
   const s = await subByToken(req.params.t);
   if (!s || !['subscribed', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active. Please sign up again on <a href=/>our page</a>.</p>'));
   q(`UPDATE subscribers SET downloads=coalesce(downloads,0)+1, downloaded_at=coalesce(downloaded_at, now()) WHERE id=$1`, [s.id]).catch(e => console.error('download log', e.message)); // never blocks the download
-  if (!E.S3_BUCKET) return res.redirect(E.LEAD_MAGNET_URL);
+  if (!E.S3_BUCKET && /^https?:\/\//.test(E.LEAD_MAGNET_URL || '') && !/PASTE/.test(E.LEAD_MAGNET_URL)) return res.redirect(E.LEAD_MAGNET_URL);
+  if (!E.S3_BUCKET) return res.download(LOCAL_FILE, E.S3_FILENAME || 'download.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>'))); // the manual kept on this server
   res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
 });
 const unsub = async (req, res) => { if (isUuid(req.params.t)) await q(`UPDATE subscribers SET status='unsubscribed' WHERE token=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {}); res.send(page('<h2>You are unsubscribed.</h2><p>You will not receive further emails.</p>')); };
@@ -254,6 +256,7 @@ app.get('/admin/sequence', admin, async (_, r) => {
   const form = (s, isNew) => `<form method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0"><b>${isNew ? 'Add a new email' : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>
 <label>Send this many days after confirmation</label><input name=day_offset type=number min=0 value="${isNew ? 7 : s.day_offset}" required><label>Subject</label><input name=subject value="${esc(isNew ? '' : s.subject)}" required>
 <label>Body (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea name=body rows=7 style="width:100%" required>${esc(isNew ? '' : s.body)}</textarea>
+<div class=c><input type=checkbox name=skip_buyers value=1 ${s.skip_buyers ? 'checked' : ''} style="width:auto"><span>This email sells something. Do not send it to people who already bought (tag "customer").</span></div>
 ${isNew ? '<div class=c><input type=checkbox name=backfill style="width:auto"><span>Also schedule it for people already subscribed</span></div><button>Add email</button>'
   : '<button>Save changes</button><button formaction="/admin/sequence/' + s.id + '/test" style="background:#666;margin-top:8px">Send test to ' + esc(E.REPLY_TO) + '</button><button formaction="/admin/sequence/' + s.id + '/delete" style="background:#a33;margin-top:8px" onclick="return confirm(\'Delete this email and cancel its pending sends?\')">Delete</button>'}</form>`;
   r.send(page(`${NAV}<h2>Drip sequence</h2>${reminderBox}<h3>Follow-up emails after confirmation</h3><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr>${form({}, true)}`, 'Sequence'));
@@ -271,14 +274,14 @@ app.post('/admin/reminder/test', admin, express.urlencoded({ extended: false, li
 const back = (res, m) => res.send(page(`${NAV}<p>${esc(m)}</p><p><a href=/admin/sequence>Back to sequence</a></p>`, 'Sequence'));
 app.post('/admin/sequence/new', admin, urlenc, async (req, res) => {
   const { day_offset, subject, body, backfill } = req.body, d = Math.max(0, parseInt(day_offset) || 0);
-  const { rows: [s] } = await q('INSERT INTO sequence_steps(day_offset,subject,body) VALUES($1,$2,$3) RETURNING id', [d, subject, body]);
+  const { rows: [s] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_buyers) VALUES($1,$2,$3,$4) RETURNING id', [d, subject, body, req.body.skip_buyers === '1']);
   let n = 0;
   if (backfill) n = (await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT id,'drip',$2,$3,GREATEST(now(),confirmed_at+make_interval(days=>$4)),$1 FROM subscribers WHERE status='subscribed'`, [s.id, subject, body, d])).rowCount;
   back(res, `Added. ${n} existing subscribers scheduled.`);
 });
 app.post('/admin/sequence/:id', admin, urlenc, async (req, res) => {
   const { day_offset, subject, body } = req.body, id = +req.params.id, d = Math.max(0, parseInt(day_offset) || 0);
-  await q('UPDATE sequence_steps SET day_offset=$2,subject=$3,body=$4 WHERE id=$1', [id, d, subject, body]);
+  await q('UPDATE sequence_steps SET day_offset=$2,subject=$3,body=$4,skip_buyers=$5 WHERE id=$1', [id, d, subject, body, req.body.skip_buyers === '1']);
   const r = await q(`UPDATE email_queue e SET subject=$2, html=$3, scheduled_at=s.confirmed_at+make_interval(days=>$4) FROM subscribers s WHERE e.subscriber_id=s.id AND e.step_id=$1 AND e.status='queued'`, [id, subject, body, d]);
   back(res, `Saved. Updated ${r.rowCount} waiting emails.`);
 });
