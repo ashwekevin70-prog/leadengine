@@ -35,3 +35,7 @@ test('country from phone numbers, never from local numbers', () => {
 test('broken files are refused, not crashed on', () => {
   assert.throws(() => readSheet(Buffer.from('PK\x03\x04 not really a zip')));
 });
+test('GMass reports: "EmailAddress" with no name column', () => {
+  const c = findColumns(['EmailAddress', 'Date', 'Sender', 'GmailResponse']);
+  assert.deepEqual([c.header, c.email, c.name, c.first], [true, 0, -1, -1]);
+});

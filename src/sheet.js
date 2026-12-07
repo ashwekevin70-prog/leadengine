@@ -69,12 +69,12 @@ export function readSheet(buf) {
 // Finds the right columns, whatever the file calls them (Meta uses full_name, email, phone_number).
 export function findColumns(firstRow) {
   const h = firstRow.map(x => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
-  const isHeader = firstRow.every(x => !String(x).includes('@')) && h.some(x => /\be ?mail\b/.test(x));
+  const isHeader = firstRow.every(x => !String(x).includes('@')) && h.some(x => /e ?mail/.test(x));
   if (!isHeader) { const e = firstRow.findIndex(x => String(x).includes('@')); return { header: false, email: e >= 0 ? e : 1, name: e === 0 ? 1 : 0, first: -1, last: -1, country: e === 1 || e < 0 ? 2 : -1, phone: -1, tags: -1 }; }
   const find = (...tests) => { for (const t of tests) { const i = h.findIndex(x => t.test(x)); if (i >= 0) return i; } return -1; };
   return {
     header: true,
-    email: find(/^e ?mail( address)?$/, /\be ?mail\b/),
+    email: find(/^e ?mail( ?address)?$/, /\be ?mail\b/, /e ?mail/),
     name: find(/^(full ?name|name|your name|full name s)$/, /\bfull ?name\b/, /^name\b/),
     first: find(/^first ?name$/, /\bfirst ?name\b/), last: find(/^(last ?name|surname)$/, /\b(last ?name|surname)\b/),
     country: find(/^country$/, /\bcountry\b/), phone: find(/\b(phone|mobile|whatsapp)\b/), tags: find(/^tags?$/),
