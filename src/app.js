@@ -6,7 +6,8 @@ import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE } from './mail.js';
-import { tidyName, firstName, parseCsv, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems } from './util.js';
+import { readSheet, findColumns, countryFromPhone } from './sheet.js';
+import { tidyName, firstName, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems } from './util.js';
 import { readPurchase } from './purchase.js';
 import { breakerState, resumeBreaker } from './breaker.js';
 import { getReminder, saveReminder, reminderStats, reminderHtml, reminderSubject, LIMITS as REMIND } from './reminder.js';
@@ -201,20 +202,27 @@ app.get('/admin', admin, async (_, r) => {
 app.post('/admin/breaker/resume', admin, async (_, res) => { await resumeBreaker(); res.send(page(`${NAV}<p>Sending resumed. The worker picks this up within a minute. The breaker counts bounces and complaints again from now, and pauses again if they stay high.</p><p><a href=/admin>Back</a></p>`)); });
 
 // ---- Import existing leads ----
-app.get('/admin/import', admin, (_, r) => r.send(page(`${NAV}<h2>Import existing leads</h2><p style="font:14px Arial">CSV with columns Name, Email, Country and optionally Tags (separate several with ;). A header row is detected automatically. Invalid emails and domains that cannot receive mail are skipped. Duplicates are merged, and anyone unsubscribed or suppressed stays that way.</p><input type=file id=f accept=".csv,.txt"><label>Tag for everyone in this file (optional)</label><input id=t placeholder="e.g. css-bundle"><button onclick="go()">Import</button><pre id=o></pre><script>async function go(){const f=document.getElementById('f').files[0];if(!f)return;const o=document.getElementById('o');o.textContent='Importing. Large lists take a minute or two...';const r=await fetch('/admin/import?tag='+encodeURIComponent(document.getElementById('t').value),{method:'POST',headers:{'Content-Type':'text/plain'},body:await f.text()});o.textContent=await r.text();}</script>`, 'Import')));
-app.post('/admin/import', admin, express.text({ type: '*/*', limit: '25mb' }), async (req, res) => {
-  const rows = parseCsv(String(req.body || '')); if (!rows.length) return res.send('The file is empty.');
-  const h = rows[0].map(x => x.trim().toLowerCase()), hasH = h.includes('email');
-  const c = hasH ? { name: h.indexOf('name'), email: h.indexOf('email'), country: h.indexOf('country'), tags: h.indexOf('tags') } : { name: 0, email: 1, country: 2, tags: -1 };
+app.get('/admin/import', admin, (_, r) => r.send(page(`${NAV}<h2>Import existing leads</h2><p style="font:14px Arial">Upload an Excel file (.xlsx) or a CSV, straight from Meta's Leads Center or anywhere else. The columns are found by their names (for example full_name, email, phone_number, country). Only the email is required. If there is no country column, the country is worked out from international phone numbers (+234 means Nigeria), then the box below is used, then "Unknown". Invalid emails and domains that cannot receive mail are skipped. Duplicates are merged, and anyone unsubscribed or suppressed stays that way.</p><label>File (.xlsx or .csv)</label><input type=file id=f accept=".xlsx,.csv,.txt,.tsv"><label>Tag for everyone in this file (optional)</label><input id=t placeholder="e.g. facebook-leads"><label>Country for anyone whose country is unknown (optional)</label><input id=c placeholder="e.g. Nigeria"><button onclick="go()">Import</button><pre id=o style="white-space:pre-wrap"></pre><script>async function go(){const f=document.getElementById('f').files[0];if(!f)return;const o=document.getElementById('o');o.textContent='Importing. Large lists take a minute or two...';const r=await fetch('/admin/import?tag='+encodeURIComponent(document.getElementById('t').value)+'&country='+encodeURIComponent(document.getElementById('c').value),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});o.textContent=await r.text();}</script>`, 'Import')));
+app.post('/admin/import', admin, express.raw({ type: '*/*', limit: '25mb' }), async (req, res) => {
+  let rows; try { rows = readSheet(Buffer.isBuffer(req.body) ? req.body : Buffer.from(String(req.body || ''))); }
+  catch { return res.send('This file could not be read. Save it as .xlsx or .csv and try again.'); }
+  if (!rows.length) return res.send('The file is empty.');
+  const c = findColumns(rows[0]), hasH = c.header;
+  if (c.email < 0) return res.send('No email column was found. Make sure one column is called "email".');
+  const cell = (r, i) => i >= 0 ? String(r[i] ?? '').trim() : '', defCountry = String(req.query.country || '').trim().slice(0, 60);
+  let fromPhone = 0, fromBox = 0, unknown = 0;
   const erased = new Set((await q('SELECT hash FROM erased')).rows.map(x => x.hash));
   const fileTag = String(req.query.tag || '').trim().toLowerCase(), seen = new Set(), good = []; let invalid = 0, dup = 0, fixed = 0, junk = 0;
   for (const r of rows.slice(hasH ? 1 : 0)) {
-    let email = (r[c.email] || '').trim().toLowerCase(); { const [lp, dm] = email.split('@'); if (TYPOS[dm]) { email = lp + '@' + TYPOS[dm]; fixed++; } }
+    let email = cell(r, c.email).toLowerCase(); { const [lp, dm] = email.split('@'); if (TYPOS[dm]) { email = lp + '@' + TYPOS[dm]; fixed++; } }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { invalid++; continue; }
     if (DISPOSABLE.has(email.split('@')[1]) || erased.has(hash(email))) { junk++; continue; }
     if (seen.has(email)) { dup++; continue; } seen.add(email);
     const tags = [...new Set([fileTag, ...(c.tags >= 0 ? r[c.tags] || '' : '').split(';')].map(x => x.trim().toLowerCase()).filter(Boolean))];
-    good.push({ email, name: tidyName(r[c.name]).slice(0, 80), country: (r[c.country] || '').trim().slice(0, 60) || 'Unknown', tags });
+    const name = cell(r, c.name) || [cell(r, c.first), cell(r, c.last)].filter(Boolean).join(' ');
+    let country = cell(r, c.country).slice(0, 60);
+    if (!country) { country = countryFromPhone(cell(r, c.phone)); if (country) fromPhone++; else if (defCountry) { country = defCountry; fromBox++; } else { country = 'Unknown'; unknown++; } }
+    good.push({ email, name: tidyName(name).slice(0, 80), country, tags });
   }
   const mx = new Map(), doms = [...new Set(good.map(g => g.email.split('@')[1]))];
   for (let i = 0; i < doms.length; i += 50) await Promise.all(doms.slice(i, i + 50).map(async d => { try { mx.set(d, (await dns.resolveMx(d)).length > 0); } catch { mx.set(d, false); } }));
@@ -225,7 +233,7 @@ app.post('/admin/import', admin, express.text({ type: '*/*', limit: '25mb' }), a
      ON CONFLICT(email) DO UPDATE SET tags=(SELECT ARRAY(SELECT DISTINCT unnest(subscribers.tags||EXCLUDED.tags))) RETURNING (xmax=0) AS inserted`, [g.email, g.name, g.country, g.tags]);
     r.rows[0].inserted ? added++ : existing++;
   }
-  res.send(`Done.\nAdded: ${added}\nAlready in the system (tags merged): ${existing}\nDuplicates inside the file: ${dup}\nInvalid emails: ${invalid}\nDomains that cannot receive mail: ${noMx}\nTypos fixed (for example gmial.com): ${fixed}\nSkipped (disposable addresses or people who asked for deletion): ${junk}\n\nImported leads do not get the welcome sequence. They are ready for broadcasts.`);
+  res.send(`Done.\nAdded: ${added}\nAlready in the system (tags merged): ${existing}\nDuplicates inside the file: ${dup}\nInvalid emails: ${invalid}\nDomains that cannot receive mail: ${noMx}\nTypos fixed (for example gmial.com): ${fixed}\nSkipped (disposable addresses or people who asked for deletion): ${junk}\n\nCountry taken from the phone number: ${fromPhone}\nCountry taken from the box: ${fromBox}\nCountry unknown: ${unknown}\n\nImported leads do not get the welcome sequence. They are ready for broadcasts.`);
 });
 
 // ---- Drip sequence editor ----

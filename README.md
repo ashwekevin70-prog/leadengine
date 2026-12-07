@@ -36,7 +36,7 @@ Easiest: put the site behind Cloudflare (free, orange cloud on) and make sure Ne
 Without Cloudflare it falls back to the offline geoip-lite package (installed by npm install, no account needed). Run `npm run migrate` again after updating.
 
 ## 7. Your existing 10,000+ leads (new)
-Admin > Import leads. Upload the CSV (Name, Email, Country, optional Tags). Tag the file (for example css-bundle) so you can segment later.
+Admin > Import leads. Upload an Excel (.xlsx) or CSV file, straight from Meta Leads Center is fine. Columns are found by name (full_name or first and last name, email, phone_number, country, tags). Only email is required. With no country column, the country comes from international phone numbers (+234 is Nigeria), then from the optional box on the page, then "Unknown". Tag the file (for example facebook-leads) so you can segment later.
 Broadcasts default to everyone. Filters (country, tag, source) are optional. A review screen shows exactly how many will be sent.
 Staged sending: send to the first 500, check bounces on the dashboard, then send again with the same subject and a bigger number. Nobody gets it twice.
 IAM: add the ses:GetAccount permission so the app reads your real SES limits and never exceeds them.
