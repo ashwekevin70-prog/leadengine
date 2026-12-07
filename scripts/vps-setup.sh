@@ -27,6 +27,9 @@ fi
 FRONT_NET=church-workers-academy_default
 if docker network inspect "$FRONT_NET" >/dev/null 2>&1; then setkv COMPOSE_FILE "docker-compose.yml:docker-compose.front.yml"; fi
 
+# The leads page moved from kevinashwe.com to join.kevinashwe.com.
+grep -q '^SITE_URL=https://kevinashwe.com$' .env && setkv SITE_URL https://join.kevinashwe.com && echo "Web address updated to https://join.kevinashwe.com"
+
 echo "Building and starting Lead Engine. The first time takes a few minutes..."
 docker compose up -d --build || { echo "Start failed. Send a screenshot of the lines above."; exit 1; }
 
@@ -38,6 +41,7 @@ if [ "${n:-0}" -gt 0 ]; then docker compose exec -T db psql -U leads -d leads -q
 CADDY=$(docker ps --format '{{.Names}}' | grep -m1 -E '^church-workers-academy-caddy')
 if [ -n "$CADDY" ]; then
   mkdir -p /opt/caddy-sites && cp deploy/caddy/leadengine.caddy /opt/caddy-sites/leadengine.caddy
+  [ -f /opt/caddy-sites/kevinashwe-home.caddy ] || cp deploy/caddy/home-placeholder.caddy /opt/caddy-sites/kevinashwe-home.caddy
   if docker exec "$CADDY" grep -q '/etc/caddy/sites' /etc/caddy/Caddyfile 2>/dev/null; then
     docker exec "$CADDY" caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 && echo "OK: kevinashwe.com is connected to the front door." || echo "The front door did not accept the settings. Run: docker logs --tail 30 $CADDY"
   else

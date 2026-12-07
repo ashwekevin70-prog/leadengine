@@ -1,10 +1,7 @@
-# kevinashwe.com is served through the VPS "front door": the Church Workers Academy's Caddy, which owns ports 80 and 443.
-# That Caddy reads every *.caddy file in /opt/caddy-sites on the VPS. scripts/vps-setup.sh copies this file there.
-kevinashwe.com {
+# The leads page lives at join.kevinashwe.com, served through the VPS "front door": the Church Workers Academy's Caddy,
+# which owns ports 80 and 443 and reads every *.caddy file in /opt/caddy-sites. scripts/vps-setup.sh copies this file there.
+# This file only claims join.kevinashwe.com. The main site kevinashwe.com belongs to its own project.
+join.kevinashwe.com {
 	encode zstd gzip
 	reverse_proxy leadengine-web:3000
-}
-
-www.kevinashwe.com {
-	redir https://kevinashwe.com{uri} permanent
 }

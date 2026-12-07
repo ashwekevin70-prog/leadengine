@@ -1,0 +1,7 @@
+# TEMPORARY settings for kevinashwe.com until the profile and shop website exists.
+# scripts/vps-setup.sh puts this in /opt/caddy-sites/kevinashwe-home.caddy ONLY if that file does not exist yet,
+# so the future website can replace it with its own settings and Lead Engine will never overwrite them.
+# Until then, visitors to kevinashwe.com are sent to the free manual page.
+kevinashwe.com, www.kevinashwe.com {
+	redir https://join.kevinashwe.com{uri} temporary
+}

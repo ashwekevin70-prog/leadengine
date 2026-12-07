@@ -1,4 +1,4 @@
-# Lead Engine (kevinashwe.com)
+# Lead Engine (join.kevinashwe.com)
 Landing page, double opt-in, lead magnet, drip sequence, broadcasts, Amazon SES, bounce/complaint handling.
 
 ## 1. AWS SES (do this first, approval takes about 1 day)
@@ -6,16 +6,16 @@ Landing page, double opt-in, lead magnet, drip sequence, broadcasts, Amazon SES,
 2. In the same identity set a custom MAIL FROM domain: bounce.kevinashwe.com (add the MX and TXT records it shows).
 3. Add DNS TXT: name _dmarc, value: v=DMARC1; p=none; rua=mailto:localchurchschool@gmail.com
 4. SES > Configuration sets > create "leads-events". Add event destination: Bounce, Complaint, to a new SNS topic.
-5. SNS > topic > Create subscription: protocol HTTPS, endpoint https://kevinashwe.com/sns (start the app first; it auto-confirms).
+5. SNS > topic > Create subscription: protocol HTTPS, endpoint https://join.kevinashwe.com/sns (start the app first; it auto-confirms).
 6. SES > Account dashboard > Request production access. Describe: opt-in with double confirmation, one-click unsubscribe, automatic bounce and complaint suppression.
 7. SES > Suppression list: enable account-level suppression for bounces and complaints.
 8. IAM: create user with the ses:SendEmail permission only, put its keys in .env.
 9. Put the ARN of the SNS topic from step 4 in SNS_TOPIC_ARN. Bounce messages from any other Amazon topic are refused (otherwise anyone with an AWS account could suppress your list).
 
 ## 2. Server (Ubuntu VPS)
-Install Node 22 or newer (Node 20 is no longer supported), PostgreSQL, Caddy. Point DNS A record for kevinashwe.com to the server. Caddy config:
+Install Node 22 or newer (Node 20 is no longer supported), PostgreSQL, Caddy. Point DNS A record for join.kevinashwe.com to the server. Caddy config:
 Easier: use Docker instead, see section 13.
-kevinashwe.com { reverse_proxy localhost:3000 }
+join.kevinashwe.com { reverse_proxy localhost:3000 }
 Then: cp .env.example .env (fill in), npm install, npm run migrate, then run `npm run web` and `npm run worker` under pm2.
 
 ## 3. Before sending to your list
@@ -45,10 +45,10 @@ IAM: add the ses:GetAccount permission so the app reads your real SES limits and
 Run `npm run migrate` again. Then `psql $DATABASE_URL -f sequence-starter.sql` to load five drafted follow-up emails (review them first).
 - Crash safety: errors in any page are caught and logged. CSRF: admin posts from other sites are blocked. Put /admin behind Cloudflare Access (free, two-factor) for stronger protection.
 - Emails now include a plain-text version. Links are click-tracked (clicks count as engagement and reactivate inactive people). Note: some security scanners click links, which can inflate clicks.
-- Alerts: you get an email if the circuit breaker pauses sending or many sends fail. Point an uptime monitor (UptimeRobot, free) at https://kevinashwe.com/health.
+- Alerts: you get an email if the circuit breaker pauses sending or many sends fail. Point an uptime monitor (UptimeRobot, free) at https://join.kevinashwe.com/health.
 - Test before launch: `npm test` (unit tests), then `npm run simulate` with the worker running. It uses Amazon's simulator addresses to prove bounces and complaints are suppressed.
 - Backups: add the cron line from scripts/backup.sh and copy backups offsite.
-- Purchases: Paystack dashboard > Settings > API > Webhook URL = https://kevinashwe.com/webhook/purchase and set PAYSTACK_SECRET. Put product=<name> in the payment metadata. Buyers get tags customer and bought-<name>. Other tools: POST JSON {email, product} with header x-webhook-secret.
+- Purchases: Paystack dashboard > Settings > API > Webhook URL = https://join.kevinashwe.com/webhook/purchase and set PAYSTACK_SECRET. Put product=<name> in the payment metadata. Buyers get tags customer and bought-<name>. Other tools: POST JSON {email, product} with header x-webhook-secret.
 - Broadcasts: exclude tags (for example customer), schedule a send time, tags page for bulk tagging. Sunset page retires people who stopped clicking.
 - Data rights: /data lets people download or delete their data. Deleted people are blocked from re-import.
 - Not code, still on you: Google Postmaster Tools for your domain, move DMARC from p=none to p=quarantine after a few clean weeks, and run the imported list through an email verification service before the first big send.
@@ -141,8 +141,8 @@ The files `Dockerfile` and `docker-compose.yml` run everything: the database, th
 2. `cp .env.example .env` and fill it in. Set `DB_PASSWORD` to a long random password (`openssl rand -hex 24`). Leave `DATABASE_URL` as it is; Docker sets it.
 3. `docker compose up -d --build`. The database tables are created automatically. Or do steps 2 to 4 in one go: `bash scripts/vps-setup.sh`
 4. Load the follow-up emails once: `docker compose exec -T db psql -U leads -d leads < sequence-starter.sql`
-5. Web address: on the VPS the Church Workers Academy's Caddy is the front door (it owns ports 80 and 443). `scripts/vps-setup.sh` joins its network and copies `deploy/caddy/leadengine.caddy` into `/opt/caddy-sites`, which that Caddy reads. Without the Academy, run your own Caddy with `kevinashwe.com { reverse_proxy localhost:3100 }`.
-6. Check: `docker compose ps` shows everything Up, and https://kevinashwe.com/health says ok.
+5. Web address: on the VPS the Church Workers Academy's Caddy is the front door (it owns ports 80 and 443). `scripts/vps-setup.sh` joins its network and copies `deploy/caddy/leadengine.caddy` into `/opt/caddy-sites`, which that Caddy reads. Without the Academy, run your own Caddy with `join.kevinashwe.com { reverse_proxy localhost:3100 }`.
+6. Check: `docker compose ps` shows everything Up, and https://join.kevinashwe.com/health says ok.
 
 Updating later: `git pull && docker compose up -d --build`. Logs: `docker compose logs -f web worker ads`.
 Backups: `docker compose exec -T db pg_dump -U leads leads > backup.sql` (copy it off the server regularly).
