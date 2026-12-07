@@ -24,6 +24,8 @@ export const CONTENT = {
 
   quotesTitle: 'What church leaders say',
   quotes: [
+    { text: 'Your teachings have encouraged me to examine my church structure and identify the skills I lack. With the materials provided, I have been able to improve myself and train my ministers effectively.', who: 'Pastor Felix Young, General Overseer', where: 'Greenfield Ministry, Port Harcourt' },
+    { text: 'Words cannot tell how much you are molding me and our Church through the Material.', who: 'Pst Aminaba Solomon', where: 'Ghana' },
     { text: 'Your manual gave language to silent burdens, clarity to hidden dysfunctions, and courage to confront what has long been tolerated.', who: 'Rev. Elisha Nehemiah', where: 'Kenya' },
     { text: 'Out of all the conferences I\'ve attended and books I\'ve purchased, nobody has ever shared the things like what I\'ve received from you.', who: 'Rev T C', where: 'United States' },
     { text: 'Some materials can only be fully valued when you have personally experienced the problems they were designed to solve.', who: 'Pst Caleb T', where: 'Ireland' },
