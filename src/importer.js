@@ -32,8 +32,8 @@ export async function importLeads(buf, opts = {}) {
   if (opts.block) { // a block list: these people are never emailed, even if they are uploaded again later
     let blocked = 0;
     for (const g of good) {
-      const r = await q(`INSERT INTO subscribers(email,name,country,status,consent_text,source,tags,suppressed_reason,suppressed_at) VALUES($1,$2,$3,'suppressed','Imported block list','import-block',$4,'imported block list',now())
-       ON CONFLICT(email) DO UPDATE SET status='suppressed', suppressed_reason=coalesce(subscribers.suppressed_reason,'imported block list'), suppressed_at=coalesce(subscribers.suppressed_at,now()) RETURNING id`, [g.email, g.name, g.country, g.tags]);
+      const r = await q(`INSERT INTO subscribers(email,name,country,status,consent_text,source,tags,suppressed_reason,suppressed_at) VALUES($1,$2,$3,'suppressed','Imported block list','import-block',$4,$5,now())
+       ON CONFLICT(email) DO UPDATE SET status='suppressed', suppressed_reason=coalesce(subscribers.suppressed_reason,$5), suppressed_at=coalesce(subscribers.suppressed_at,now()) RETURNING id`, [g.email, g.name, g.country, g.tags, String(opts.reason || 'imported block list').slice(0, 60)]);
       await q(`DELETE FROM email_queue WHERE subscriber_id=$1 AND status='queued'`, [r.rows[0].id]); blocked++;
     }
     return (`Done.\nBlocked: ${blocked}\nInvalid emails: ${invalid}\nDuplicates inside the file: ${dup}\n\nThese people will never be emailed, even if they appear in a lead file you upload later.`);
@@ -44,7 +44,7 @@ export async function importLeads(buf, opts = {}) {
   for (const g of good) {
     if (!mx.get(g.email.split('@')[1])) { noMx++; continue; }
     const r = await q(`INSERT INTO subscribers(email,name,country,status,consent_text,source,tags,confirmed_at) VALUES($1,$2,$3,'subscribed','Imported existing lead','import',$4,now())
-     ON CONFLICT(email) DO UPDATE SET tags=(SELECT ARRAY(SELECT DISTINCT unnest(subscribers.tags||EXCLUDED.tags))) RETURNING (xmax=0) AS inserted`, [g.email, g.name, g.country, g.tags]);
+     ON CONFLICT(email) DO UPDATE SET tags=(SELECT ARRAY(SELECT DISTINCT unnest(subscribers.tags||EXCLUDED.tags)))${opts.replaceNames ? ', name=EXCLUDED.name' : ''} RETURNING (xmax=0) AS inserted`, [g.email, g.name, g.country, g.tags]);
     r.rows[0].inserted ? added++ : existing++;
   }
   return (`Done.\nAdded: ${added}\nAlready in the system (tags merged): ${existing}\nDuplicates inside the file: ${dup}\nInvalid emails: ${invalid}\nDomains that cannot receive mail: ${noMx}\nTypos fixed (for example gmial.com): ${fixed}\nSkipped (disposable addresses or people who asked for deletion): ${junk}\n\nCountry taken from the phone number: ${fromPhone}\nCountry taken from the box: ${fromBox}\nCountry unknown: ${unknown}\n\nImported leads do not get the welcome sequence. They are ready for broadcasts.`);
