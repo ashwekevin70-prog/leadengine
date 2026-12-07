@@ -113,3 +113,12 @@ What changed:
 - **Set a spending limit on the platforms too.** The agent checks spend hourly. As a backstop the platforms enforce themselves, set an account spending limit in Meta (Billing > Payment settings > Account spending limit) and keep Google daily budgets within your cap.
 - **The agent** runs one job at a time (the Run button says so if the worker is already running). If a platform cannot be read, no decisions are made about it that day and the report says why. If Claude is unreachable, the built-in plan and ads are used instead of an error page.
 - **Faster** lookups for confirm, download, click and unsubscribe links, broadcasts and the circuit breaker. The database uses your TIMEZONE so "today" matches your reports.
+
+## 11. Confirmation reminder (new)
+Run `npm run migrate` again (adds one column). Then restart the worker.
+Many people never click the confirmation link: the email lands in spam or promotions, or they get busy. Each of them now gets ONE reminder with the confirm button, about 20 hours after signing up.
+- Nobody gets it twice. Anyone who confirms in the meantime is skipped, and so is anyone who unsubscribed.
+- Only people who signed up in the last few days are reminded, so switching it on does not email old signups.
+- It goes through the normal email queue, so it respects your SES limits and the circuit breaker.
+- Edit it at Admin > Drip sequence (top box): on or off, how many hours to wait (6 to 72), subject and text, and send yourself a test. The confirm button is always added, so it cannot be removed by mistake.
+- The dashboard and the Drip sequence page show how many reminders were sent and how many people confirmed after receiving one.

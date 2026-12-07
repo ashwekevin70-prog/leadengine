@@ -9,6 +9,7 @@ import { send, esc, merge, toHtml, getQuota, verifyClick, SITE } from './mail.js
 import { tidyName, parseCsv, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems } from './util.js';
 import { readPurchase } from './purchase.js';
 import { breakerState, resumeBreaker } from './breaker.js';
+import { getReminder, saveReminder, reminderStats, reminderHtml, reminderSubject, LIMITS as REMIND } from './reminder.js';
 import crypto from 'node:crypto';
 import { makeAdsRouter } from './ads/admin.js';
 import { onConfirmed, onPurchase } from './ads/conversions.js';
@@ -133,11 +134,11 @@ app.post('/sns', express.text({ type: '*/*', limit: '1mb' }), (req, res) => { //
 const admin = (req, res, next) => { const [u, p] = Buffer.from((req.headers.authorization || '').slice(6), 'base64').toString().split(':');
   if (safeEqual(u, E.ADMIN_USER) && safeEqual(p, E.ADMIN_PASS)) return next(); res.set('WWW-Authenticate', 'Basic').sendStatus(401); };
 app.get('/admin', admin, async (_, r) => {
-  const br = await breakerState(), warn = [];
+  const br = await breakerState(), rm = await reminderStats(), warn = [];
   if (br.paused) warn.push(`<b>Sending is PAUSED by the circuit breaker.</b> Since ${esc(new Date(br.since).toLocaleString('en-GB'))}: ${br.sent} sent, ${br.b} bounces, ${br.c} complaints (limits: 2% bounces, 0.05% complaints). Fix the cause first (usually a bad imported list), then resume. Resuming starts the count again from now.<form method=post action=/admin/breaker/resume onsubmit="return confirm('Resume sending? Only do this after fixing the cause of the bounces or complaints.')"><button style="background:#a33;margin-top:8px">Resume sending</button></form>`);
   if (!SNS_TOPICS.length) warn.push('<b>SNS_TOPIC_ARN is not set.</b> Put your bounce topic ARN in .env so bounce messages from other Amazon accounts are refused.');
   const quota = await getQuota(), { rows: [cl] } = await q(`SELECT count(*) clicks, count(DISTINCT subscriber_id) people FROM clicks WHERE at>now()-interval '7 days'`); const { rows } = await q(`SELECT status, count(*) FROM subscribers GROUP BY 1`), { rows: [qq] } = await q(`SELECT count(*) FILTER (WHERE status='queued') queued, count(*) FILTER (WHERE status='sent') sent, count(*) FILTER (WHERE status='failed') failed FROM email_queue`);
-  r.send(page(`${NAV}<h2>Dashboard</h2>${warn.map(w => `<div style="background:#fff3f3;border:1px solid #e0b4b4;padding:12px;border-radius:8px;margin:10px 0;font:14px Arial">${w}</div>`).join('')}<pre>${rows.map(x => x.status + ': ' + x.count).join('\n')}\n\nQueued: ${qq.queued}  Sent: ${qq.sent}  Failed: ${qq.failed}\nClicks (7 days): ${cl.clicks} from ${cl.people} people\n\nSES: ${quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed, max ' + quota.rate + ' per second' : 'quota unavailable (add ses:GetAccount permission)'}</pre>
+  r.send(page(`${NAV}<h2>Dashboard</h2>${warn.map(w => `<div style="background:#fff3f3;border:1px solid #e0b4b4;padding:12px;border-radius:8px;margin:10px 0;font:14px Arial">${w}</div>`).join('')}<pre>${rows.map(x => x.status + ': ' + x.count).join('\n')}\n\nQueued: ${qq.queued}  Sent: ${qq.sent}  Failed: ${qq.failed}\nClicks (7 days): ${cl.clicks} from ${cl.people} people\nConfirmation reminders (30 days): ${rm.reminded} sent, ${rm.confirmed_after} confirmed after it${rm.reminded ? ' (' + Math.round(100 * rm.confirmed_after / rm.reminded) + '%)' : ''}\n\nSES: ${quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed, max ' + quota.rate + ' per second' : 'quota unavailable (add ses:GetAccount permission)'}</pre>
 <form method=post action=/admin/broadcast><b>Send a broadcast (default: everyone subscribed)</b><label>Subject</label><input name=subject required><label>Body (HTML ok, use {{FirstName}})</label><textarea name=body rows=8 style="width:100%" required></textarea>
 <p style="font:13px Arial">Optional filters. Leave all empty to send to everyone.</p><label>Country</label><input name=country><label>Tag</label><input name=tag placeholder="e.g. css-bundle"><label>Exclude tag (skip these people)</label><input name=xtag placeholder="e.g. customer"><label>Source</label><select name=source style="width:100%;padding:12px;margin:6px 0 12px"><option value="">Any</option><option value=landing>Landing page signups</option><option value=import>Imported leads</option></select>
 <label>Send to the first N only (staged sending, optional)</label><input name=limit type=number min=1 placeholder="e.g. 500"><label>Send at (optional, your time)</label><input name=send_at type=datetime-local><button>Review and send</button></form>
@@ -190,13 +191,31 @@ app.post('/admin/import', admin, express.text({ type: '*/*', limit: '25mb' }), a
 const urlenc = express.urlencoded({ extended: false, limit: '1mb' });
 app.use('/admin/ads', admin, makeAdsRouter({ page, NAV })); // the ads agent
 app.get('/admin/sequence', admin, async (_, r) => {
+  const R = await getReminder(), st = await reminderStats();
+  const reminderBox = `<form method=post action=/admin/reminder style="margin:14px 0;border:2px solid #1a3a5c"><b>Reminder for people who did not confirm</b>
+<p style="font:14px Arial;margin:6px 0 12px">Many people miss the confirmation email (spam, promotions, or just busy). This sends ONE reminder with the confirm button to anyone still unconfirmed. Nobody gets it twice, and nobody who has confirmed gets it. Last 30 days: <b>${st.reminded}</b> reminded, <b>${st.confirmed_after}</b> confirmed after it${st.reminded ? ` (${Math.round(100 * st.confirmed_after / st.reminded)}%)` : ''}.</p>
+<div class=c><input type=checkbox name=on value=1 ${R.on ? 'checked' : ''} style="width:auto"><span>Send the reminder</span></div>
+<label>Send it this many hours after signup (${REMIND.minHours} to ${REMIND.maxHours})</label><input name=hours type=number min=${REMIND.minHours} max=${REMIND.maxHours} value="${R.hours}" required>
+<label>Subject</label><input name=subject value="${esc(R.subject)}" maxlength=200 required>
+<label>Text (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Magnet}}). The confirm button and a "did not sign up? ignore this" line are always added below it.</label><textarea name=body rows=7 style="width:100%" required>${esc(R.body)}</textarea>
+<button>Save reminder</button><button formaction=/admin/reminder/test style="background:#666;margin-top:8px">Send test to ${esc(E.REPLY_TO)}</button></form>`;
   const { rows } = await q(`SELECT s.*, (SELECT count(*) FROM email_queue e WHERE e.step_id=s.id AND e.status='queued') pending FROM sequence_steps s ORDER BY day_offset, id`);
   const form = (s, isNew) => `<form method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0"><b>${isNew ? 'Add a new email' : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>
 <label>Send this many days after confirmation</label><input name=day_offset type=number min=0 value="${isNew ? 7 : s.day_offset}" required><label>Subject</label><input name=subject value="${esc(isNew ? '' : s.subject)}" required>
 <label>Body (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea name=body rows=7 style="width:100%" required>${esc(isNew ? '' : s.body)}</textarea>
 ${isNew ? '<div class=c><input type=checkbox name=backfill style="width:auto"><span>Also schedule it for people already subscribed</span></div><button>Add email</button>'
   : '<button>Save changes</button><button formaction="/admin/sequence/' + s.id + '/test" style="background:#666;margin-top:8px">Send test to ' + esc(E.REPLY_TO) + '</button><button formaction="/admin/sequence/' + s.id + '/delete" style="background:#a33;margin-top:8px" onclick="return confirm(\'Delete this email and cancel its pending sends?\')">Delete</button>'}</form>`;
-  r.send(page(`${NAV}<h2>Drip sequence</h2><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr>${form({}, true)}`, 'Sequence'));
+  r.send(page(`${NAV}<h2>Drip sequence</h2>${reminderBox}<h3>Follow-up emails after confirmation</h3><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr>${form({}, true)}`, 'Sequence'));
+});
+app.post('/admin/reminder', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
+  const v = await saveReminder(req.body);
+  back(res, v.on === '1' ? `Saved. People still unconfirmed ${v.hours} hours after signing up get one reminder.` : 'Saved. The reminder is switched off.');
+});
+app.post('/admin/reminder/test', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
+  const fake = { name: 'Test Friend', country: 'Nigeria' }, magnet = E.LEAD_MAGNET_NAME;
+  try { await send(E.REPLY_TO, '[TEST] ' + merge(reminderSubject(req.body.subject || '', magnet), fake), merge(reminderHtml({ body: req.body.body || '', token: '00000000-0000-0000-0000-000000000000', site: SITE, magnet }), fake), '00000000-0000-0000-0000-000000000000'); }
+  catch (e) { return back(res, 'The test could not be sent: ' + e.message + ' Check your Amazon SES settings in .env.'); }
+  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text in the form, saved or not. (The confirm button in a test goes to an "Invalid link" page.)');
 });
 const back = (res, m) => res.send(page(`${NAV}<p>${esc(m)}</p><p><a href=/admin/sequence>Back to sequence</a></p>`, 'Sequence'));
 app.post('/admin/sequence/new', admin, urlenc, async (req, res) => {

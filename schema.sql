@@ -29,3 +29,6 @@ CREATE INDEX IF NOT EXISTS q_sub ON email_queue(subscriber_id);
 CREATE INDEX IF NOT EXISTS q_sent ON email_queue(sent_at) WHERE status='sent';
 CREATE INDEX IF NOT EXISTS clicks_sub ON clicks(subscriber_id);
 CREATE INDEX IF NOT EXISTS subs_suppressed ON subscribers(suppressed_at) WHERE suppressed_at IS NOT NULL;
+-- Confirmation reminder (added later): when the one reminder was queued for someone who had not confirmed.
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS reminded_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS subs_pending ON subscribers(created_at) WHERE status='pending';

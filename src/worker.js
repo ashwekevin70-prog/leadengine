@@ -2,6 +2,7 @@ import { q } from './db.js';
 import { send, merge, toHtml, getQuota, alertAdmin } from './mail.js';
 import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
+import { queueReminders, LIMITS as REMIND } from './reminder.js';
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 const RATE = +process.env.SES_RATE || 10;
 let lastAlert = 0, lastFail = 0, br = { t: 0, paused: false };
@@ -20,10 +21,13 @@ async function tick() {
   if (qt) { n = Math.min(RATE, Math.floor(qt.rate), Math.floor(qt.max - qt.sent)); if (n <= 0) return; }
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
-     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, subject, html, subscriber_id)
-   SELECT j.*, s.email, s.name, s.country, s.token, s.status AS sub_status FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id`, [n]);
+     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id)
+   SELECT j.*, s.email, s.name, s.country, s.token, s.status AS sub_status, s.created_at AS signed_up FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id`, [n]);
   await Promise.all(rows.map(async j => {
-    if (j.sub_status !== 'subscribed') return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
+    // Reminders go only to people still unconfirmed (and not if the signup is very old, e.g. after a long pause).
+    // Everything else goes only to confirmed subscribers.
+    const ok = j.kind === 'reminder' ? j.sub_status === 'pending' && Date.now() - new Date(j.signed_up).getTime() < REMIND.maxAgeDays * 864e5 : j.sub_status === 'subscribed';
+    if (!ok) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
     const s = { email: j.email, name: j.name, country: j.country, token: j.token };
     try { await send(s.email, merge(j.subject, s), merge(toHtml(j.html), s), s.token); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
     catch (e) { await q(`UPDATE email_queue SET attempts=attempts+1, status=CASE WHEN attempts+1>=3 THEN 'failed' ELSE 'queued' END, scheduled_at=now()+(attempts+1)*interval '10 minutes', error=$2 WHERE id=$1`, [j.id, String(e.message).slice(0, 300)]); }
@@ -34,6 +38,9 @@ async function tick() {
 let busy = false;
 setInterval(async () => { if (busy) return; busy = true; try { await tick(); } catch (e) { console.error(e); } finally { busy = false; } }, 1000);
 console.log('Worker running at', RATE, 'emails/second');
+// Every 5 minutes: queue the one reminder for people who have not confirmed (not while sending is paused).
+const remind = async () => { try { if (await paused()) return; const n = await queueReminders(); if (n) console.log('Queued', n, 'confirmation reminder(s)'); } catch (e) { console.error('Reminders failed', e.message); } };
+setInterval(remind, 300000); setTimeout(remind, 15000);
 setInterval(async () => { // alert if many sends are failing
   try {
     const { rows: [r] } = await q(`SELECT count(*) c FROM email_queue WHERE status='failed' AND picked_at>now()-interval '1 hour'`);
