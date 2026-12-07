@@ -56,6 +56,8 @@ async function proofCount() {
 const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).update('resend|' + email + '|' + ts).digest('hex').slice(0, 32);
 const confirmSubject = () => `Confirm your email to get your free ${E.LEAD_MAGNET_NAME}`;
 const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
+// The email that delivers the manual, sent the moment someone confirms.
+const welcomeHtml = token => `<p>Hi {{FirstName}},</p><p>Thank you for confirming. Here is your free copy of <b>${esc(E.LEAD_MAGNET_NAME)}</b>:</p><p><a href="${SITE}/download/${token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a></p><p>A tip: do not read it all at once. Start with sign number 1 and ask yourself honestly if you see it in your church. Then take the next one.</p><p>Over the next two weeks I will send you a few short emails to help you act on what you find.</p><p>One small favour: please reply to this email with one word, "Received". It tells your email provider that my emails are welcome, so the next ones do not end up in spam.</p><p>Blessings,<br>Kevin Ashwe</p>`;
 async function sendConfirm(s, first) {
   const link = `${SITE}/confirm/${s.token}`;
   await send(s.email, confirmSubject(), `<p>Hi ${esc(first || 'Friend')},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`, s.token);
@@ -135,7 +137,7 @@ app.get('/confirm/:t', async (req, res) => {
       await c.query('BEGIN');
       const u = await c.query(`UPDATE subscribers SET status='subscribed', confirmed_at=now() WHERE id=$1 AND status='pending'`, [s.id]);
       if (u.rowCount) { first = true; // only the first click schedules emails
-        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'welcome',$2,$3)`, [s.id, `Your free ${E.LEAD_MAGNET_NAME}`, `<p>Hi {{FirstName}},</p><p>Thank you for confirming. Here is your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>:</p><p><a href="${SITE}/download/${s.token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a></p>`]);
+        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'welcome',$2,$3)`, [s.id, `{{FirstName}}, here is your free copy of ${E.LEAD_MAGNET_NAME}`, welcomeHtml(s.token)]);
         await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT $1,'drip',subject,body,now()+make_interval(days=>day_offset),id FROM sequence_steps`, [s.id]);
       }
       await c.query('COMMIT');

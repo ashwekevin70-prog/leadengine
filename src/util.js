@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const toHtml = b => /<[a-z][\s\S]*>/i.test(b) ? b : esc(b).replace(/\n/g, '<br>');
+// Plain text becomes HTML: line breaks kept, and web addresses turned into links.
+export const toHtml = b => /<[a-z][\s\S]*>/i.test(b) ? b : esc(b).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)"']/g, u => `<a href="${u}">${u}</a>`).replace(/\n/g, '<br>');
 export const tidyName = n => {
   n = String(n || '').trim().replace(/\s+/g, ' ');
   return n && (n === n.toUpperCase() || n === n.toLowerCase()) ? n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : n;

@@ -1,39 +1,86 @@
--- Drafted follow-up emails. Review and edit before launch (also editable in Admin > Drip sequence).
--- Run BEFORE you have subscribers waiting, because it replaces the placeholder steps:  psql $DATABASE_URL -f sequence-starter.sql
+-- Follow-up emails for the "23 Signs Your Church Structure or System Is Broken" manual.
+-- Review and edit before launch (also editable in Admin > Drip sequence).
+-- Run BEFORE you have subscribers waiting, because it replaces the existing steps:  psql $DATABASE_URL -f sequence-starter.sql
+-- Plain text is fine. Web addresses become links by themselves.
 DELETE FROM sequence_steps;
 INSERT INTO sequence_steps(day_offset,subject,body) VALUES
-(2,'{{FirstName}}, have you opened your kit yet?',$$Hi {{FirstName}},
+(2,'{{FirstName}}, start with sign number 1',$$Hi {{FirstName}},
 
-A quick check-in. Did you get a chance to open your Church Structures Starter Kit?
+Have you opened your copy of 23 Signs Your Church Structure or System Is Broken?
 
-If not, start with just one page: the structure map. Many pastors find that seeing the church on one page shows exactly where the gaps are.
+If not, do not try to read it all at once. Start with sign number 1:
 
-Reply and tell me which part is most useful to you. I read every reply.
+"The church cannot function without you for more than two weeks."
+
+Be honest with yourself. If you travelled or fell sick for two weeks, what would stop? Who would make the decisions? Who would open the doors?
+
+That one question tells you a lot about your structure.
+
+Reply and tell me what you found. I read every reply.
 
 Blessings,
 Kevin Ashwe$$),
-(4,'One thing to do before this Sunday',$$Hi {{FirstName}},
 
-Here is one practical step you can take before this Sunday.
+(5,'What Bishop Felix found in his church',$$Hi {{FirstName}},
 
-Write down every role in your church that depends on you personally. Then circle the three that someone else could carry with a little training.
+Bishop Felix Young is the General Overseer of Greenfield Ministry in Nigeria. This is what he wrote to me:
 
-That short list is where structure starts. It is how a church stops depending on one person and begins to grow through a team.
+"Your teachings have encouraged me to examine my church structure and identify the skills I lack. With the materials provided, I have been able to improve myself and train my ministers effectively."
 
-Blessings,
-Kevin$$),
-(7,'A quick question for you',$$Hi {{FirstName}},
+Notice what he did first. He examined his structure. Then he found what was missing. Then he trained his people.
 
-I would like to know you better. What is the biggest challenge in your church right now?
+That is exactly what the 23 signs are for. They are not there to discourage you. They show you where to start.
 
-- Building a reliable team
-- Putting systems and policies in place
-- Growing beyond the current size
-- Something else
-
-Just reply with a sentence. I will point you to the most helpful resource I have.
+Go through the list this week and tick every sign you see in your church. You may find more than you expected. That is fine. Every pastor I know has found some.
 
 Blessings,
 Kevin$$),
-(10,'Why many churches stay the same size',$$Hi {{FirstName}},<br><br>Most churches do not stay small because of a lack of faith or effort. They stay small because everything runs through one person.<br><br>Structure and systems change that: clear roles, written processes, and leaders who know what is expected of them.<br><br>I have put what I teach on this into one complete bundle for pastors. You can see what is inside here:<br><a href="https://theschoolofthelocalchurch.com">https://theschoolofthelocalchurch.com</a><br><br>Blessings,<br>Kevin$$),
-(14,'Is this the right season for your church?',$$Hi {{FirstName}},<br><br>If you have been thinking about putting real structure in your church, now is a good time to start. The complete bundle gives you the templates, policies and systems in one place, so you do not have to build them from scratch.<br><br><a href="https://theschoolofthelocalchurch.com">See what is inside</a><br><br>Questions? Just reply to this email.<br><br>Blessings,<br>Kevin$$);
+
+(8,'Fix three signs, not twenty-three',$$Hi {{FirstName}},
+
+By now you may have ticked several of the 23 signs. Please do not try to fix them all at once.
+
+Here is a simple way to begin:
+
+1. Choose the three signs that hurt your church the most.
+2. For each one, ask: who, apart from me, could carry this with some training?
+3. Write down how the task should be done, step by step, so it does not live only in your head.
+
+A church grows when its work is shared by a trained team, not carried by one person. Structure is simply how you make that happen.
+
+Which three did you choose? Hit reply and tell me.
+
+Blessings,
+Kevin$$),
+
+(12,'The tools to fix what you found',$$Hi {{FirstName}},
+
+The manual shows you what is broken. Fixing it means putting real structure in place: clear roles, job descriptions, written processes and policies, and a way to train your workers.
+
+Building all of that from scratch takes years. I know, because I did it.
+
+So I put everything I use into one bundle: the Efficient Church Structure and System Bundle. Pastors in Nigeria, Ghana, Kenya, South Africa, Ireland and the United States are already using it.
+
+Pst Caleb from Ireland said it well: "Some materials can only be fully valued when you have personally experienced the problems they were designed to solve."
+
+If the 23 signs showed you some of those problems, you can see what is inside here:
+https://theschoolofthelocalchurch.com
+
+Blessings,
+Kevin$$),
+
+(15,'Can I ask you something, {{FirstName}}?',$$Hi {{FirstName}},
+
+Apostle Thabo Tukela from South Africa wrote to me:
+
+"I've been looking for these materials for many years and I never found them until I met you."
+
+Maybe you have been searching too. If so, you do not need to keep building everything alone.
+
+The Efficient Church Structure and System Bundle gives you the roles, systems and training materials in one place, ready to use with your team:
+https://theschoolofthelocalchurch.com
+
+And if now is not the right time, that is fine. Just reply and tell me your biggest church challenge right now. I will point you to the most helpful thing I have.
+
+Blessings,
+Kevin$$);

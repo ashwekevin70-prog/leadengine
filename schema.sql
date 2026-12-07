@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS email_queue(
 CREATE INDEX IF NOT EXISTS qdue ON email_queue(status, scheduled_at);
 CREATE TABLE IF NOT EXISTS campaigns(id SERIAL PRIMARY KEY, subject TEXT, body TEXT, created_at TIMESTAMPTZ DEFAULT now());
 INSERT INTO sequence_steps(day_offset,subject,body)
-SELECT * FROM (VALUES (2,'{{FirstName}}, did you open your kit?','Hi {{FirstName}},<br><br>Edit this follow-up in the sequence_steps table.'),
+SELECT * FROM (VALUES (2,'{{FirstName}}, did you open your manual?','Hi {{FirstName}},<br><br>Edit this follow-up in the sequence_steps table.'),
  (4,'One practical step for this Sunday','Hi {{FirstName}},<br><br>Edit this follow-up too.'),
  (7,'A quick question for you','Hi {{FirstName}},<br><br>Reply and tell me your biggest church challenge right now.')) v
 WHERE NOT EXISTS (SELECT 1 FROM sequence_steps);

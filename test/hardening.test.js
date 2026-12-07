@@ -82,3 +82,10 @@ test('failedPlatforms reads the sync log', () => {
   assert.deepEqual([...failedPlatforms(['meta: 12 items, 40 result rows', 'google: FAILED Google Ads: version sunset'])], ['google']);
   assert.equal(failedPlatforms([]).size, 0); assert.equal(failedPlatforms(undefined).size, 0);
 });
+
+test('plain-text emails turn web addresses into links, and keep text safe', async () => {
+  const { toHtml } = await import('../src/util.js');
+  assert.equal(toHtml('See it here:\nhttps://example.com/a.'), 'See it here:<br><a href="https://example.com/a">https://example.com/a</a>.');
+  assert.equal(toHtml('5 < 6 & ok'), '5 &lt; 6 &amp; ok');
+  assert.equal(toHtml('<p>Already HTML https://x.com</p>'), '<p>Already HTML https://x.com</p>');
+});
