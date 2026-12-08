@@ -159,3 +159,6 @@ Updating later: `git pull && docker compose up -d --build`. Logs: `docker compos
 Backups: `docker compose exec -T db pg_dump -U leads leads > backup.sql` (copy it off the server regularly).
 
 **Automatic updates.** Run once on the VPS: `bash /opt/leadengine/scripts/install-auto-update.sh`. After that the server checks GitHub every 5 minutes and installs any new version by itself (your .env and data are kept; if a new version fails to build, the old one keeps running). The dashboard shows the running version. What it did: `tail -n 20 /var/log/leadengine-update.log`.
+
+## Blog
+Admin > Blog. Write articles (or let the helper draft one in your voice), add a cover and pictures, then publish or schedule. Articles live at /blog, each with a box to get the free manual. Sign-ups from an article are counted against it in Admin > Blog. The site also serves /sitemap.xml, /robots.txt, /blog/rss.xml and /llms.txt (a summary for AI assistants), and tells Bing and others about new articles straight away (IndexNow). Three starter articles are added as drafts the first time: read them, change anything, then publish. "Make a newsletter from it" turns an article into a newsletter draft.

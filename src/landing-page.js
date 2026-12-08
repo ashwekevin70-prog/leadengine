@@ -67,16 +67,18 @@ blockquote p{margin:0 0 12px}blockquote footer{font:600 13.5px Arial,sans-serif;
  .narrow{max-width:760px;margin-left:auto;margin-right:auto}section{margin-top:48px}
 }`;
 
-// meta = { description, url, image }: what WhatsApp, Facebook and search engines show when the link is shared.
-export const shell = (title, body, extraHead = '', meta = {}) => `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
-<meta name=description content="${esc(meta.description || title)}"><meta name=theme-color content="#14283f">
+// meta = { description, url, image, type, ld, noindex, preload, rss }: what WhatsApp, Facebook and search engines show when the link is shared.
+export const shell = (title, body, extraHead = '', meta = {}) => { const origin = meta.url ? new URL(meta.url).origin : '';
+  return `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+<meta name=description content="${esc(meta.description || title)}"><meta name=theme-color content="#14283f">${meta.noindex ? '<meta name=robots content="noindex">' : ''}
 <link rel=icon type=image/png href="/static/icon.png?v=1"><link rel=apple-touch-icon href="/static/apple-touch-icon.png?v=1">
-${meta.url ? `<link rel=canonical href="${esc(meta.url)}"><meta property=og:type content=website><meta property=og:url content="${esc(meta.url)}"><meta property=og:title content="${esc(title)}"><meta property=og:description content="${esc(meta.description || '')}"><meta property=og:image content="${esc(meta.url.replace(/\/$/, ''))}/static/og.jpg?v=1"><meta property=og:image:width content=1200><meta property=og:image:height content=630><meta name=twitter:card content=summary_large_image>` : ''}
-<link rel=preload as=image href="/static/cover.webp?v=1" type="image/webp" fetchpriority=high>${extraHead}<style>${CSS}</style></head><body>${body}</body></html>`;
+${meta.url ? `<link rel=canonical href="${esc(meta.url)}"><meta property=og:type content=${meta.type || 'website'}><meta property=og:url content="${esc(meta.url)}"><meta property=og:title content="${esc(title)}"><meta property=og:description content="${esc(meta.description || '')}"><meta property=og:image content="${esc(meta.image ? origin + meta.image : origin + '/static/og.jpg?v=1')}">${meta.image ? '' : '<meta property=og:image:width content=1200><meta property=og:image:height content=630>'}<meta name=twitter:card content=summary_large_image>` : ''}
+${meta.rss ? `<link rel=alternate type=application/rss+xml title="Blog" href="${esc(meta.rss)}">` : ''}${meta.ld ? `<script type=application/ld+json>${JSON.stringify(meta.ld).replace(/</g, '\\u003c')}</script>` : ''}
+${meta.preload === false ? '' : '<link rel=preload as=image href="/static/cover.webp?v=1" type="image/webp" fetchpriority=high>'}${extraHead}<style>${CSS}</style></head><body>${body}</body></html>`; };
 
 // Checks each field when the visitor leaves it (never while typing), suggests a fix for common email typos,
 // clears the message as soon as they correct it, and shows "Sending..." so nobody presses twice on slow data.
-const FORM_JS = `(function(){var f=document.getElementById('signup');if(!f)return;
+export const FORM_JS = `(function(){var f=document.getElementById('signup');if(!f)return;
 var T={'gmial.com':'gmail.com','gmai.com':'gmail.com','gamil.com':'gmail.com','gmail.co':'gmail.com','gmail.con':'gmail.com','gmal.com':'gmail.com','yaho.com':'yahoo.com','yahooo.com':'yahoo.com','yahoo.con':'yahoo.com','hotmial.com':'hotmail.com','outlok.com':'outlook.com'};
 function say(i,m,fix){var h=document.getElementById(i.id+'-h');if(!h)return;h.textContent='';i.removeAttribute('aria-invalid');if(!m)return;
  if(fix){h.textContent='Did you mean ';var b=document.createElement('button');b.type='button';b.textContent=fix;b.onclick=function(){i.value=fix;say(i);i.focus()};h.appendChild(b);h.appendChild(document.createTextNode('?'));}
@@ -133,7 +135,7 @@ ${C.inside ? `<section class=narrow><h2>${esc(C.insideTitle)}</h2><p class=intro
 <section class=narrow><h2>${esc(C.aboutTitle)}</h2><div class=about><picture><source srcset="/static/kevin.webp?v=1" type="image/webp"><img src="/static/kevin.jpg?v=1" width=240 height=240 alt="Kevin Ashwe" loading=lazy></picture><p>${esc(C.about)}</p></div></section>
 ${C.faq ? `<section class="narrow faq"><h2>${esc(C.faqTitle)}</h2>${C.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>` : ''}
 <section class="narrow close"><p>${esc(C.closing)}</p><a class="btn alt" href=#signup onclick="var e=document.getElementById('name');if(e){setTimeout(function(){e.focus()},300)}">${esc(lp.button)}</a></section>
-<p class=foot>${esc(v.brand || '')}${v.address ? ', ' + esc(v.address) : ''} &middot; <a href=/privacy>Privacy</a> &middot; <a href=/data>Your data</a></p>
+<p class=foot>${esc(v.brand || '')}${v.address ? ', ' + esc(v.address) : ''} &middot; <a href=/blog>Blog</a> &middot; <a href=/privacy>Privacy</a> &middot; <a href=/data>Your data</a></p>
 </main><script>${FORM_JS}</script>${v.tracking?.scripts || ''}`;
   return shell(lp.headline, body, '', { description: C.description || lp.subhead, url: v.site });
 }

@@ -56,3 +56,13 @@ CREATE INDEX IF NOT EXISTS clicks_newsletter ON clicks(newsletter_id) WHERE news
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS unsubscribed_at TIMESTAMPTZ;
 -- Sales follow-ups skip people with this tag (for example bought-church-structure-bundle). Replaces the yes/no skip_buyers. Added later.
 ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS skip_tag TEXT;
+-- Blog (Admin > Blog). Pictures are kept in the database so they survive rebuilds of the server. Added later.
+CREATE TABLE IF NOT EXISTS blog_authors(slug TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT DEFAULT '', bio TEXT DEFAULT '');
+INSERT INTO blog_authors(slug,name,role,bio) VALUES('kevin-ashwe','Kevin Ashwe','Senior Pastor and ministry trainer',
+ 'Kevin Ashwe is a senior pastor in Abuja, Nigeria. He helps pastors build Church structures and systems that work without them. His training materials are used in Bible Colleges, local Churches and Pastors conferences across Europe, Asia and Africa.')
+ ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS blog_posts(id SERIAL PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL DEFAULT '', excerpt TEXT DEFAULT '', body TEXT DEFAULT '',
+  cover TEXT, author TEXT DEFAULT 'kevin-ashwe', status TEXT NOT NULL DEFAULT 'draft', published_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now());
+CREATE INDEX IF NOT EXISTS blog_pub ON blog_posts(published_at DESC) WHERE status='published';
+CREATE TABLE IF NOT EXISTS blog_images(name TEXT PRIMARY KEY, mime TEXT NOT NULL, data BYTEA NOT NULL, created_at TIMESTAMPTZ DEFAULT now());
+ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS old_slugs TEXT[];

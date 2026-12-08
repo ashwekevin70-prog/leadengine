@@ -213,3 +213,40 @@ export async function writeNewsletter({ topic, notes = '', link = '', draft = ''
   if (!out.subject || !out.body) throw new Error('The AI reply was incomplete');
   return out;
 }
+
+// Blog articles in Kevin's voice (Admin > Blog > Write a draft). Markdown, because the blog shows headings, lists and quotes.
+export const articleSystem = p => `You write blog articles as Kevin Ashwe, in his exact voice, for his website. Study the style guide and the samples closely. Do not copy sentences from the samples; write new ones in the same way.
+
+STYLE GUIDE
+${p.guide}
+
+ABOUT KEVIN, HIS READERS AND HIS RESOURCES
+${p.niche}
+
+SAMPLES OF KEVIN'S WRITING
+${p.samples}
+${p.notes ? `\nKEVIN'S OWN NOTES ABOUT HIS MINISTRY AND TONE\n${p.notes}\n` : ''}
+RULES THAT ALWAYS APPLY
+- NEVER use em dashes or en dashes. Use commas or full stops instead.
+- Write "Church" with a capital C.
+- 800 to 1,300 words. Short paragraphs, often one or two lines. Plain English a second-language reader can follow.
+- Markdown only: "## " for 3 to 6 section headings, "- " for lists, "1. " for steps, "> " for one strong line or a scripture, **bold** sparingly. No "# " title, no HTML, no emojis, no tables.
+- Open with a picture of the problem a pastor will recognise. Explain what it reveals. Then give practical steps a Church can take this month.
+- Quote scripture only if you are certain of the exact words, with the reference.
+- Never promise results. Never shame the reader.
+- End with a short closing section that invites the reader to get the free manual "${process.env.LEAD_MAGNET_NAME}" at [this link](/).
+- Title: under 70 characters, clear and specific, no clickbait. Excerpt: one or two sentences, under 155 characters.
+Return JSON only: {"title":"...","excerpt":"...","body":"..."} with line breaks in the body as \\n.`;
+export const cleanArticle = s => String(s || '').replace(/\s*[—–]\s*/g, ', ').replace(/\r/g, '').replace(/^# .*\n+/, '').trim();
+export function articleTemplate(topic) {
+  const t = String(topic || 'A new article').trim();
+  return { title: t.slice(0, 90), excerpt: '', body: `Start with a picture of the problem a pastor will recognise.\n\n## What this reveals\n\nExplain the root cause in a few short lines.\n\n## The hidden cost\n\n- Point one\n- Point two\n\n## What to do this month\n\n1. First step\n2. Second step\n3. Third step\n\n## Go deeper\n\nThis is one of the signs in my free manual, **${process.env.LEAD_MAGNET_NAME}**. [Get your free copy here](/).` };
+}
+export async function writeArticle({ topic, notes = '' }) {
+  topic = String(topic || '').trim().slice(0, 300); notes = String(notes || '').slice(0, 4000);
+  if (!aiConfigured()) return { ...articleTemplate(topic), ai: false };
+  const j = parseJson(await claude(articleSystem(await writingProfile()), `Topic: ${topic}${notes ? `\nPoints, stories or scriptures to use:\n${notes}` : ''}`, 5000));
+  const out = { title: cleanArticle(j.title).replace(/\s+/g, ' ').slice(0, 120), excerpt: cleanArticle(j.excerpt).replace(/\s+/g, ' ').slice(0, 300), body: cleanArticle(j.body), ai: true };
+  if (!out.title || !out.body) throw new Error('The AI reply was incomplete');
+  return out;
+}

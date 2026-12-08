@@ -22,6 +22,7 @@ import { CONTENT } from './landing-content.js';
 import { blockedSet, trackingBlocked } from './ads/util.js';
 import path from 'node:path';
 import { startWatchdog } from './ads/watchdog.js';
+import { makeBlog, seedBlogPosts } from './blog.js';
 const app = express(), E = process.env, validator = new SnsValidator();
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 app.set('trust proxy', 1);
@@ -36,7 +37,7 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
-const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/ads>Ads agent</a></p>';
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/ads>Ads agent</a></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
@@ -246,6 +247,9 @@ app.post('/admin/import/undo', admin, express.urlencoded({ extended: false }), a
 const urlenc = express.urlencoded({ extended: false, limit: '1mb' });
 app.use('/admin/ads', admin, makeAdsRouter({ page, NAV })); // the ads agent
 app.use('/admin/newsletters', admin, makeNewsletterRouter({ page, NAV })); // newsletters: write, test, send, results
+const blog = makeBlog({ page, NAV, detectCode, regionName: c => { try { return regionNames.of(c); } catch { return ''; } }, needsTick, CONTENT });
+app.use('/admin/blog', admin, blog.adm); // the blog editor
+app.use(blog.pub); // the public blog, sitemap, robots.txt and llms.txt
 app.get('/admin/sequence', admin, async (_, r) => {
   const R = await getReminder(), st = await reminderStats();
   const reminderBox = `<form method=post action=/admin/reminder style="margin:14px 0;border:2px solid #1a3a5c"><b>Reminder for people who did not confirm</b>
@@ -357,5 +361,5 @@ app.post('/admin/sunset', admin, express.urlencoded({ extended: false }), async 
 app.use((err, req, res, next) => { console.error(err); if (res.headersSent) return next(err); res.status(500).send(page('<p>Something went wrong. Please try again in a moment.</p>')); });
 process.on('unhandledRejection', e => console.error('Unhandled', e));
 
-app.listen(E.PORT || 3000, () => { console.log('Web running'); setTimeout(() => runPendingImports().catch(e => console.error('auto import', e)), 5000); });
+app.listen(E.PORT || 3000, () => { console.log('Web running'); setTimeout(() => runPendingImports().catch(e => console.error('auto import', e)), 5000); setTimeout(() => seedBlogPosts().catch(e => console.error('blog seed', e)), 6000); });
 startWatchdog(); // emails you if the ads worker goes quiet
