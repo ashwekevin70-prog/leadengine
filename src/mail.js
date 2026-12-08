@@ -42,3 +42,8 @@ export async function emailAdmin(subject, html, text, to) { // plain report emai
   await ses.send(new SendEmailCommand({ FromEmailAddress: process.env.FROM, Destination: { ToAddresses: [to || process.env.REPLY_TO] },
     Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: html }, Text: { Data: text } } } } }));
 }
+
+// The confirmation email (double opt-in). Shared by the signup page and the Meta lead form intake.
+export const confirmSubject = () => `Confirm your email to get your free ${process.env.LEAD_MAGNET_NAME}`;
+export const confirmHtml = (s, first) => { const link = `${SITE}/confirm/${s.token}`;
+  return `<p>${first ? 'Beloved ' + esc(first) : 'Dearly Beloved'},</p><p>Please confirm your email to receive your free <b>${esc(process.env.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`; };

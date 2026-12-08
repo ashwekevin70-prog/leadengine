@@ -14,6 +14,7 @@ import { detect } from './anomaly.js';
 import { audienceInsights, angleBoard, angleOdds, angleText, anglePlan, creativeBoard, creativeText, pickStyle, comboFindings, angleOf } from './insights.js';
 import { forecastBudget, forecastText, forecastLaunch, launchText, goalPlan, goalText } from './forecast.js';
 import { upcoming, calendarText, weekdayPattern, cautionNow } from './calendar.js';
+import { sweepLeads, formStats } from './leadforms.js';
 
 const fx = p => +process.env['ADS_FX_' + String(p).toUpperCase()] || 1; // report currency per 1 unit of the platform's account currency
 const key = e => `${e.platform}:${e.ext_id ?? e.ext}`;
@@ -83,7 +84,7 @@ export async function buildContext(S, now = new Date()) {
   for (const r of lfun.rows) for (const [m, k] of [[LF, `${r.platform}:${r.ad}`], [LC, `${r.platform}:${r.camp}`]]) { const o = m.get(k) || { confirmed: 0 }; o.confirmed += num(r.confirmed); m.set(k, o); }
   const ads = ents.rows.filter(e => e.kind === 'ad').map(e => {
     const m = C.get(key(e)) || {}, p = P.get(key(e)) || {}, f = fAd.get(key(e)) || {}, imp = num(m.imp), pimp = num(p.imp);
-    return { platform: e.platform, ext: e.ext_id, name: e.name, status: e.status, campaign_ext: e.campaign_ext, holder_ext: e.holder_ext, countries: e.countries || [], spend: num(m.spend), impressions: imp, clicks: num(m.clicks), platform_leads: num(m.leads), sales: num(m.sales), goal: goals.get(e.campaign_ext) || 'leads',
+    return { platform: e.platform, form: !!e.extra?.form, ext: e.ext_id, name: e.name, status: e.status, campaign_ext: e.campaign_ext, holder_ext: e.holder_ext, countries: e.countries || [], spend: num(m.spend), impressions: imp, clicks: num(m.clicks), platform_leads: num(m.leads), sales: num(m.sales), goal: goals.get(e.campaign_ext) || 'leads',
       signups: num(f.signups), confirmed: num(f.confirmed), engaged: num(f.engaged), downloaded: num(f.downloaded), buyers: num(f.buyers), revenue: num(f.revenue),
       creative: e.extra?.creative || null, life: { spend: num(LM.get(key(e))?.spend), sales: num(LM.get(key(e))?.sales), confirmed: num(LF.get(key(e))?.confirmed) }, frequency: num(m.freq), ctr: imp ? num(m.clicks) / imp : 0, prev_ctr: pimp ? num(p.clicks) / pimp : 0 };
   });
@@ -163,7 +164,11 @@ async function perform(a, S) {
     const crs = (await q(`SELECT * FROM ad_creatives WHERE campaign_id=$1 AND status='approved' ORDER BY id`, [camp.id])).rows;
     const bad = preflightLaunch(camp, crs, S, await activeBudget()); if (bad.length) throw new Error(bad.join(' '));
     const goalUrl = camp.goal === 'sales' ? process.env.SALES_URL : SITE, k = fx('meta');
-    const scaled = { ...camp, plan: { ...camp.plan, adsets: (camp.plan.adsets || []).map(x => ({ ...x, daily_budget: x.daily_budget / k })) } }; // budgets are kept in report currency, Meta wants account currency
+    // A lead form campaign needs the form, and uses Meta's "conversion leads" goal once Meta has enough lead-stage events from us.
+    let formPlan = {};
+    if (camp.plan?.destination === 'form') { const st = await getSettings(); if (!st.leadform_id) throw new Error('Create the lead form first (Ads agent > Lead forms).');
+      formPlan = { form_id: st.leadform_id, quality_lead: (await formStats().catch(() => ({}))).qualityReady === true }; }
+    const scaled = { ...camp, plan: { ...camp.plan, ...formPlan, adsets: (camp.plan.adsets || []).map(x => ({ ...x, daily_budget: x.daily_budget / k })) } }; // budgets are kept in report currency, Meta wants account currency
     const made = await platforms.meta.launch({ campaign: scaled, creatives: crs, siteUrl: goalUrl, image: imageFor });
     await q(`UPDATE ad_campaigns SET ext_id=$2, status='ready', updated_at=now() WHERE id=$1`, [camp.id, made.campaign_id]);
     for (const c of crs) await q(`UPDATE ad_creatives SET status='live', ext_id=$2 WHERE id=$1`, [c.id, (made.ads[c.id] || [])[0] || null]);
@@ -196,7 +201,8 @@ async function perform(a, S) {
     const crs = (await q(`SELECT * FROM ad_creatives WHERE id = ANY($1)`, [a.params.creative_ids])).rows;
     const sets = (await q(`SELECT ext_id FROM ad_entities WHERE platform='meta' AND kind='adset' AND campaign_ext=$1 AND status IN ('ACTIVE','PAUSED')`, [camp.ext_id])).rows.map(r => r.ext_id);
     if (!sets.length) throw new Error('No ad sets found for this campaign. Run Sync first.');
-    const made = await platforms.meta.addAds({ campaign: camp, adsetIds: sets, creatives: crs, siteUrl: SITE, image: imageFor });
+    const st = await getSettings(), formCamp = camp.plan?.destination === 'form' ? { ...camp, plan: { ...camp.plan, form_id: camp.plan.form_id || st.leadform_id } } : camp;
+    const made = await platforms.meta.addAds({ campaign: formCamp, adsetIds: sets, creatives: crs, siteUrl: SITE, image: imageFor });
     for (const c of crs) await q(`UPDATE ad_creatives SET status='live', ext_id=$2 WHERE id=$1`, [c.id, (made[c.id] || [])[0] || null]);
     return `Added ${crs.length} new ad(s) to ${sets.length} ad set(s)`;
   }
@@ -319,6 +325,9 @@ async function hourlyRun() {
 export async function tickSchedule() { // called every minute by the worker
   await setSetting('heartbeat', new Date().toISOString());
   const S = typed(await getSettings()), now = new Date(), st = await getSettings();
+  // Lead form safety net: every 15 minutes, collect any form lead the webhook missed.
+  if (platforms.meta.formsConfigured() && Date.now() - (+st.lead_sweep_at || 0) > 15 * 60e3)
+    await sweepLeads().catch(async e => { console.error('Lead sweep failed:', e.message); await setSetting('lead_sweep_error', String(e.message).slice(0, 300)); await setSetting('lead_sweep_at', String(Date.now())); });
   if (hourIn(now) === S.report_hour && st.last_daily !== ymd(now)) return runDaily();
   if (!st.last_hourly || Date.now() - new Date(st.last_hourly).getTime() > S.intraday_minutes * 60e3) return runHourly();
   if (!st.last_critical || Date.now() - new Date(st.last_critical).getTime() > S.critical_minutes * 60e3) return runCritical();
@@ -406,8 +415,9 @@ const weekdayRows = async () => (await q(`WITH s AS (SELECT extract(dow FROM day
   SELECT s.dow, s.spend, coalesce(c.confirmed,0) confirmed FROM s LEFT JOIN c USING (dow)`)).rows;
 // Meta and Google side by side: cost per confirmed, how many read the manual, buyers and sales per dollar, and the chance each is the better place for the next dollar.
 export function channelBoard(ads, S) {
-  const by = new Map(); for (const a of ads) { const o = by.get(a.platform) || { angle: a.platform, platform: a.platform, spend: 0, signups: 0, confirmed: 0, downloaded: 0, buyers: 0, revenue: 0 };
-    for (const f of ['spend', 'signups', 'confirmed', 'downloaded', 'buyers', 'revenue']) o[f] += num(a[f]); by.set(a.platform, o); }
+  // Meta lead forms and Meta ads to the signup page are shown as two channels, so you see which brings more confirmed leads per dollar.
+  const by = new Map(); for (const a of ads) { const ch = a.platform === 'meta' ? (a.form ? 'meta form' : 'meta page') : a.platform, o = by.get(ch) || { angle: ch, platform: ch, spend: 0, signups: 0, confirmed: 0, downloaded: 0, buyers: 0, revenue: 0 };
+    for (const f of ['spend', 'signups', 'confirmed', 'downloaded', 'buyers', 'revenue']) o[f] += num(a[f]); by.set(ch, o); }
   const rows = [...by.values()].filter(r => r.spend > 0).map(r => ({ ...r, cpl: r.confirmed ? r.spend / r.confirmed : Infinity, dl: r.confirmed ? r.downloaded / r.confirmed : 0, roas: r.spend ? r.revenue / r.spend : 0 }));
   // Leads come first: each confirmed subscriber counts fully, with a small extra for one who reads the manual and for a sale.
   // So a channel with cheap people who never read is a little less favoured, but lead volume decides.

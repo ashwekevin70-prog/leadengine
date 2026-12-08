@@ -10,6 +10,7 @@ import { detect } from './anomaly.js';
 import { forecastBudget } from './forecast.js';
 import { seasons } from './calendar.js';
 import { aiConfigured } from './brain.js';
+import { formsConfigured } from './meta.js';
 import { sesConfigured, SITE } from '../mail.js';
 import { money, num } from './util.js';
 
@@ -30,7 +31,7 @@ export async function selfTest({ unit = true } = {}) {
   const time = async (name, f) => { try { await f(); } catch (e) { add('problem', name, e.message); } };
   let st = {}, S;
   await time('Database', async () => { st = await getSettings(); S = typed(st);
-    const need = ['ad_memory', 'ad_anomalies', 'ad_chats', 'ad_actions', 'ad_metrics', 'blog_posts'];
+    const need = ['ad_memory', 'ad_anomalies', 'ad_chats', 'ad_actions', 'ad_metrics', 'blog_posts', 'meta_leads', 'meta_forms'];
     const { rows } = await q(`SELECT table_name FROM information_schema.tables WHERE table_name = ANY($1)`, [need]);
     const miss = need.filter(t => !rows.some(r => r.table_name === t));
     add(miss.length ? 'problem' : 'ok', 'Database', miss.length ? `Missing tables: ${miss.join(', ')}. Run the database setup (it runs by itself on update).` : 'Reachable, all tables in place.'); });
@@ -62,6 +63,16 @@ export async function selfTest({ unit = true } = {}) {
     if (num(t.sales)) add(num(t.sales_matched) / num(t.sales) < 0.5 ? 'warn' : 'ok', 'Sales matched to subscribers', `${t.sales_matched} of ${t.sales} sales (90 days) belong to someone on the list, so sales count toward the ads that brought them.`);
   });
 
+  await time('Lead forms', async () => {
+    if (!formsConfigured()) return;
+    const ready = st.lead_page_subscribed === '1' && st.leadform_id && process.env.META_APP_SECRET && process.env.META_VERIFY_TOKEN;
+    const { rows: [l] } = await q(`SELECT count(*) n, count(*) FILTER (WHERE outcome IN ('added','rejoined')) added, count(*) FILTER (WHERE outcome='failed') failed,
+      count(*) FILTER (WHERE processed_at IS NULL AND received_at < now() - interval '1 hour') stuck FROM meta_leads WHERE received_at > now() - interval '7 days'`);
+    const sweep = st.lead_sweep_at ? Math.round((Date.now() - Date.parse(st.lead_sweep_at)) / 60000) : null;
+    if (!ready) return add('warn', 'Lead forms', 'Not fully set up yet. See Ads agent > Lead forms for the steps left.');
+    add(st.lead_sweep_error || num(l.stuck) || num(l.failed) || sweep === null || sweep > 45 ? 'problem' : 'ok', 'Lead forms',
+      `${l.n} form leads in 7 days, ${l.added} added.${num(l.stuck) ? ` ${l.stuck} waiting over an hour.` : ''}${num(l.failed) ? ` ${l.failed} could not be read.` : ''} Last collection ${sweep === null ? 'never' : sweep + ' min ago'}.${st.lead_sweep_error ? ' Problem: ' + st.lead_sweep_error : ''}`);
+  });
   await time('Page', async () => { if (!SITE) return add('warn', 'Signup page', 'SITE_URL is not set.');
     try { const r = await fetch(SITE + '/blog', { signal: AbortSignal.timeout(15000) }); add(r.status < 500 ? 'ok' : 'problem', 'Signup page', `${SITE} answers (${r.status}).`); }
     catch (e) { add(st.site_seen_ok === '1' ? 'problem' : 'warn', 'Signup page', `This server cannot reach ${SITE} (${e.message}).${st.site_seen_ok === '1' ? '' : ' The site-down auto pause stays off until it can.'}`); } });

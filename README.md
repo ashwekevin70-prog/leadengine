@@ -193,3 +193,26 @@ Admin > Blog. Write articles (or let the helper draft one in your voice), add a 
 - **Checklist.** Every draft shows a score and plain advice: subject length, spam words, preview text, length, long paragraphs, number of links, P.S., reply question, sign-off, unknown merge tags, unfilled [brackets], promises of results.
 - **Subject test.** Put a second subject in. When at least 400 people will get it, you can test both: 10% get each (at least 100), and 4 hours later the subject more people clicked goes to everyone else automatically.
 - **Preview text** shows in the inbox after the subject. Set it on every newsletter.
+
+## Meta lead forms (instant forms)
+
+People sign up inside Facebook or Instagram without leaving the app. It is usually the cheapest way to get leads. To keep them good and legal:
+
+- The form is "Higher intent": people see their details again before they send.
+- Only people your ads target can open it.
+- It asks for first name, email and country only. A consent box must be ticked, and it links to your privacy policy.
+- Every lead still gets your confirmation email. Nobody gets newsletters until they click it.
+- Emails are checked first: typos fixed, throwaway and dead addresses left out, people who marked you as spam never emailed again.
+- What happens next (confirmed, read the manual, bought) goes back to Meta, so Meta learns to find people who confirm. Not sent for the EU, UK or Switzerland.
+
+### Setup (once)
+
+1. In your Meta app (developers.facebook.com), make sure your token has these permissions: `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`, `ads_management`. Meta may ask for app review for some of them.
+2. In `.env` on the server add `META_APP_SECRET` (App settings > Basic) and `META_VERIFY_TOKEN` (any word you choose). Restart.
+3. In the Meta app, add the Webhooks product. Choose "Page", paste `https://YOUR_SITE/webhook/meta-leads` and your verify word, and subscribe to the `leadgen` field.
+4. Open Ads agent > Lead forms. Press "Connect the Page", then "Create the form".
+5. Send a test lead with Meta's Lead Ads Testing Tool. It should appear on the Lead forms page within a minute.
+6. In Events Manager, set up the lead stages "Lead", "Confirmed email", "Read manual" and "Bought", and choose "Confirmed email" as the quality stage.
+7. When you plan a leads campaign, pick "Instant form" as where people sign up. Start small (about $5 a day) next to a page campaign and compare on the Intelligence page.
+
+If the webhook misses a lead, the ads worker collects any missed leads every 15 minutes. Have your lawyer check the privacy policy at /privacy.

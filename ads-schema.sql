@@ -102,3 +102,12 @@ CREATE TABLE IF NOT EXISTS ad_anomalies(id SERIAL PRIMARY KEY, code TEXT NOT NUL
 CREATE INDEX IF NOT EXISTS ad_anom_open ON ad_anomalies(code, platform, target) WHERE resolved_at IS NULL;
 CREATE TABLE IF NOT EXISTS ad_chats(id SERIAL PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), question TEXT, answer TEXT, actions JSONB DEFAULT '[]', lessons JSONB DEFAULT '[]');
 ALTER TABLE ad_creatives ADD COLUMN IF NOT EXISTS offer TEXT;
+
+-- Meta instant forms (lead ads). Each lead Meta tells us about is recorded once, so a resent webhook or the 15-minute sweep never adds anyone twice.
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS meta_lead_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS subs_meta_lead ON subscribers(meta_lead_id) WHERE meta_lead_id IS NOT NULL;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS crm_stages TEXT[] DEFAULT '{}';   -- lead stages already reported to Meta
+CREATE TABLE IF NOT EXISTS meta_leads(leadgen_id TEXT PRIMARY KEY, form_id TEXT, ad_id TEXT, created_time TIMESTAMPTZ, received_at TIMESTAMPTZ DEFAULT now(),
+  processed_at TIMESTAMPTZ, outcome TEXT, detail TEXT, subscriber_id INT, attempts INT DEFAULT 0, claimed_at TIMESTAMPTZ);
+CREATE INDEX IF NOT EXISTS meta_leads_open ON meta_leads(received_at) WHERE processed_at IS NULL;
+CREATE TABLE IF NOT EXISTS meta_forms(form_id TEXT PRIMARY KEY, name TEXT, quality BOOLEAN, created_at TIMESTAMPTZ DEFAULT now(), active BOOLEAN DEFAULT true);

@@ -13,7 +13,7 @@ const CSS = `<style>.w{max-width:860px!important}.t{width:100%;border-collapse:c
 .card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:14px 0;font:14px Arial}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:150px}
 .b2{background:#666!important}.b3{background:#a33!important}.mini{font:12px Arial;color:#667}.pill{display:inline-block;padding:2px 8px;border-radius:10px;font:600 12px Arial;background:#eee}
 iframe{width:100%;height:460px;border:1px solid #ddd;border-radius:6px;background:#fff}</style>`;
-const SOURCES = { '': 'Any', landing: 'Landing page signups', import: 'Imported leads' };
+const SOURCES = { '': 'Any', landing: 'Landing page signups', leadform: 'Meta lead forms', import: 'Imported leads' };
 
 // Who a newsletter goes to: confirmed subscribers matching the filters, minus anyone who already got (or is waiting for) this newsletter.
 export const AUDIENCE = `s.status='subscribed' AND ($2='' OR lower(s.country)=lower($2)) AND ($3='' OR $3=ANY(s.tags)) AND ($4='' OR s.source=$4) AND ($5='' OR NOT ($5=ANY(s.tags)))

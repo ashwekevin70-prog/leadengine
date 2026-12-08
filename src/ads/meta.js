@@ -5,8 +5,8 @@ const act = () => 'act_' + String(E().META_AD_ACCOUNT_ID || '').replace(/^act_/,
 export const configured = () => !!(E().META_ACCESS_TOKEN && E().META_AD_ACCOUNT_ID);
 export const capiConfigured = () => !!(E().META_ACCESS_TOKEN && E().META_PIXEL_ID);
 
-async function call(method, path, params = {}) {
-  const url = new URL(`https://graph.facebook.com/${V()}/${path}`), p = { ...params, access_token: E().META_ACCESS_TOKEN };
+async function call(method, path, params = {}, token) {
+  const url = new URL(`https://graph.facebook.com/${V()}/${path}`), p = { ...params, access_token: token || E().META_ACCESS_TOKEN };
   const enc = v => (v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v));
   let opts = { method };
   if (method === 'GET') for (const [k, v] of Object.entries(p)) url.searchParams.set(k, enc(v));
@@ -15,8 +15,8 @@ async function call(method, path, params = {}) {
   if (!r.ok || j.error) throw new Error(`Meta: ${j.error?.error_user_msg || j.error?.message || r.status} (code ${j.error?.code ?? '?'}${j.error?.error_subcode ? '/' + j.error.error_subcode : ''})`);
   return j;
 }
-async function all(path, params) { // follows Meta's paging links
-  const out = []; let j = await call('GET', path, { limit: 200, ...params });
+async function all(path, params, token) { // follows Meta's paging links
+  const out = []; let j = await call('GET', path, { limit: 200, ...params }, token);
   for (let i = 0; i < 50; i++) {
     out.push(...(j.data || [])); if (!j.paging?.next) break;
     const r = await fetch(j.paging.next); j = await r.json(); if (j.error) throw new Error('Meta: ' + j.error.message);
@@ -37,7 +37,7 @@ export async function entities() {
   await accountInfo();
   const [camps, sets, ads] = await Promise.all([
     all(`${act()}/campaigns`, { fields: 'id,name,effective_status,daily_budget' }),
-    all(`${act()}/adsets`, { fields: 'id,name,effective_status,daily_budget,campaign_id,targeting{geo_locations}' }),
+    all(`${act()}/adsets`, { fields: 'id,name,effective_status,daily_budget,campaign_id,destination_type,targeting{geo_locations}' }),
     all(`${act()}/ads`, { fields: 'id,name,effective_status,adset_id,campaign_id,creative{id}' }),
   ]);
   const out = [], cbo = new Map(camps.map(c => [c.id, minor(c.daily_budget)])), setBy = new Map(sets.map(s => [s.id, s]));
@@ -45,7 +45,7 @@ export async function entities() {
   for (const s of sets) out.push({ platform: 'meta', kind: 'adset', ext_id: s.id, name: s.name, status: normStatus(s.effective_status), campaign_ext: s.campaign_id, holder_ext: null, daily_budget: minor(s.daily_budget), countries: (s.targeting?.geo_locations?.countries || []).map(nameFromIso), extra: {} });
   for (const a of ads) {
     const s = setBy.get(a.adset_id), holder = s && minor(s.daily_budget) ? s.id : cbo.get(a.campaign_id) ? a.campaign_id : a.adset_id;
-    out.push({ platform: 'meta', kind: 'ad', ext_id: a.id, name: a.name, status: normStatus(a.effective_status), campaign_ext: a.campaign_id, holder_ext: holder, daily_budget: null, countries: (s?.targeting?.geo_locations?.countries || []).map(nameFromIso), extra: { adset: a.adset_id, creative: a.creative?.id || null } });
+    out.push({ platform: 'meta', kind: 'ad', ext_id: a.id, name: a.name, status: normStatus(a.effective_status), campaign_ext: a.campaign_id, holder_ext: holder, daily_budget: null, countries: (s?.targeting?.geo_locations?.countries || []).map(nameFromIso), extra: { adset: a.adset_id, creative: a.creative?.id || null, ...(s?.destination_type === 'ON_AD' ? { form: true } : {}) } });
   }
   return out.filter(e => e.status !== 'GONE');
 }
@@ -94,7 +94,7 @@ export async function createLookalike(originId, country, ratio = 0.01) {
 // Creates a whole campaign. The campaign starts PAUSED, so nothing spends until you approve the "go live" step.
 export async function launch({ campaign, creatives, siteUrl, image }) {
   const ctaFor = (cr, g) => (g === 'leads' ? cr.cta || 'DOWNLOAD' : cr.cta === 'SIGN_UP' ? 'SIGN_UP' : 'LEARN_MORE');
-  const E_ = E(), plan = campaign.plan || {}, tags = 'utm_source=meta&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{placement}}';
+  const E_ = E(), plan = campaign.plan || {}, form = plan.destination === 'form' && plan.form_id, tags = 'utm_source=meta&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{placement}}';
   await accountInfo(); const goal = campaign.goal || 'leads', OBJ = { leads: 'OUTCOME_LEADS', sales: 'OUTCOME_SALES', awareness: 'OUTCOME_AWARENESS' }[goal] || 'OUTCOME_LEADS';
   const c = await call('POST', `${act()}/campaigns`, { name: campaign.name, objective: OBJ, status: 'PAUSED', special_ad_categories: [], buying_type: 'AUCTION', is_adset_budget_sharing_enabled: false });
   const hashes = new Map(), made = { campaign_id: c.id, adsets: [], ads: {}, creatives: {} };
@@ -116,13 +116,14 @@ export async function launch({ campaign, creatives, siteUrl, image }) {
     const targeting = { geo_locations: { countries: geo, location_types: ['home', 'recent'] }, ...ages,
       publisher_platforms: a.placements || ['facebook', 'instagram'], targeting_automation: { advantage_audience: adv ? 1 : 0 },
       ...(interests.length ? { flexible_spec: [{ interests }] } : {}), ...(a.audience_ids?.length ? { custom_audiences: a.audience_ids.map(id => ({ id })) } : {}) };
-    const goalFields = goal === 'awareness' ? { optimization_goal: 'REACH' } : { optimization_goal: 'OFFSITE_CONVERSIONS', destination_type: 'WEBSITE', promoted_object: { pixel_id: E_.META_PIXEL_ID, custom_event_type: goal === 'sales' ? 'PURCHASE' : 'LEAD' } };
+    // Instant form: people sign up inside Facebook or Instagram. QUALITY_LEAD ("conversion leads") once Meta has enough lead-stage events from us.
+    const goalFields = form ? { optimization_goal: plan.quality_lead ? 'QUALITY_LEAD' : 'LEAD_GENERATION', destination_type: 'ON_AD', promoted_object: { page_id: E_.META_PAGE_ID } } : goal === 'awareness' ? { optimization_goal: 'REACH' } : { optimization_goal: 'OFFSITE_CONVERSIONS', destination_type: 'WEBSITE', promoted_object: { pixel_id: E_.META_PIXEL_ID, custom_event_type: goal === 'sales' ? 'PURCHASE' : 'LEAD' } };
     const s = await call('POST', `${act()}/adsets`, { name: a.name, campaign_id: c.id, daily_budget: Math.round(a.daily_budget * FACTOR), billing_event: 'IMPRESSIONS', ...goalFields,
       bid_strategy: 'LOWEST_COST_WITHOUT_CAP', targeting, status: 'ACTIVE' });
     made.adsets.push(s.id);
     for (const cr of creatives) {
       if (!made.creatives[cr.id]) { // one creative object per ad, reused across ad sets
-        const link_data = { message: cr.primary_text, link: siteUrl, name: cr.headline, description: cr.description || undefined, image_hash: hashes.get(cr.id), call_to_action: { type: ctaFor(cr, goal), value: { link: siteUrl } } };
+        const link_data = { message: cr.primary_text, link: siteUrl, name: cr.headline, description: cr.description || undefined, image_hash: hashes.get(cr.id), call_to_action: form ? { type: cr.cta === 'DOWNLOAD' ? 'DOWNLOAD' : 'SIGN_UP', value: { lead_gen_form_id: plan.form_id } } : { type: ctaFor(cr, goal), value: { link: siteUrl } } };
         made.creatives[cr.id] = (await call('POST', `${act()}/adcreatives`, { name: `${campaign.name} | ${cr.angle || cr.id}`, url_tags: tags,
           object_story_spec: { page_id: E_.META_PAGE_ID, ...(E_.META_IG_USER_ID ? { instagram_user_id: E_.META_IG_USER_ID } : {}), link_data } })).id;
       }
@@ -136,11 +137,11 @@ export const name = 'meta';
 
 // Adds new ads to ad sets that are already running (used when you approve fresh ad versions for a live campaign).
 export async function addAds({ campaign, adsetIds, creatives, siteUrl, image }) {
-  const E_ = E(), tags = 'utm_source=meta&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{placement}}', made = {};
+  const form = campaign.plan?.destination === 'form' && campaign.plan?.form_id, E_ = E(), tags = 'utm_source=meta&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{placement}}', made = {};
   for (const cr of creatives) {
     const up = await call('POST', `${act()}/adimages`, { bytes: (await image(cr)).toString('base64') }), hash = Object.values(up.images || {})[0]?.hash;
     if (!hash) throw new Error('Meta did not return an image hash');
-    const link_data = { message: cr.primary_text, link: siteUrl, name: cr.headline, description: cr.description || undefined, image_hash: hash, call_to_action: { type: (campaign.goal || 'leads') === 'leads' ? cr.cta || 'DOWNLOAD' : 'LEARN_MORE', value: { link: siteUrl } } };
+    const link_data = { message: cr.primary_text, link: siteUrl, name: cr.headline, description: cr.description || undefined, image_hash: hash, call_to_action: form ? { type: cr.cta === 'DOWNLOAD' ? 'DOWNLOAD' : 'SIGN_UP', value: { lead_gen_form_id: campaign.plan.form_id } } : { type: (campaign.goal || 'leads') === 'leads' ? cr.cta || 'DOWNLOAD' : 'LEARN_MORE', value: { link: siteUrl } } };
     const creative = await call('POST', `${act()}/adcreatives`, { name: `${campaign.name} | ${cr.angle || cr.id}`, url_tags: tags, object_story_spec: { page_id: E_.META_PAGE_ID, ...(E_.META_IG_USER_ID ? { instagram_user_id: E_.META_IG_USER_ID } : {}), link_data } });
     for (const adset_id of adsetIds) (made[cr.id] ||= []).push((await call('POST', `${act()}/ads`, { name: `${campaign.name} | ${cr.angle || cr.id}`, adset_id, creative: { creative_id: creative.id }, status: 'ACTIVE' })).id);
   }
@@ -154,4 +155,43 @@ export async function sendPurchase(s, p, siteUrl) {
   const user = { em: [sha(s.email)], ...(first ? { fn: [sha(first)] } : {}), ...(iso ? { country: [sha(iso)] } : {}), ...(s.fbc ? { fbc: s.fbc } : {}), ...(s.fbp ? { fbp: s.fbp } : {}), external_id: [sha(s.id)] };
   await call('POST', `${E().META_PIXEL_ID}/events`, { data: [{ event_name: 'Purchase', event_time: Math.floor(Date.now() / 1000), event_id: p.event_id || `purchase-${s.id}-${Date.now()}`, action_source: 'website', event_source_url: process.env.SALES_URL || siteUrl, user_data: user, custom_data: { value: p.amount, currency: String(p.currency).toUpperCase(), content_name: p.product || 'purchase' } }], ...(E().META_TEST_EVENT_CODE ? { test_event_code: E().META_TEST_EVENT_CODE } : {}) });
   return true;
+}
+
+// ---- Instant forms (lead ads): people sign up inside Facebook or Instagram ----
+// Reading leads and managing forms needs a Page token. META_PAGE_TOKEN if you set one; otherwise it is asked from Meta with your main token.
+let pageTok = null;
+export const formsConfigured = () => !!(E().META_ACCESS_TOKEN && E().META_PAGE_ID);
+export async function pageToken() {
+  if (E().META_PAGE_TOKEN) return E().META_PAGE_TOKEN;
+  if (pageTok && Date.now() - pageTok.t < 3600e3) return pageTok.v;
+  const j = await call('GET', E().META_PAGE_ID, { fields: 'access_token' });
+  if (!j.access_token) throw new Error('Meta gave no Page token. Make sure your token has the Page permissions (pages_show_list, pages_manage_metadata, leads_retrieval).');
+  pageTok = { t: Date.now(), v: j.access_token }; return j.access_token;
+}
+export const LEAD_FIELDS = 'id,created_time,ad_id,adset_id,campaign_id,form_id,field_data,custom_disclaimer_responses,is_organic,platform';
+export async function createForm(spec) { return call('POST', `${E().META_PAGE_ID}/leadgen_forms`, spec, await pageToken()); }
+export async function listForms() { return all(`${E().META_PAGE_ID}/leadgen_forms`, { fields: 'id,name,status,leads_count,is_optimized_for_quality,created_time' }, await pageToken()); }
+export async function getLead(id) { return call('GET', id, { fields: LEAD_FIELDS }, await pageToken()); }
+export async function formLeads(formId, sinceSec) {
+  return all(`${formId}/leads`, { fields: LEAD_FIELDS, ...(sinceSec ? { filtering: [{ field: 'time_created', operator: 'GREATER_THAN', value: Math.floor(sinceSec) }] } : {}) }, await pageToken());
+}
+// The Page must "subscribe" our app to its leadgen events, or Meta never tells the server about new leads.
+export async function subscribePage() { return call('POST', `${E().META_PAGE_ID}/subscribed_apps`, { subscribed_fields: 'leadgen' }, await pageToken()); }
+export async function pageSubscribed() {
+  const j = await call('GET', `${E().META_PAGE_ID}/subscribed_apps`, {}, await pageToken());
+  return (j.data || []).some(a => (a.subscribed_fields || []).includes('leadgen'));
+}
+// Conversions API for CRM: tells Meta what happened to a form lead later (confirmed the email, read the manual, bought),
+// keyed by the Meta lead ID. This is what lets Meta optimise for quality leads, not just form fills.
+export function stagePayload(s, stage, at = new Date()) {
+  if (!/^\d{10,20}$/.test(String(s.meta_lead_id || ''))) throw new Error('No valid Meta lead ID');
+  const ev = { event_name: stage, event_time: Math.floor(new Date(at).getTime() / 1000), action_source: 'system_generated',
+    user_data: { lead_id: '__LEAD_ID__', em: [sha(s.email)] }, custom_data: { event_source: 'crm', lead_event_source: 'Lead Engine' } };
+  // The lead ID must reach Meta as a number. It is longer than JavaScript numbers can hold exactly, so it is written into the JSON as digits.
+  return JSON.stringify([ev]).replace('"__LEAD_ID__"', String(s.meta_lead_id));
+}
+export async function sendStage(s, stage, at) {
+  const E_ = E(); if (!E_.META_PIXEL_ID) throw new Error('META_PIXEL_ID is not set');
+  // data is already JSON text (see stagePayload), so it is sent as it is.
+  await call('POST', `${E_.META_PIXEL_ID}/events`, { data: stagePayload(s, stage, at), ...(E_.META_TEST_EVENT_CODE ? { test_event_code: E_.META_TEST_EVENT_CODE } : {}) });
 }

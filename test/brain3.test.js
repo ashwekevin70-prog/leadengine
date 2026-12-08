@@ -80,7 +80,7 @@ test('google: age and gender keys match the Meta shape', () => {
 });
 test('channels: leads decide; reading and sales only tip a close call', () => {
   const ads = [{ platform: 'meta', spend: 100, signups: 90, confirmed: 70, downloaded: 20, buyers: 0, revenue: 0 }, { platform: 'google', spend: 100, signups: 50, confirmed: 40, downloaded: 36, buyers: 3, revenue: 90 }];
-  const b = channelBoard(ads, S); assert.equal(b[0].platform, 'meta'); assert.ok(b[0].pBest > 0.9);
+  const b = channelBoard(ads, S); assert.equal(b[0].platform, 'meta page'); assert.ok(b[0].pBest > 0.9);
   assert.match(channelText(b), /google: spent \$100\.00, 40 confirmed at \$2\.50, 90% downloaded, 3 bought, \$90\.00 in sales/);
   const even = channelBoard([{ ...ads[0], confirmed: 60, downloaded: 6 }, { ...ads[1], confirmed: 60, downloaded: 54, buyers: 0 }], S);
   assert.equal(even[0].platform, 'google');

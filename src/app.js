@@ -5,7 +5,7 @@ import SnsValidator from 'sns-validator';
 import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured } from './mail.js';
+import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, confirmSubject, confirmHtml } from './mail.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
 import { tidyName, firstName, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems } from './util.js';
 import { readPurchase } from './purchase.js';
@@ -14,7 +14,8 @@ import { getReminder, saveReminder, reminderStats, reminderHtml, reminderSubject
 import crypto from 'node:crypto';
 import { makeAdsRouter } from './ads/admin.js';
 import { makeNewsletterRouter } from './newsletters.js';
-import { onConfirmed, onPurchase } from './ads/conversions.js';
+import { onConfirmed, onPurchase, onDownloaded } from './ads/conversions.js';
+import { verifySignature, webhookLeads, ingestLead } from './ads/leadforms.js';
 import { trackingFields, trackingScripts, readAttribution, hasAttribution } from './ads/tracking.js';
 import { pickLanding, variantById } from './ads/landing.js';
 import { renderLanding, renderThanks } from './landing-page.js';
@@ -57,7 +58,6 @@ async function proofCount() {
 }
 // Signed resend links: only the person who just signed up (holding this page) can ask for the email again, for one day.
 const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).update('resend|' + email + '|' + ts).digest('hex').slice(0, 32);
-const confirmSubject = () => `Confirm your email to get your free ${E.LEAD_MAGNET_NAME}`;
 const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
 // Word of mouth: each confirmed reader gets a link to pass the free manual to a fellow pastor. Signups through it are tagged
 // utm_source=referral (never counted as ad results), and utm_content holds a short code for the person who shared.
@@ -71,7 +71,7 @@ const welcomeHtml = s => { const token = s.token; return `<p>Beloved {{FirstName
 // Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
-  const link = `${SITE}/confirm/${s.token}`, html = `<p>${first ? 'Beloved ' + esc(first) : 'Dearly Beloved'},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`;
+  const html = confirmHtml(s, first);
   if (sesConfigured()) { try { await send(s.email, confirmSubject(), html, s.token); return true; } catch (e) { console.error('confirm email', e.message); } }
   await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT $1,'confirm',$2,$3,now()
     WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(), html]);
@@ -92,7 +92,16 @@ async function landing(req, res, { lp, values, error, status = 200 } = {}) {
     tracking: { fields: trackingFields(req), scripts: trackingScripts(req) }, turnstileSite: E.TURNSTILE_SITE }));
 }
 app.get('/', (req, res) => landing(req, res));
-app.get('/privacy', (_, r) => r.send(page(`<h2>Privacy</h2><p>We collect your name, email and country (we guess your country from your IP address and you can change it) to deliver your free resource and send ministry emails. We never sell your data. You can unsubscribe in one click from any email, or email ${esc(E.REPLY_TO)} to have your data deleted or exported. To see, download or delete your data, <a href=/data>use this page</a>. Replace this text with your lawyer-reviewed policy.</p>`)));
+// Plain-language privacy policy. It describes what this system really does; have it checked by a lawyer for your countries.
+export const privacyHtml = (e = E) => `<h2>Privacy policy</h2>
+<p>This policy explains how ${esc(e.BRAND)} (${esc(e.ADDRESS)}) uses your information. Questions: ${esc(e.REPLY_TO)}.</p>
+<h3>What we collect</h3><p>Your first name, email address and country. When you sign up on our website we also note the time, your internet address and browser, and which advert or link brought you. When you sign up through a form on Facebook or Instagram, Meta passes us your name, email and country, the time, and which advert you saw. We also note when you confirm your email, download a resource, click a link in our emails, or buy from us.</p>
+<h3>Why</h3><p>To send the free resource you asked for, and, only after you confirm your email, our emails about Church structure and systems. We use the advert information to see which adverts bring people who find our resources useful, so we spend less on adverts that do not.</p>
+<h3>Your consent</h3><p>Nobody receives our emails until they confirm their address by clicking the link we send. You can unsubscribe in one click from any email, at any time.</p>
+<h3>Who we share it with</h3><p>We never sell your data. We use Amazon Web Services to send email and store files. If an advert from Meta (Facebook, Instagram) or Google brought you, we tell that company, in scrambled (hashed) form or by its own reference number, that you signed up, confirmed, downloaded or bought, so it can measure the advert. We do not do this for people in the European Economic Area, the United Kingdom or Switzerland. Payments are handled by our payment provider; we never see your card details.</p>
+<h3>How long we keep it</h3><p>While you are subscribed. If you unsubscribe, we keep your address only to make sure we never email you again. If you ask us to delete your data, we delete it and keep only a scrambled fingerprint of your email so we never add you again by mistake.</p>
+<h3>Your rights</h3><p>You can see, download or delete your data at any time <a href=/data>on this page</a>, or by writing to ${esc(e.REPLY_TO)}. You may also complain to the data protection authority in your country.</p>`;
+app.get('/privacy', (_, r) => r.send(page(privacyHtml())));
 
 // Someone already on the list who signs up again from an ad: their name is only changed while they are still pending (so a stranger
 // cannot rename a subscriber), and the ad that brought them is recorded if they had none, so ads reaching your existing list are counted.
@@ -172,7 +181,7 @@ const LOCAL_FILE = new URL('../files/' + (E.LOCAL_FILE || '23-signs.pdf').replac
 app.get('/download/:t', async (req, res) => { // permanent email link, short-lived presigned file link
   const s = await subByToken(req.params.t);
   if (!s || !['subscribed', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active. Please sign up again on <a href=/>our page</a>.</p>'));
-  q(`UPDATE subscribers SET downloads=coalesce(downloads,0)+1, downloaded_at=coalesce(downloaded_at, now()) WHERE id=$1`, [s.id]).catch(e => console.error('download log', e.message)); // never blocks the download
+  q(`UPDATE subscribers SET downloads=coalesce(downloads,0)+1, downloaded_at=coalesce(downloaded_at, now()) WHERE id=$1`, [s.id]).then(() => onDownloaded(s.id)).catch(e => console.error('download log', e.message)); // never blocks the download
   if (!E.S3_BUCKET && /^https?:\/\//.test(E.LEAD_MAGNET_URL || '') && !/PASTE/.test(E.LEAD_MAGNET_URL)) return res.redirect(E.LEAD_MAGNET_URL);
   if (!E.S3_BUCKET) return res.download(LOCAL_FILE, E.S3_FILENAME || 'download.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>'))); // the manual kept on this server
   res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
@@ -324,6 +333,21 @@ app.get('/c/:t', async (req, res) => {
   if (s) { const n = /^\d{1,9}$/.test(String(req.query.n || '')) ? +req.query.n : null; // which newsletter, counted only if this person was sent it
     await q('INSERT INTO clicks(subscriber_id,url,newsletter_id) VALUES($1,$2,(SELECT newsletter_id FROM email_queue WHERE subscriber_id=$1 AND newsletter_id=$3 LIMIT 1))', [s.id, u.slice(0, 500), n]); await q(`UPDATE subscribers SET last_engaged_at=now(), status=CASE WHEN status='inactive' THEN 'subscribed' ELSE status END WHERE id=$1`, [s.id]); }
   res.redirect(u);
+});
+// Meta instant forms: Meta calls this the moment someone sends a lead form. GET is Meta checking the address once (verify word);
+// POST carries new lead IDs, signed with your app secret. We answer at once and add the leads in the background.
+app.get('/webhook/meta-leads', (req, res) => {
+  const ok = req.query['hub.mode'] === 'subscribe' && E.META_VERIFY_TOKEN && safeEqual(req.query['hub.verify_token'], E.META_VERIFY_TOKEN);
+  ok ? res.type('text/plain').send(String(req.query['hub.challenge'] || '')) : res.sendStatus(403);
+});
+app.post('/webhook/meta-leads', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => {
+  if (!verifySignature(req.body, req.headers['x-hub-signature-256'])) return res.sendStatus(401);
+  let body; try { body = JSON.parse(req.body.toString('utf8')); } catch { return res.sendStatus(400); }
+  const leads = webhookLeads(body); res.sendStatus(200);
+  for (const l of leads) {
+    await q(`INSERT INTO meta_leads(leadgen_id,form_id,ad_id,created_time) VALUES($1,$2,$3,to_timestamp($4)) ON CONFLICT DO NOTHING`, [l.id, l.form_id, l.ad_id, +l.created_time || Date.now() / 1000]).catch(() => {});
+    ingestLead(l.id).catch(e => console.error('Lead form intake failed:', e.message)); // if this fails, the 15-minute sweep tries again
+  }
 });
 app.post('/webhook/purchase', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => { // Paystack or any tool that can send JSON {email, product, amount, currency, reference}
   const r = readPurchase(req.body, req.headers); if (!r.purchase) return res.sendStatus(r.status);

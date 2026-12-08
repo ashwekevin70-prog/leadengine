@@ -13,11 +13,12 @@ import { esc } from '../util.js';
 import { remember, forget, restore } from './memory.js';
 import { audienceInsights, angleBoard } from './insights.js';
 import { upcoming, seasonLine } from './calendar.js';
+import { setupSteps, formStats, formSpec, sweepLeads, QUALITY_MIN } from './leadforms.js';
 import { selfTest } from './selftest.js';
 import { setSetting as saveSetting } from './settings.js';
 
 const CSS = `<style>.w{max-width:1000px!important}.t{width:100%;border-collapse:collapse;font:13px Arial}.t td,.t th{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}@media (max-width:700px){.t{display:block;overflow-x:auto;white-space:nowrap}}.b{width:auto!important;padding:6px 12px!important;font:600 13px Arial!important;margin:2px;cursor:pointer}.red{background:#a33!important}.grn{background:#2b7a3d!important}.gry{background:#667!important}.card{background:#fff;border-radius:10px;padding:14px 18px;margin:12px 0;font:14px Arial;line-height:1.5}.warn{color:#a33}.ok{color:#2b7a3d}textarea,select{width:100%;padding:10px;border:1px solid #cfd6de;border-radius:8px;box-sizing:border-box;font:14px Arial}h2,h3{font-family:Georgia,serif}.pill{display:inline-block;padding:2px 8px;border-radius:10px;background:#e8edf3;font:12px Arial}</style>`;
-const SUB = '<p style="font:14px Arial"><a href=/admin/ads>Overview</a> | <a href=/admin/ads/ask>Ask the agent</a> | <a href=/admin/ads/intel>Intelligence</a> | <a href=/admin/ads/campaigns>Campaigns</a> | <a href=/admin/ads/landing>Landing page</a> | <a href=/admin/ads/knowledge>Knowledge</a> | <a href=/admin/ads/audiences>Audiences</a> | <a href=/admin/ads/reports>Reports</a> | <a href=/admin/ads/settings>Settings</a></p>';
+const SUB = '<p style="font:14px Arial"><a href=/admin/ads>Overview</a> | <a href=/admin/ads/ask>Ask the agent</a> | <a href=/admin/ads/intel>Intelligence</a> | <a href=/admin/ads/campaigns>Campaigns</a> | <a href=/admin/ads/forms>Lead forms</a> | <a href=/admin/ads/landing>Landing page</a> | <a href=/admin/ads/knowledge>Knowledge</a> | <a href=/admin/ads/audiences>Audiences</a> | <a href=/admin/ads/reports>Reports</a> | <a href=/admin/ads/settings>Settings</a></p>';
 const inl = 'style="display:inline;padding:0;background:none"';
 const btn = (action, label, cls = '', hidden = '') => `<form method=post action="${action}" ${inl}>${hidden}<button class="b ${cls}">${label}</button></form>`;
 const KIND = { launch_google: 'Create Google campaign', declare_winner: 'Pick winning page', pause: 'Pause', enable: 'Start spending', increase_budget: 'Raise budget', decrease_budget: 'Lower budget', refresh_creative: 'Write fresh ads', launch_campaign: 'Create campaign', add_creatives: 'Add new ads', flag: 'Attention', set_bid: 'Cost cap' };
@@ -65,10 +66,10 @@ ${Object.entries(ctx.tracking).filter(([, t]) => !t.ok).map(([p]) => `<br><b cla
   // ---- Campaigns ----
   get('/campaigns', async (req, res) => {
     const { rows } = await q('SELECT * FROM ad_campaigns ORDER BY id DESC');
-    res.send(view(req, `<h2>Campaigns</h2>${rows.length ? `<table class=t><tr><th>Name<th>Status<th>Countries<th>Daily budget</tr>${rows.map(c => `<tr><td><a href=/admin/ads/campaigns/${c.id}>${esc(c.name)}</a> <span class=pill>${esc(c.platform)} ${esc(c.goal || 'leads')}</span><td>${esc(c.status)}<td>${esc((c.countries || []).join(', '))}<td>${money(num(c.daily_budget))}</tr>`).join('')}</table>` : '<p>No campaigns yet.</p>'}
+    res.send(view(req, `<h2>Campaigns</h2>${rows.length ? `<table class=t><tr><th>Name<th>Status<th>Countries<th>Daily budget</tr>${rows.map(c => `<tr><td><a href=/admin/ads/campaigns/${c.id}>${esc(c.name)}</a> <span class=pill>${esc(c.platform)} ${esc(c.goal || 'leads')}${c.plan?.destination === 'form' ? ' (form)' : ''}</span><td>${esc(c.status)}<td>${esc((c.countries || []).join(', '))}<td>${money(num(c.daily_budget))}</tr>`).join('')}</table>` : '<p>No campaigns yet.</p>'}
 <form method=post action=/admin/ads/campaigns/plan><h3>Ask the agent to plan a new Facebook and Instagram campaign</h3>
 <label>Countries (comma separated, or leave empty and let the agent choose)</label><input name=countries placeholder="Nigeria, Ghana, Kenya, United States">
-<label>Goal</label><select name=goal><option value=leads>Leads: free kit signups (judged on confirmed subscribers)</option><option value=sales>Sales: sell the paid bundle (needs SALES_URL and the Meta pixel on the sales page)</option><option value=awareness>Awareness: introduce the ministry (no result rules)</option></select><label>Total daily budget</label><input name=budget type=number step=0.01 min=1 value=10 required><label>Anything the agent should know (optional)</label><textarea name=notes rows=3 placeholder="For example: focus on church planters, or avoid Sundays"></textarea><button>Draft the plan and ads</button></form>
+<label>Goal</label><select name=goal><option value=leads>Leads: free kit signups (judged on confirmed subscribers)</option><option value=sales>Sales: sell the paid bundle (needs SALES_URL and the Meta pixel on the sales page)</option><option value=awareness>Awareness: introduce the ministry (no result rules)</option></select><label>Where people sign up (for leads)</label><select name=destination><option value=page>On your signup page (website)</option><option value=form>On a Meta instant form, without leaving Facebook or Instagram (often cheaper; still confirmed by email)</option></select><label>Total daily budget</label><input name=budget type=number step=0.01 min=1 value=10 required><label>Anything the agent should know (optional)</label><textarea name=notes rows=3 placeholder="For example: focus on church planters, or avoid Sundays"></textarea><button>Draft the plan and ads</button></form>
 <p style="font:13px Arial">Nothing is created on Meta until you review the plan, approve the ads, request the launch and then approve it again on the Overview page. For Google and YouTube, open a campaign and use the launch pack.</p>`));
   });
   post('/campaigns/plan', async (req, res) => {
@@ -77,7 +78,7 @@ ${Object.entries(ctx.tracking).filter(([, t]) => !t.ok).map(([p]) => `<br><b cla
     const goal = ['leads', 'sales', 'awareness'].includes(b.goal) ? b.goal : 'leads';
     const p = await brain.planCampaign({ goal, countries, daily_budget: budget, target: goal === 'sales' ? S.target_cpa : S.target_cpl, advantage: S.advantage_audience, notes: String(b.notes || '').slice(0, 1000), history: await engine.historyText(S) });
     const names = [...new Set(p.adsets.flatMap(a => a.countries))];
-    const { rows: [c] } = await q(`INSERT INTO ad_campaigns(platform,name,countries,daily_budget,plan,notes,goal) VALUES('meta',$1,$2,$3,$4,$5,$6) RETURNING id`, [String(p.name || 'New campaign').slice(0, 120), names, p.adsets.reduce((s, a) => s + a.daily_budget, 0), JSON.stringify({ adsets: p.adsets, advantage_audience: p.advantage_audience, rationale: p.rationale, tests: p.tests, risks: p.risks }), b.notes || null, goal]);
+    const { rows: [c] } = await q(`INSERT INTO ad_campaigns(platform,name,countries,daily_budget,plan,notes,goal) VALUES('meta',$1,$2,$3,$4,$5,$6) RETURNING id`, [String(p.name || 'New campaign').slice(0, 120), names, p.adsets.reduce((s, a) => s + a.daily_budget, 0), JSON.stringify({ adsets: p.adsets, advantage_audience: p.advantage_audience, rationale: p.rationale, tests: p.tests, risks: p.risks, destination: goal === 'leads' && b.destination === 'form' ? 'form' : 'page' }), b.notes || null, goal]);
     for (const x of p.creatives) await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_brief,policy_flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [c.id, x.angle, x.headline, x.primary_text, x.description, x.cta, x.image_brief, JSON.stringify(x.policy_flags)]);
     back(res, `/campaigns/${c.id}`, 'Plan drafted. Review every ad before approving.');
   });
@@ -159,6 +160,41 @@ ${(x.policy_flags || []).map(f => `<div class="${f.level === 'block' ? 'warn' : 
 
   // ---- Audiences ----
   const SEG = { warm: ['Warm: engaged but not yet customers (for sales ads)', `status='subscribed' AND last_engaged_at > now() - interval '90 days' AND NOT ('customer' = ANY(tags))`], engaged: ["Engaged subscribers (clicked a link in the last 90 days)", `status='subscribed' AND last_engaged_at > now() - interval '90 days'`], customers: ['Customers (bought something)', `'customer' = ANY(tags)`], ads: ['Everyone who confirmed from your ads', `confirmed_at IS NOT NULL AND utm_campaign IS NOT NULL AND status IN ('subscribed','inactive')`] };
+  // ---- Lead forms (Meta instant forms) ----
+  get('/forms', async (req, res) => {
+    const st = await getSettings(), steps = setupSteps(process.env, st), fs = await formStats().catch(() => null), ready = platforms.meta.formsConfigured();
+    const rate = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+    const OUT = { added: 'Added, confirmation email sent', 'already subscribed': 'Already on your list (ad credited, no new email)', 'already waiting to confirm': 'Already waiting to confirm (confirmation email sent again, 4 at most)', rejoined: 'Came back after leaving (must confirm again)', skipped: 'Not added (see reasons)', failed: 'Could not be read from Meta', waiting: 'Waiting to be read' };
+    res.send(view(req, `<h2>Lead forms</h2><p>People sign up inside Facebook or Instagram without leaving the app. Each lead still gets your confirmation email, and only people who confirm receive your newsletters. The agent judges form ads and page ads on the same thing: confirmed subscribers per dollar.</p>
+<div class=card><b>Setup</b><ol style="margin:8px 0 0;padding-left:20px">${steps.map(x => `<li class=${x.ok ? 'ok' : 'warn'}>${x.ok ? 'Done: ' : ''}${esc(x.text)}</li>`).join('')}</ol>
+<p class=mini style="font:12px Arial;color:#667">Webhook address for the Meta app (Webhooks, Page, field "leadgen"): <b>${esc(process.env.SITE_URL)}/webhook/meta-leads</b></p>
+<p>${ready ? btn('/admin/ads/forms/connect', 'Connect the Page', st.lead_page_subscribed === '1' ? 'gry' : 'grn') + btn('/admin/ads/forms/create', st.leadform_id ? 'Create a new form' : 'Create the form', st.leadform_id ? 'gry' : 'grn') + btn('/admin/ads/forms/sweep', 'Collect leads now', 'gry') : 'Add META_ACCESS_TOKEN and META_PAGE_ID to .env first.'}</p>
+${st.lead_sweep_error ? `<p class=warn>Last collection problem: ${esc(st.lead_sweep_error)}</p>` : ''}</div>
+<div class=card><b>The form the agent creates</b><ul style="margin:6px 0 0;padding-left:20px"><li>Higher intent: people see their details once more before sending, so fewer sign up by accident.</li><li>Only shown to the people your ads target.</li><li>Three questions: first name, email, country.</li><li>A consent box they must tick, your privacy policy, and a thank-you screen telling them to confirm by email.</li><li>Every email is checked before anything is sent: typos fixed, throwaway and dead addresses left out.</li></ul></div>
+${fs ? `<h3>Form leads against page leads (last 30 days)</h3><table class=t><tr><th>Where they signed up<th>Leads<th>Confirmed<th>Read the manual</tr>
+<tr><td>Meta instant form<td>${fs.form.leads}<td>${fs.form.confirmed} (${rate(fs.form.confirmed, fs.form.leads)})<td>${fs.form.downloaded} (${rate(fs.form.downloaded, fs.form.leads)})</tr>
+<tr><td>Your signup page (from Meta ads)<td>${fs.page.leads}<td>${fs.page.confirmed} (${rate(fs.page.confirmed, fs.page.leads)})<td>${fs.page.downloaded} (${rate(fs.page.downloaded, fs.page.leads)})</tr></table>
+<p style="font:13px Arial">Cost per confirmed lead for each is on the <a href=/admin/ads/intel>Intelligence</a> page ("meta form" and "meta page").</p>
+<h3>What happened to each lead (last 30 days)</h3>${fs.outcomes.length ? `<table class=t>${fs.outcomes.map(o => `<tr><td>${esc(OUT[o.outcome] || o.outcome)}<td>${o.n}</tr>`).join('')}</table>` : '<p>No form leads yet.</p>'}
+${fs.reasons.length ? `<p><b>Why some were not added</b></p><table class=t>${fs.reasons.map(r => `<tr><td>${esc(r.detail)}<td>${r.n}</tr>`).join('')}</table>` : ''}
+${fs.forms.length ? `<h3>Forms</h3><table class=t><tr><th>Form<th>Higher intent<th>Leads<th>Added<th>Confirmed</tr>${fs.forms.map(f => `<tr><td>${esc(f.name)}${f.form_id === st.leadform_id ? ' <span class=pill>used for new campaigns</span>' : ''}<td>${f.quality ? 'yes' : 'no'}<td>${f.leads}<td>${f.added}<td>${f.confirmed}</tr>`).join('')}</table>` : ''}
+<div class=card><b>Teaching Meta what a good lead is</b><p>${fs.qualityReady ? `Meta has received ${fs.qualityEvents} confirmed form leads from us in 30 days. New form campaigns now use Meta's "conversion leads" goal: Meta looks for people who confirm, not just people who tap.` : `${fs.qualityEvents} of ${QUALITY_MIN} confirmed form leads reported to Meta in the last 30 days. Until then, new form campaigns aim for form fills, and every confirmation, download and sale is still sent back to Meta. Once there are enough, new campaigns switch to "conversion leads" by themselves.`}</p>
+<p class=mini style="font:12px Arial;color:#667">In Meta Events Manager, set up the lead stages "Lead", "Confirmed email", "Read manual" and "Bought" for your dataset, and choose "Confirmed email" as the quality stage (the step Meta should find more of).</p></div>` : ''}`, 'Lead forms'));
+  });
+  post('/forms/connect', async (req, res) => {
+    try { await platforms.meta.subscribePage(); const ok = await platforms.meta.pageSubscribed(); await saveSetting('lead_page_subscribed', ok ? '1' : '0');
+      back(res, '/forms', ok ? 'Connected. Your Page now tells this server about every new lead.' : 'Meta accepted the request but the Page does not show the connection yet. Check the app\'s permissions.'); }
+    catch (e) { back(res, '/forms', 'Could not connect the Page: ' + e.message); }
+  });
+  post('/forms/create', async (req, res) => {
+    try { const f = await platforms.meta.createForm(formSpec()); await q(`INSERT INTO meta_forms(form_id,name,quality) VALUES($1,$2,true) ON CONFLICT(form_id) DO NOTHING`, [String(f.id), formSpec().name]);
+      await saveSetting('leadform_id', String(f.id)); back(res, '/forms', 'Form created. New lead form campaigns will use it. Send a test lead with Meta\'s Lead Ads Testing Tool before spending money.'); }
+    catch (e) { back(res, '/forms', 'Meta did not create the form: ' + e.message); }
+  });
+  post('/forms/sweep', async (req, res) => {
+    try { const r = await sweepLeads(); await saveSetting('lead_sweep_error', ''); back(res, '/forms', r.skipped ? 'Not connected yet.' : `Checked ${r.forms} form(s): ${r.seen} recent lead(s), ${r.added} new.`); }
+    catch (e) { await saveSetting('lead_sweep_error', String(e.message).slice(0, 300)); back(res, '/forms', 'Could not collect leads: ' + e.message); }
+  });
   get('/audiences', async (req, res) => {
     const counts = {}; for (const [k, [, w]] of Object.entries(SEG)) counts[k] = num((await q(`SELECT count(*) n FROM subscribers WHERE ${w}`)).rows[0].n);
     const made = JSON.parse((await getSettings()).audiences || '[]');
