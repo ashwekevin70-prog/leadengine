@@ -1,6 +1,7 @@
 // Simple branded picture for an ad: a text card drawn as SVG. For real photos, paste an image link on the ad instead.
 import { esc } from '../util.js';
 const wrap = (t, n) => { const out = []; let line = ''; for (const w of String(t || '').split(/\s+/)) { if ((line + ' ' + w).trim().length > n && line) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; };
+export const STYLE_NAMES = ['navy and gold', 'warm cream', 'deep green', 'gold', 'charcoal and sky'];
 const STYLES = [
   { bg: '#1a3a5c', fg: '#ffffff', sub: '#e6ecf3', accent: '#d9b25f', font: 'Georgia,serif' },     // navy and gold
   { bg: '#f6f0e0', fg: '#1a3a5c', sub: '#3d5068', accent: '#b8893a', font: 'Georgia,serif' },     // warm cream

@@ -72,6 +72,16 @@ test('google: oauth, entities, metrics, budget and conversion upload', async () 
   await google.setStatus(e.find(x => x.kind === 'ad'), 'PAUSED'); assert.match(calls.at(-1).url, /adGroupAds:mutate/); assert.match(calls.at(-1).opts.body, /5~77/);
   await google.uploadConversion({ gclid: 'G', confirmed_at: '2026-11-20T10:00:00Z' }); assert.match(calls.at(-1).opts.body, /2026-11-20 10:00:00\+00:00/); assert.ok(calls.at(-1).url.includes('/customers/1112223333:upload'));
 });
+test('google: country, age and gender reports come in the Meta shape and add up', async () => {
+  globalThis.fetch = fakeFetch([[/oauth2/, { access_token: 'AT', expires_in: 3600 }], [/googleAds:search/, (u, o) => { const q = JSON.parse(o.body).query, base = { segments: { date: '2026-11-20' }, campaign: { id: '10' }, metrics: { costMicros: '1000000', impressions: '100', clicks: '5', conversions: 1 } };
+      if (/FROM geographic_view/.test(q)) return { results: [{ ...base, geographicView: { countryCriterionId: '2566' } }, { ...base, geographicView: { countryCriterionId: '2566' } }] };
+      if (/FROM geo_target_constant/.test(q)) return { results: [{ geoTargetConstant: { id: '2566', countryCode: 'NG' } }] };
+      if (/FROM age_range_view/.test(q)) return { results: [{ ...base, adGroupCriterion: { ageRange: { type: 'AGE_RANGE_35_44' } } }] };
+      if (/FROM gender_view/.test(q)) throw new Error('refused');
+      return { results: [] }; }]]);
+  const m = await google.metrics('2026-11-20', '2026-11-21');
+  assert.deepEqual(m.map(x => [x.dim, x.key, x.spend, x.platform]), [['country', 'NG', 2, 'google'], ['age_gender', '35-44|all', 1, 'google']]);
+});
 test('brain: works without an API key, and parses a plan when a key exists', async () => {
   delete process.env.ANTHROPIC_API_KEY;
   const p = await brain.planCampaign({ countries: ['Nigeria', 'Ghana'], daily_budget: 10 }); assert.equal(p.adsets.length, 1); assert.deepEqual(p.adsets[0].countries, ['Nigeria', 'Ghana']); assert.ok(p.adsets.reduce((s, a) => s + a.daily_budget, 0) <= 10); assert.ok(p.creatives.length >= 3);

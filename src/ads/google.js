@@ -56,7 +56,31 @@ export async function metrics(since, until) {
   const have = new Set(plain.map(r => String(r.campaign.id)));
   const wc = await gaql(`SELECT segments.date, campaign.id, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM campaign ${w}`);
   const whole = wc.filter(r => !have.has(String(r.campaign.id))).map(r => ({ day: r.segments.date, platform: 'google', dim: 'ad', campaign_ext: String(r.campaign.id), ad_ext: `camp:${r.campaign.id}`, key: '', spend: num(r.metrics.costMicros) / 1e6, impressions: num(r.metrics.impressions), clicks: num(r.metrics.clicks), platform_leads: num(r.metrics.conversions), platform_sales: 0, reach: 0, frequency: 0 }));
-  return [...plain.map(r => row('ad', r, '')), ...split.map(r => row('placement', r, r.segments.adNetworkType || '')), ...whole];
+  return [...plain.map(r => row('ad', r, '')), ...split.map(r => row('placement', r, r.segments.adNetworkType || '')), ...whole, ...await audienceRows(w)];
+}
+// Country, age and gender per campaign, in the same shape as Meta's (dims 'country' and 'age_gender'), so both channels can be compared.
+// Google reports age and gender separately: age rows use "25-34|all", gender rows use "all|female". A report Google refuses is skipped.
+export const ageKey = t => { const m = /AGE_RANGE_(\d+)_(\d+|UP)/.exec(t || ''); return m ? (m[2] === 'UP' ? `${m[1]}+` : `${m[1]}-${m[2]}`) : 'unknown'; };
+export const genderKey = t => ({ MALE: 'male', FEMALE: 'female' }[t] || 'unknown');
+const geoNames = new Map();
+async function audienceRows(w) {
+  const m = 'metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions';
+  const [geo, age, gen] = await Promise.all([
+    gaql(`SELECT segments.date, campaign.id, geographic_view.country_criterion_id, ${m} FROM geographic_view ${w} AND geographic_view.location_type = 'LOCATION_OF_PRESENCE'`).catch(() => []),
+    gaql(`SELECT segments.date, campaign.id, ad_group_criterion.age_range.type, ${m} FROM age_range_view ${w}`).catch(() => []),
+    gaql(`SELECT segments.date, campaign.id, ad_group_criterion.gender.type, ${m} FROM gender_view ${w}`).catch(() => [])]);
+  const ids = [...new Set(geo.map(r => String(r.geographicView?.countryCriterionId || '')).filter(id => id && !geoNames.has(id)))];
+  if (ids.length) for (const r of await gaql(`SELECT geo_target_constant.id, geo_target_constant.country_code FROM geo_target_constant WHERE geo_target_constant.id IN (${ids.map(Number).join(',')})`).catch(() => []))
+    geoNames.set(String(r.geoTargetConstant.id), r.geoTargetConstant.countryCode || '');
+  const out = (dim, r, key) => ({ day: r.segments.date, platform: 'google', dim, campaign_ext: String(r.campaign.id), ad_ext: String(r.campaign.id), key, spend: num(r.metrics.costMicros) / 1e6, impressions: num(r.metrics.impressions), clicks: num(r.metrics.clicks), platform_leads: num(r.metrics.conversions), platform_sales: 0, reach: 0, frequency: 0 });
+  // Several rows can share a key (for example two ad groups with the same age range): add them up.
+  const sum = new Map();
+  for (const x of [...geo.map(r => out('country', r, geoNames.get(String(r.geographicView?.countryCriterionId)) || '')).filter(x => x.key),
+    ...age.filter(r => r.adGroupCriterion?.ageRange).map(r => out('age_gender', r, `${ageKey(r.adGroupCriterion?.ageRange?.type)}|all`)), ...gen.filter(r => r.adGroupCriterion?.gender).map(r => out('age_gender', r, `all|${genderKey(r.adGroupCriterion?.gender?.type)}`))]) {
+    const k = [x.day, x.dim, x.campaign_ext, x.key].join('~'), o = sum.get(k);
+    if (o) for (const f of ['spend', 'impressions', 'clicks', 'platform_leads']) o[f] += x[f]; else sum.set(k, x);
+  }
+  return [...sum.values()];
 }
 export async function setStatus(e, status) {
   const s = status === 'ACTIVE' ? 'ENABLED' : 'PAUSED';

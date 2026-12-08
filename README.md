@@ -172,3 +172,11 @@ Admin > Blog. Write articles (or let the helper draft one in your voice), add a 
 - **Creative testing.** Results add up per message (angle). New ads build on proven winners and keep testing new ideas.
 - **Cost caps** on Meta ad sets, only within limits and always with your approval.
 - **Ask the agent.** Ask anything in plain words. Suggested changes wait for your approval. "Remember this" saves a lesson.
+- **Judged by real fruit.** Each change is reviewed on cost, and also on how many confirm, read the manual, buy, and the money they bring. A cheaper ad that brings people who never read is marked "mixed", not "better". Lessons join message, country and true result.
+- **Meta and Google side by side.** Country, age and gender now come from Google too. The Intelligence page shows both channels with the chance that the next dollar does more good in each.
+- **Urgent checks** every 10 minutes (Settings: urgent checks, 5 to 30). If one ad set spends fast with far fewer signups than usual, its budget is cut in half at once and you are told.
+- **Forecasts.** Every proposed raise and every new campaign shows the likely cost and number of confirmed subscribers, with a range, before you approve. The forecast learns from past raises.
+- **Creative memory.** Picture style, headline length, text length, button and offer are scored by results. New ads lean on what worked and still try one or two fresh ideas.
+- **Calendar.** Knows Lent, Easter, Pentecost, Pastor Appreciation Month, Black Friday, Christmas and more, plus your own dates (Intelligence page). In busy seasons ads are judged more gently.
+- **Limited autonomy.** New campaigns, raises and cost caps still wait for you. Pausing weak ads and cutting budgets happen on their own. If you set a daily ceiling (Settings: shift ceiling, 0 means off), money freed from weak ad sets may move to proven winners up to that amount, and you get an email at once.
+- **Self test.** Button on the Intelligence page, or on the server: `docker compose exec ads npm run selftest` (add `-- --quick` to skip the built-in tests). It checks the database, the worker, the platform connections, tracking, the page, the limits, the reasoning and the memory, and returns a plain summary. It changes nothing.

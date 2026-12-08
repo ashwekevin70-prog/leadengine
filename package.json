@@ -8,7 +8,8 @@
   "web": "node src/app.js",
   "worker": "node src/worker.js",
   "migrate": "node src/migrate.js",
-  "ads": "node src/ads-worker.js"
+  "ads": "node src/ads-worker.js",
+  "selftest": "node scripts/selftest.js"
  },
  "optionalDependencies": {
   "geoip-lite": "^1.4.10",

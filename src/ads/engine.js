@@ -11,7 +11,9 @@ import { retryConversions } from './conversions.js';
 import { SITE, alertAdmin } from '../mail.js';
 import { remember, upsertFact, reviewOutcomes } from './memory.js';
 import { detect } from './anomaly.js';
-import { audienceInsights, angleBoard, angleText, anglePlan } from './insights.js';
+import { audienceInsights, angleBoard, angleOdds, angleText, anglePlan, creativeBoard, creativeText, pickStyle, comboFindings, angleOf } from './insights.js';
+import { forecastBudget, forecastText, forecastLaunch, launchText } from './forecast.js';
+import { upcoming, calendarText, weekdayPattern, cautionNow } from './calendar.js';
 
 const fx = p => +process.env['ADS_FX_' + String(p).toUpperCase()] || 1; // report currency per 1 unit of the platform's account currency
 const key = e => `${e.platform}:${e.ext_id ?? e.ext}`;
@@ -52,7 +54,9 @@ export function accountWarnings(accounts) { // problems that make numbers wrong,
 // 2. CONTEXT: platform numbers + real funnel numbers, per ad and per budget holder ----------------------------
 // Signups, confirmed, engaged, downloaded and buyers per platform, campaign and ad, for people who came from an ad in a date range.
 const FUNNEL = `SELECT CASE WHEN lower(utm_source) IN ('google','youtube','yt','adwords') THEN 'google' ELSE 'meta' END platform, utm_campaign camp, utm_content ad,
-         count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed, count(*) FILTER (WHERE last_engaged_at IS NOT NULL) engaged, count(*) FILTER (WHERE downloaded_at IS NOT NULL) downloaded, count(*) FILTER (WHERE 'customer' = ANY(tags)) buyers
+         count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed, count(*) FILTER (WHERE last_engaged_at IS NOT NULL) engaged, count(*) FILTER (WHERE downloaded_at IS NOT NULL) downloaded,
+         count(*) FILTER (WHERE 'customer' = ANY(tags) OR EXISTS (SELECT 1 FROM purchases p WHERE p.subscriber_id=subscribers.id)) buyers,
+         coalesce(sum((SELECT sum(amount) FROM purchases p WHERE p.subscriber_id=subscribers.id)),0) revenue
        FROM subscribers WHERE utm_campaign IS NOT NULL AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $2::date + 1
          AND lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig','google','youtube','yt','adwords') GROUP BY 1,2,3`;
 export async function buildContext(S, now = new Date()) {
@@ -72,7 +76,7 @@ export async function buildContext(S, now = new Date()) {
   const C = idx(cur.rows, r => `${r.platform}:${r.ad_ext}`), P = idx(prev.rows, r => `${r.platform}:${r.ad_ext}`);
   const fAd = new Map(), fCamp = new Map(), ftot = {};
   for (const r of fun.rows) {
-    for (const [m, k] of [[fAd, `${r.platform}:${r.ad}`], [fCamp, `${r.platform}:${r.camp}`]]) { const o = m.get(k) || { signups: 0, confirmed: 0, engaged: 0, downloaded: 0, buyers: 0 }; for (const f of Object.keys(o)) o[f] += num(r[f]); m.set(k, o); }
+    for (const [m, k] of [[fAd, `${r.platform}:${r.ad}`], [fCamp, `${r.platform}:${r.camp}`]]) { const o = m.get(k) || { signups: 0, confirmed: 0, engaged: 0, downloaded: 0, buyers: 0, revenue: 0 }; for (const f of Object.keys(o)) o[f] += num(r[f]); m.set(k, o); }
     ftot[r.platform] = (ftot[r.platform] || 0) + num(r.signups);
   }
   const LM = idx(life.rows, r => `${r.platform}:${r.ad_ext}`), LF = new Map(), LC = new Map();
@@ -80,14 +84,14 @@ export async function buildContext(S, now = new Date()) {
   const ads = ents.rows.filter(e => e.kind === 'ad').map(e => {
     const m = C.get(key(e)) || {}, p = P.get(key(e)) || {}, f = fAd.get(key(e)) || {}, imp = num(m.imp), pimp = num(p.imp);
     return { platform: e.platform, ext: e.ext_id, name: e.name, status: e.status, campaign_ext: e.campaign_ext, holder_ext: e.holder_ext, countries: e.countries || [], spend: num(m.spend), impressions: imp, clicks: num(m.clicks), platform_leads: num(m.leads), sales: num(m.sales), goal: goals.get(e.campaign_ext) || 'leads',
-      signups: num(f.signups), confirmed: num(f.confirmed), engaged: num(f.engaged), downloaded: num(f.downloaded), buyers: num(f.buyers),
+      signups: num(f.signups), confirmed: num(f.confirmed), engaged: num(f.engaged), downloaded: num(f.downloaded), buyers: num(f.buyers), revenue: num(f.revenue),
       creative: e.extra?.creative || null, life: { spend: num(LM.get(key(e))?.spend), sales: num(LM.get(key(e))?.sales), confirmed: num(LF.get(key(e))?.confirmed) }, frequency: num(m.freq), ctr: imp ? num(m.clicks) / imp : 0, prev_ctr: pimp ? num(p.clicks) / pimp : 0 };
   });
   const holderKeys = new Set(ads.filter(a => a.holder_ext).map(a => `${a.platform}:${a.holder_ext}`));
   const holders = ents.rows.filter(e => e.kind !== 'ad' && holderKeys.has(key(e))).map(e => {
     const mine = ads.filter(a => a.platform === e.platform && a.holder_ext === e.ext_id), s = f => mine.reduce((t, a) => t + a[f], 0);
     const camp = e.platform === 'google' ? fCamp.get(`google:${e.ext_id}`) : null, h = { platform: e.platform, kind: e.kind, ext: e.ext_id, name: e.name, status: e.status, daily_budget: num(e.daily_budget), countries: e.countries || [], shared: !!e.extra?.shared, goal: goals.get(e.campaign_ext) || 'leads', sales: s('sales'),
-      spend: s('spend'), signups: camp ? camp.signups : s('signups'), confirmed: camp ? camp.confirmed : s('confirmed'), downloaded: camp ? camp.downloaded : s('downloaded'), buyers: camp ? camp.buyers : s('buyers') };
+      spend: s('spend'), signups: camp ? camp.signups : s('signups'), confirmed: camp ? camp.confirmed : s('confirmed'), downloaded: camp ? camp.downloaded : s('downloaded'), buyers: camp ? camp.buyers : s('buyers'), revenue: camp ? camp.revenue : s('revenue') };
     const lc = e.platform === 'google' ? LC.get(`google:${e.ext_id}`) : null;
     h.life = { spend: mine.reduce((t, a) => t + a.life.spend, 0), sales: mine.reduce((t, a) => t + a.life.sales, 0), confirmed: lc ? lc.confirmed : mine.reduce((t, a) => t + a.life.confirmed, 0) };
     const adSum = s('confirmed'); // if few signups can be matched to an individual ad, ad-level pauses are not trusted
@@ -149,8 +153,9 @@ async function perform(a, S) {
     const board = angleBoard((await buildContext({ ...S, lookback: 30 })).ads, S), pl = anglePlan(board, 3);
     const angles = [...(pl.winners.length ? [`${pl.exploit} fresh variation(s) of the proven angle(s): ${pl.winners.map(w => `"${w}"`).join(', ')} (new words and picture, same idea)`] : []),
       `${pl.explore} brand-new angle(s) not tried before${pl.avoid.length ? `; avoid these, they did not work: ${pl.avoid.map(w => `"${w}"`).join(', ')}` : ''}`];
-    const list = await brain.writeCreatives({ campaign: camp, n: 3, history: await historyText(S), angles });
-    for (const c of list) await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_brief,policy_flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [camp.id, c.angle, c.headline, c.primary_text, c.description, c.cta, c.image_brief, JSON.stringify(c.policy_flags)]);
+    const cb = await creativeMemory(S), list = await brain.writeCreatives({ campaign: camp, n: 3, history: await historyText(S) + (cb.text ? '\n' + cb.text : ''), angles });
+    for (const c of list) { const { rows: [x] } = await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_brief,policy_flags,offer) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [camp.id, c.angle, c.headline, c.primary_text, c.description, c.cta, c.image_brief, JSON.stringify(c.policy_flags), c.offer || null]);
+      const want = pickStyle(cb.board); await q('UPDATE ad_creatives SET style_n=$2 WHERE id=$1', [x.id, ((want - x.id) % 5 + 5) % 5]); }
     return `${list.length} fresh ad versions are waiting for your approval in Campaigns`;
   }
   if (a.kind === 'launch_campaign') {
@@ -212,6 +217,12 @@ export async function resolveAction(id, ok) {
   if (u.rowCount) await executeAction(id);
 }
 export async function requestAction(p, status = 'proposed') { // used by the admin screens (launch, add ads)
+  if (p.kind === 'launch_campaign' || p.kind === 'launch_google') try { // what the new campaign will probably bring, shown before approval
+    const S = typed(await getSettings()), camp = (await q('SELECT * FROM ad_campaigns WHERE id=$1', [p.target_ext])).rows[0], aud = await audienceInsights(S);
+    const stats = new Map(); for (const c of aud.countries.filter(c => c.platform === (p.kind === 'launch_google' ? 'google' : 'meta'))) stats.set(c.country, c); const acc = aud.countries.reduce((t, c) => ({ spend: t.spend + c.spend, confirmed: t.confirmed + c.confirmed }), { spend: 0, confirmed: 0 });
+    const t = launchText(forecastLaunch(camp?.plan?.adsets || [], stats, acc, { target: S.target_cpl }));
+    if (t) p = { ...p, reason: `${p.reason || ''} Forecast: ${t}`.trim(), params: { ...(p.params || {}), forecast: t } };
+  } catch (e) { console.error('Launch forecast failed', e.message); }
   const { rows: [a] } = await q(`INSERT INTO ad_actions(platform,kind,target_kind,target_ext,target_name,params,reason,status,needs_approval) VALUES($1,$2,$3,$4,$5,$6,$7,$8,true) RETURNING id`,
     [p.platform, p.kind, p.target_kind, p.target_ext, p.target_name, JSON.stringify(p.params || {}), p.reason, status]);
   return a.id;
@@ -219,12 +230,42 @@ export async function requestAction(p, status = 'proposed') { // used by the adm
 
 // 4. THE DAILY AND HOURLY RUNS ---------------------------------------------------------------------------------
 async function plan(S, ctx, today, failed = new Set()) {
+  // In a caution season (Christmas, Holy Week, Black Friday) costs rise for everyone, so ads are judged more gently.
+  const st = await getSettings(), gentle = cautionNow(new Date(), st.calendar_custom), SD = gentle ? { ...S, pause_margin: Math.min(5, S.pause_margin * 1.25) } : S;
   // A platform whose sync failed has stale numbers: make no decisions about it this time (it is listed under "Needs attention").
-  const props = [...enforceCap(ctx, S), ...safety(ctx, S), ...decide(ctx, S)].filter(p => !failed.has(p.platform));
+  const props = [...enforceCap(ctx, S), ...safety(ctx, S), ...decide(ctx, SD)].filter(p => !failed.has(p.platform));
   const { accepted, dropped } = guard(props, ctx, S, await loadState(today));
+  await allowShifts(accepted, S, today); await withForecasts(accepted, ctx, S);
   const saved = []; for (const p of accepted) saved.push(await saveAction(p));
   for (const a of saved.filter(x => x.auto && x.kind !== 'flag')) await executeAction(a.id);
+  await notifyAuto(saved);
   return { saved, dropped, emergency: props.some(p => p.params?.emergency) };
+}
+// Every budget raise carries a forecast, so it is approved (or not) with the likely result in view.
+async function withForecasts(props, ctx, S) {
+  const elasticity = num((await getSettings()).elasticity) || undefined;
+  for (const p of props.filter(p => p.kind === 'increase_budget')) { const h = ctx.holders.find(x => x.platform === p.platform && x.ext === p.target_ext); if (!h) continue;
+    const f = forecastBudget({ ...h, days: S.lookback }, p.params.to, { target: S.target_cpl, elasticity }); if (f) { p.params.forecast = forecastText(f); p.reason = `${p.reason} ${p.params.forecast}`.slice(0, 1500); } }
+}
+// Controlled autonomy: money freed by pausing or cutting weak ad sets may be moved to proven winners without waiting,
+// but never more than your daily ceiling (Settings: shift_ceiling), never above the cap, and you are told at once.
+async function allowShifts(props, S, today) {
+  if (!S.shift_ceiling) return;
+  const { rows: [u] } = await q(`SELECT coalesce(sum((params->>'to')::numeric - (params->>'from')::numeric),0) used FROM ad_actions WHERE kind='increase_budget' AND params->>'shift'='true' AND status IN ('executed','dry_run') AND created_at >= $1::date`, [today]);
+  let left = Math.max(0, S.shift_ceiling - num(u.used)), freed = props.filter(p => p.auto && p.kind === 'pause').reduce((t, p) => t + num(p.params.freed), 0)
+    + props.filter(p => p.auto && p.kind === 'decrease_budget').reduce((t, p) => t + Math.max(0, num(p.params.from) - num(p.params.to)), 0);
+  for (const p of props.filter(p => p.kind === 'increase_budget' && !p.auto && !p.params.hard)) {
+    const room = Math.min(left, freed); if (room < 1) break;
+    const to = round2(Math.min(num(p.params.to), num(p.params.from) + room)); if (to - num(p.params.from) < 1) continue;
+    p.params.to = to; p.params.shift = true; p.auto = true; left -= to - num(p.params.from); freed -= to - num(p.params.from);
+    p.reason = `Moved ${money(to - num(p.params.from))} a day here from weaker ad sets (within your ${money(S.shift_ceiling)} daily ceiling). ${p.reason}`;
+  }
+}
+// "Report the action at once": an email as soon as the agent changes something on its own.
+async function notifyAuto(saved) {
+  const done = saved.filter(a => a.auto && a.kind !== 'flag'); if (!done.length) return;
+  const { rows } = await q(`SELECT * FROM ad_actions WHERE id = ANY($1)`, [done.map(a => a.id)]);
+  alertAdmin(`Ads agent acted on its own (${rows.length})`, rows.map(a => `- ${describe(a)} (${a.status === 'dry_run' ? 'simulated, dry run' : a.status}): ${a.reason}`).join('\n') + `\n\n${SITE}/admin/ads`).catch(() => {});
 }
 // Only one run at a time, across every process ("Run the agent now" in the admin and the ads worker could otherwise overlap and act twice).
 const LOCK = 7311001;
@@ -237,6 +278,20 @@ async function exclusive(fn) {
 }
 export const runDaily = () => exclusive(dailyRun);
 export const runHourly = () => exclusive(hourlyRun);
+export const runCritical = () => exclusive(criticalRun);
+// The quick cycle (every few minutes): only today's numbers, only the checks where minutes cost money: overspending,
+// a sudden cost jump, the page going down. Everything else waits for the 30-minute and daily runs.
+async function criticalRun() {
+  const S = typed(await getSettings()), now = new Date(); await setSetting('last_critical', now.toISOString());
+  if (!Object.values(platforms).some(p => p.configured())) return { skipped: true };
+  const log = await syncAll(0); if (log.some(l => /FAILED/.test(l))) return { log };
+  const ctx = await buildContext(S, now), props = [...enforceCap(ctx, S), ...safety(ctx, S)];
+  const { accepted } = guard(props, ctx, S, await loadState(ymd(now))), saved = [];
+  for (const p of accepted) saved.push(await saveAction(p));
+  for (const a of saved.filter(x => x.auto)) await executeAction(a.id);
+  await notifyAuto(saved);
+  const w = await watch(S, ctx, { critical: true }); return { saved: saved.length + w.saved };
+}
 async function dailyRun() {
   const S = typed(await getSettings()), now = new Date(), today = ymd(now);
   const syncLog = await syncAll(14), ctx = await buildContext(S, now), failed = failedPlatforms(syncLog);
@@ -257,6 +312,7 @@ async function hourlyRun() {
   const { accepted } = guard(props, ctx, S, await loadState(ymd(now))), saved = [];
   for (const p of accepted) saved.push(await saveAction(p));
   for (const a of saved.filter(x => x.auto)) await executeAction(a.id);
+  await notifyAuto(saved);
   if (props.some(p => p.params?.emergency)) alertAdmin('EMERGENCY: all ads paused', `Today's spend passed ${S.overspend_x}x your daily cap of ${money(S.daily_cap)}. Everything was paused.`).catch(() => {});
   return { syncLog, conv, saved: saved.length };
 }
@@ -265,6 +321,7 @@ export async function tickSchedule() { // called every minute by the worker
   const S = typed(await getSettings()), now = new Date(), st = await getSettings();
   if (hourIn(now) === S.report_hour && st.last_daily !== ymd(now)) return runDaily();
   if (!st.last_hourly || Date.now() - new Date(st.last_hourly).getTime() > S.intraday_minutes * 60e3) return runHourly();
+  if (!st.last_critical || Date.now() - new Date(st.last_critical).getTime() > S.critical_minutes * 60e3) return runCritical();
 }
 
 // Landing-page test results: visitors and confirmed subscribers per page since the test started.
@@ -294,14 +351,47 @@ export async function learn(S) {
   const best = board[0];
   if (best && best.confirmed >= 10 && best.pBest >= 0.8) await upsertFact('angle-best', `The ad angle "${best.angle}" is the most reliable way to get confirmed subscribers on this account so far (${money(best.cpl)} each).`, `${best.confirmed} confirmed from ${money(best.spend)} in 30 days, ${Math.round(best.pBest * 100)}% chance it is the best of ${board.length} angles`, best.pBest);
   for (const c of aud.countries) {
-    if (c.advice === 'scale' && c.confirmed >= 10) await upsertFact('country:' + c.iso, `${c.country} brings confirmed subscribers below the target (${money(c.cpl)} each against ${money(c.target)}). It is a good place to spend more.`, `${c.confirmed} confirmed from ${money(c.spend)} in 30 days, ${Math.round(c.pUnder * 100)}% sure it is under target`, c.pUnder);
-    else if (c.advice === 'cut') await upsertFact('country:' + c.iso, `${c.country} costs well above the target (${Number.isFinite(c.cpl) ? money(c.cpl) + ' each' : 'no confirmed subscribers yet'} against ${money(c.target)}). Spend less there or try a different message.`, `${money(c.spend)} spent and ${c.confirmed} confirmed in 30 days, ${Math.round(c.pOver * 100)}% sure it costs over 1.5x the target`, c.pOver);
-    if (c.lowQuality) await upsertFact('quality:' + c.iso, `Many signups from ${c.country} never confirm their email (${Math.round(100 * c.confirmed / c.signups)}%). Treat cheap signups from there with care.`, `${c.signups} signups, ${c.confirmed} confirmed in 30 days`, Math.min(0.9, 0.4 + c.signups / 200));
+    if (c.advice === 'scale' && c.confirmed >= 10) await upsertFact(`country:${c.platform}:${c.iso}`, `On ${c.platform}, ${c.country} brings confirmed subscribers below the target (${money(c.cpl)} each against ${money(c.target)}). It is a good place to spend more.`, `${c.confirmed} confirmed from ${money(c.spend)} in 30 days, ${Math.round(c.pUnder * 100)}% sure it is under target`, c.pUnder);
+    else if (c.advice === 'cut') await upsertFact(`country:${c.platform}:${c.iso}`, `On ${c.platform}, ${c.country} costs well above the target (${Number.isFinite(c.cpl) ? money(c.cpl) + ' each' : 'no confirmed subscribers yet'} against ${money(c.target)}). Spend less there or try a different message.`, `${money(c.spend)} spent and ${c.confirmed} confirmed in 30 days, ${Math.round(c.pOver * 100)}% sure it costs over 1.5x the target`, c.pOver);
+    if (c.lowQuality) await upsertFact(`quality:${c.platform}:${c.iso}`, `Many signups from ${c.country} never confirm their email (${Math.round(100 * c.confirmed / c.signups)}%). Treat cheap signups from there with care.`, `${c.signups} signups, ${c.confirmed} confirmed in 30 days`, Math.min(0.9, 0.4 + c.signups / 200));
   }
   const reviewed = await reviewOutcomes();
-  await setSetting('intel_text', [angleText(board), aud.text].filter(Boolean).join('\n\n'));
-  return { board, aud, reviewed };
+  // Creative memory: picture style, headline length, offer type. Strong winners are kept as lessons.
+  const cm = await creativeMemory(S);
+  for (const [d, rows] of Object.entries(cm.board)) { const w = rows[0]; if (rows.length > 1 && w.confirmed >= 15 && w.pBest >= 0.85)
+    await upsertFact('creative:' + d, `For ${({ style: 'the picture', headline: 'the headline', text: 'the main text', button: 'the button', offer: 'the offer' })[d]}, "${w.value}" works best on this account so far (${money(w.cpl)} per confirmed).`, `${w.confirmed} confirmed from ${money(w.spend)} in 90 days, ${Math.round(w.pBest * 100)}% chance it is the best choice`, w.pBest); }
+  // Message x country x what people really did after signing up.
+  const combos = new Map();
+  for (const a of cm.ads) { const k = `${angleOf(a.name)}|${a.countries.join('/') || '?'}`, o = combos.get(k) || { angle: angleOf(a.name), country: a.countries.join('/') || 'unknown', spend: 0, confirmed: 0, downloaded: 0, buyers: 0, revenue: 0 };
+    for (const f of ['spend', 'confirmed', 'downloaded', 'buyers', 'revenue']) o[f] += num(a[f]); combos.set(k, o); }
+  for (const f of comboFindings([...combos.values()])) await upsertFact(`combo:${f.angle}|${f.country}`, f.text, `${f.confirmed} confirmed, ${f.downloaded} downloaded, ${f.buyers} bought in 90 days, ${Math.round(f.p * 100)}% sure`, f.p);
+  // Channels side by side, judged on real fruit.
+  const ch = channelBoard(ctx30.ads, S);
+  // Calendar and weekday patterns.
+  const st = await getSettings(), cal = upcoming(new Date(), st.calendar_custom), wk = weekdayPattern(await weekdayRows());
+  for (const w of wk) await upsertFact('weekday:' + w.day, w.text, 'Last 90 days', 0.7);
+  await setSetting('intel_text', [channelText(ch), angleText(board), cm.text, aud.text, calendarText(cal, wk)].filter(Boolean).join('\n\n'));
+  return { board, aud, reviewed, creative: cm, channels: ch, calendar: cal };
 }
+export async function creativeMemory(S) {
+  const ads = (await buildContext({ ...S, lookback: 90 })).ads;
+  const { rows } = await q(`SELECT c.*, k.ext_id campaign_ext FROM ad_creatives c JOIN ad_campaigns k ON k.id=c.campaign_id WHERE k.ext_id IS NOT NULL`);
+  const board = creativeBoard(ads, rows, S); return { board, text: creativeText(board), ads };
+}
+const weekdayRows = async () => (await q(`WITH s AS (SELECT extract(dow FROM day)::int dow, sum(spend) spend FROM ad_metrics WHERE dim='ad' AND day >= current_date - 90 AND day < current_date GROUP BY 1),
+  c AS (SELECT extract(dow FROM ${ATTR_AT})::int dow, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed FROM subscribers WHERE utm_campaign IS NOT NULL AND ${ATTR_AT} >= current_date - 90 AND ${ATTR_AT} < current_date GROUP BY 1)
+  SELECT s.dow, s.spend, coalesce(c.confirmed,0) confirmed FROM s LEFT JOIN c USING (dow)`)).rows;
+// Meta and Google side by side: cost per confirmed, how many read the manual, buyers and sales per dollar, and the chance each is the better place for the next dollar.
+export function channelBoard(ads, S) {
+  const by = new Map(); for (const a of ads) { const o = by.get(a.platform) || { angle: a.platform, platform: a.platform, spend: 0, signups: 0, confirmed: 0, downloaded: 0, buyers: 0, revenue: 0 };
+    for (const f of ['spend', 'signups', 'confirmed', 'downloaded', 'buyers', 'revenue']) o[f] += num(a[f]); by.set(a.platform, o); }
+  const rows = [...by.values()].filter(r => r.spend > 0).map(r => ({ ...r, cpl: r.confirmed ? r.spend / r.confirmed : Infinity, dl: r.confirmed ? r.downloaded / r.confirmed : 0, roas: r.spend ? r.revenue / r.spend : 0 }));
+  // "Fruit" per confirmed subscriber: a download counts, a sale counts more. So a channel with cheap people who never read is not favoured.
+  const fruit = rows.map(r => ({ ...r, confirmed: Math.round(r.confirmed * (0.5 + 0.5 * (r.dl || 0)) + 5 * r.buyers) }));
+  const odds = new Map(angleOdds(fruit, S.target_cpl).map(r => [r.platform, r.pBest]));
+  return rows.map(r => ({ ...r, pBest: odds.get(r.platform) || 0 })).sort((a, b) => b.pBest - a.pBest);
+}
+export const channelText = rows => rows.length > 1 ? 'Channels side by side (last 30 days, judged on real results):\n' + rows.map(r => `- ${r.platform}: spent ${money(r.spend)}, ${r.confirmed} confirmed${Number.isFinite(r.cpl) ? ` at ${money(r.cpl)}` : ''}, ${Math.round(r.dl * 100)}% downloaded, ${r.buyers} bought${r.revenue ? `, ${money(r.revenue)} in sales` : ''}. ${Math.round(r.pBest * 100)}% chance the next dollar does more good here.`).join('\n') : '';
 
 // Every intraday run: look for problems, fix what is safe to fix, tell the owner about the rest. Problems are stored until they clear.
 const sumMetrics = (from, to) => q(`SELECT coalesce(sum(spend),0) spend, coalesce(sum(clicks),0) clicks FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2`, [from, to]).then(r => r.rows[0]);
@@ -319,7 +409,10 @@ export async function watch(S, ctx, { syncFails = 0, stale = false, site } = {})
   const [td, tf, r, rf, b, bf] = await Promise.all([sumMetrics(today, today), sumFunnel(today, today), sumMetrics(ymd(addDays(now, -3)), ymd(addDays(now, -1))), sumFunnel(ymd(addDays(now, -3)), ymd(addDays(now, -1))),
     sumMetrics(ymd(addDays(now, -17)), ymd(addDays(now, -4))), sumFunnel(ymd(addDays(now, -17)), ymd(addDays(now, -4)))]);
   const mins = hourIn(now) * 60 + now.getMinutes();
-  const found = detect({ ctx: stale ? { ads: [], holders: [] } : ctx, today: { spend: num(td.spend), clicks: num(td.clicks), signups: num(tf.signups), dayFrac: mins / 1440 },
+  const { rows: th } = await q(`SELECT e.platform, e.holder_ext ext, sum(m.spend) spend, (SELECT count(*) FROM subscribers s WHERE s.utm_content = ANY(array_agg(e.ext_id)) AND ${ATTR_AT} >= $1::date) signups
+    FROM ad_metrics m JOIN ad_entities e ON e.platform=m.platform AND e.kind='ad' AND e.ext_id=m.ad_ext WHERE m.dim='ad' AND m.day=$1 GROUP BY 1,2`, [today]);
+  const todayHolders = stale ? [] : th.map(r => { const h = ctx.holders.find(x => x.platform === r.platform && x.ext === r.ext); return h && h.status === 'ACTIVE' ? { platform: r.platform, ext: r.ext, name: h.name, daily_budget: h.daily_budget, kind: h.kind, spend: num(r.spend), signups: num(r.signups) } : null; }).filter(Boolean);
+  const found = detect({ ctx: stale ? { ads: [], holders: [] } : ctx, todayHolders, today: { spend: num(td.spend), clicks: num(td.clicks), signups: num(tf.signups), dayFrac: mins / 1440 },
     recent: { spend: num(r.spend), signups: num(rf.signups), confirmed: num(rf.confirmed) }, base: { spend: num(b.spend), signups: num(bf.signups), confirmed: num(bf.confirmed) }, site, syncFails }, S);
   const k = x => `${x.code}|${x.platform || ''}|${x.target || ''}`, open = new Map((await q(`SELECT * FROM ad_anomalies WHERE resolved_at IS NULL`)).rows.map(x => [k(x), x]));
   const fresh = [];
@@ -337,13 +430,16 @@ export async function watch(S, ctx, { syncFails = 0, stale = false, site } = {})
   const props = [];
   if (found.some(f => f.fix === 'pause_all')) for (const h of ctx.holders.filter(h => h.status === 'ACTIVE'))
     props.push({ kind: 'pause', platform: h.platform, target_kind: h.kind, target_ext: h.ext, target_name: h.name, reason: `Your signup page is down (${site.status}). Paused so no money is wasted. It will be offered back to you when the page works again.`, params: { freed: h.daily_budget || 0, site_down: true } });
+  for (const f of fresh.filter(f => f.fix === 'cut_half')) { const h = todayHolders.find(x => x.platform === f.platform && x.ext === f.target);
+    if (h && h.daily_budget >= 2) props.push({ kind: 'decrease_budget', platform: h.platform, target_kind: h.kind, target_ext: h.ext, target_name: h.name, reason: f.message, params: { from: h.daily_budget, to: round2(h.daily_budget / 2), hard: true } }); }
   for (const f of fresh.filter(f => f.fix === 'refresh')) { const a = ctx.ads.find(x => x.platform === f.platform && x.ext === f.target);
     if (a) props.push({ kind: 'refresh_creative', platform: a.platform, target_kind: 'ad', target_ext: a.ext, target_name: a.name, reason: f.message, params: { campaign_ext: a.campaign_ext } }); }
   let saved = [];
   if (props.length) {
     const { accepted } = guard(props, ctx, S, await loadState(today));
-    for (const p of accepted) saved.push(await saveAction({ ...p, auto: p.kind === 'pause' }));
+    for (const p of accepted) saved.push(await saveAction({ ...p, auto: p.kind === 'pause' || p.kind === 'decrease_budget' }));
     for (const a of saved.filter(x => x.auto)) await executeAction(a.id);
+    await notifyAuto(saved);
     const done = new Set((await q(`SELECT id FROM ad_actions WHERE id = ANY($1) AND status='executed'`, [saved.map(a => a.id)])).rows.map(r => r.id));
     const paused = saved.filter(a => a.kind === 'pause' && done.has(a.id)).map(a => ({ platform: a.platform, kind: a.target_kind, ext: a.target_ext, name: a.target_name }));
     if (paused.length) await setSetting('site_paused', JSON.stringify([...JSON.parse(st.site_paused || '[]'), ...paused]));
@@ -383,7 +479,7 @@ export function sanitizeSuggestion(a, ctx) {
 export async function ask(question) {
   const S = typed(await getSettings()), ctx = await buildContext(S), r = await brain.askAgent({ question, data: await analystData(S, ctx) });
   const { accepted, dropped } = guard(r.actions.map(a => sanitizeSuggestion(a, ctx)).filter(Boolean), ctx, S, await loadState(ymd(new Date())));
-  accepted.forEach(p => { p.auto = false; });
+  accepted.forEach(p => { p.auto = false; }); await withForecasts(accepted, ctx, S);
   const ids = []; for (const p of accepted) ids.push((await saveAction({ ...p, auto: false, reason: 'Suggested in Ask the agent: ' + p.reason })).id);
   const { rows: [c] } = await q(`INSERT INTO ad_chats(question,answer,actions,lessons) VALUES($1,$2,$3,$4) RETURNING id`, [String(question).slice(0, 2000), r.answer, JSON.stringify(accepted.map((p, i) => ({ ...p, id: ids[i] }))), JSON.stringify(r.lessons)]);
   return { ...r, proposed: accepted, dropped, chat: c.id };

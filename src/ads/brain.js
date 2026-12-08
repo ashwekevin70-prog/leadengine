@@ -80,7 +80,7 @@ export async function writeCreatives({ campaign, n = 5, history = '', angles = [
   const builtIn = () => (goal === 'leads' ? FALLBACK : FALLBACK_OTHER[goal] || FALLBACK).slice(0, n).map(withFlags);
   if (!aiConfigured()) return builtIn();
   try {
-  const t = await claude(`You are an expert direct-response ad copywriter for ministries.\n${await OFFER()}\n${RULES}\nReturn JSON only: an array of objects {"angle","headline","primary_text","description","image_brief","cta"}. cta is one of DOWNLOAD, LEARN_MORE, SIGN_UP. image_brief is one sentence describing a simple, reverent, text-free photo or illustration.`,
+  const t = await claude(`You are an expert direct-response ad copywriter for ministries.\n${await OFFER()}\n${RULES}\nReturn JSON only: an array of objects {"angle","headline","primary_text","description","image_brief","cta","offer"}. cta is one of DOWNLOAD, LEARN_MORE, SIGN_UP. offer is one of: free manual, checklist, question, story, testimony (the main way the ad makes its case). image_brief is one sentence describing a simple, reverent, text-free photo or illustration.`,
     `${goalLine(goal)}\nWrite ${n} different ads for the campaign "${campaign?.name || 'new'}" targeting: ${(campaign?.countries || []).join(', ') || 'worldwide'}.\n${angles.length ? 'Use these angles: ' + angles.join('; ') + '.\n' : ''}${history ? 'What the data says so far (copy winning ideas, avoid losing ones):\n' + history + '\n' : ''}`);
   const out = clean(parseJson(t).map(withFlags)).slice(0, n);
   return out.length ? out : builtIn();

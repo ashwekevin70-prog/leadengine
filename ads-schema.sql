@@ -101,3 +101,4 @@ CREATE TABLE IF NOT EXISTS ad_anomalies(id SERIAL PRIMARY KEY, code TEXT NOT NUL
   message TEXT, fix TEXT, first_seen TIMESTAMPTZ DEFAULT now(), last_seen TIMESTAMPTZ DEFAULT now(), resolved_at TIMESTAMPTZ, seen INT DEFAULT 1);
 CREATE INDEX IF NOT EXISTS ad_anom_open ON ad_anomalies(code, platform, target) WHERE resolved_at IS NULL;
 CREATE TABLE IF NOT EXISTS ad_chats(id SERIAL PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), question TEXT, answer TEXT, actions JSONB DEFAULT '[]', lessons JSONB DEFAULT '[]');
+ALTER TABLE ad_creatives ADD COLUMN IF NOT EXISTS offer TEXT;

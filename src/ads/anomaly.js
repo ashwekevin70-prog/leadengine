@@ -34,6 +34,10 @@ export function detect(input, S) {
     const baseCpl = num(base.spend) / num(base.confirmed), p = chanceAbove(num(recent.spend), num(recent.confirmed), baseCpl * 1.6, S.target_cpl);
     if (p >= 0.9) add('cpl_spike', 'medium', `Cost per confirmed jumped in the last 3 days: ${num(recent.confirmed) ? money(num(recent.spend) / num(recent.confirmed)) : 'no results'} against ${money(baseCpl)} before (${Math.round(p * 100)}% sure it is a real change, not luck).`);
   }
+  // A sudden cost jump today, per ad set: 95% sure it costs over twice the usual per signup (with none at all, that is about five usual signups' worth of money). Checked every few minutes. It only halves the budget, so a false alarm costs little.
+  const cps = num(base.signups) >= 30 ? num(base.spend) / num(base.signups) : 0;
+  if (cps) for (const h of input.todayHolders || []) if (h.spend >= 2 * S.target_cpl && chanceAbove(h.spend, h.signups, 2 * cps, cps) >= 0.95)
+    add('cost_jump_today', 'high', `"${h.name}" spent ${money(h.spend)} today for ${h.signups} signup${h.signups === 1 ? '' : 's'}, against about ${money(cps)} per signup normally. Its budget is being cut in half for now to stop the loss.`, { platform: h.platform, target: h.ext, target_name: h.name, fix: 'cut_half' });
   for (const h of ctx.holders || []) if (h.status === 'ACTIVE' && h.daily_budget > 0 && h.spend === 0 && ctx.ads?.some(a => a.platform === h.platform && a.holder_ext === h.ext && a.status === 'ACTIVE'))
     add('no_delivery', 'medium', `"${h.name}" is switched on with ${money(h.daily_budget)} a day but spent nothing in the last ${S.lookback} days. Check its payment method, audience size or review status.`, { platform: h.platform, target: h.ext, target_name: h.name });
   for (const a of ctx.ads || []) {

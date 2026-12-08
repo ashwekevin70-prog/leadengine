@@ -30,28 +30,28 @@ export const angleOf = name => { const s = String(name || ''), i = s.lastIndexOf
 export async function audienceInsights(S, days = 30) {
   const to = ymd(addDays(new Date(), -1)), from = ymd(addDays(new Date(), -days));
   const [geo, fun, demo, list] = await Promise.all([
-    q(`SELECT key, sum(spend) spend, sum(clicks) clicks, sum(impressions) imp FROM ad_metrics WHERE dim='country' AND day BETWEEN $1 AND $2 GROUP BY 1`, [from, to]),
-    q(`SELECT country, count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed, count(*) FILTER (WHERE downloaded_at IS NOT NULL) downloaded, count(*) FILTER (WHERE 'customer'=ANY(tags)) buyers
-       FROM subscribers WHERE utm_campaign IS NOT NULL AND lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig','google','youtube','yt','adwords') AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $2::date + 1 GROUP BY 1`, [from, to]),
-    q(`SELECT key, sum(spend) spend, sum(clicks) clicks, sum(impressions) imp, sum(platform_leads) leads FROM ad_metrics WHERE dim='age_gender' AND day BETWEEN $1 AND $2 GROUP BY 1`, [from, to]),
-    q(`SELECT country, count(*) n, count(*) FILTER (WHERE confirmed_at IS NOT NULL) confirmed, count(*) FILTER (WHERE downloaded_at IS NOT NULL) downloaded, count(*) FILTER (WHERE 'customer'=ANY(tags)) buyers
+    q(`SELECT platform, key, sum(spend) spend, sum(clicks) clicks, sum(impressions) imp FROM ad_metrics WHERE dim='country' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [from, to]),
+    q(`SELECT CASE WHEN lower(utm_source) IN ('google','youtube','yt','adwords') THEN 'google' ELSE 'meta' END platform, country, count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed, count(*) FILTER (WHERE downloaded_at IS NOT NULL) downloaded, count(*) FILTER (WHERE 'customer'=ANY(tags) OR EXISTS (SELECT 1 FROM purchases p WHERE p.subscriber_id=subscribers.id)) buyers
+       FROM subscribers WHERE utm_campaign IS NOT NULL AND lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig','google','youtube','yt','adwords') AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $2::date + 1 GROUP BY 1,2`, [from, to]),
+    q(`SELECT platform, key, sum(spend) spend, sum(clicks) clicks, sum(impressions) imp, sum(platform_leads) leads FROM ad_metrics WHERE dim='age_gender' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [from, to]),
+    q(`SELECT country, count(*) n, count(*) FILTER (WHERE confirmed_at IS NOT NULL) confirmed, count(*) FILTER (WHERE downloaded_at IS NOT NULL) downloaded, count(*) FILTER (WHERE 'customer'=ANY(tags) OR EXISTS (SELECT 1 FROM purchases p WHERE p.subscriber_id=subscribers.id)) buyers
        FROM subscribers WHERE status='subscribed' AND country IS NOT NULL AND country NOT IN ('','Unknown') GROUP BY 1 ORDER BY 2 DESC LIMIT 15`),
   ]);
   const by = new Map();
-  const slot = iso => by.get(iso) || by.set(iso, { iso, country: nameFromIso(iso), spend: 0, clicks: 0, imp: 0, signups: 0, confirmed: 0, downloaded: 0, buyers: 0 }).get(iso);
-  geo.rows.forEach(r => { if (!r.key) return; const s = slot(String(r.key).toUpperCase()); s.spend += num(r.spend); s.clicks += num(r.clicks); s.imp += num(r.imp); });
-  fun.rows.forEach(r => { const iso = isoFromName(r.country); if (!iso) return; const s = slot(iso); for (const k of ['signups', 'confirmed', 'downloaded', 'buyers']) s[k] += num(r[k]); });
+  const slot = (iso, platform) => { const k = platform + '|' + iso; if (!by.has(k)) by.set(k, { iso, platform, country: nameFromIso(iso), spend: 0, clicks: 0, imp: 0, signups: 0, confirmed: 0, downloaded: 0, buyers: 0 }); return by.get(k); };
+  geo.rows.forEach(r => { if (!r.key) return; const s = slot(String(r.key).toUpperCase(), r.platform); s.spend += num(r.spend); s.clicks += num(r.clicks); s.imp += num(r.imp); });
+  fun.rows.forEach(r => { const iso = isoFromName(r.country); if (!iso) return; const s = slot(iso, r.platform); for (const k of ['signups', 'confirmed', 'downloaded', 'buyers']) s[k] += num(r[k]); });
   const countries = judgeCountries([...by.values()].filter(c => c.spend > 0 || c.signups > 0), S);
-  const ages = demo.rows.map(r => { const [age, gender] = String(r.key).split('|'); const spend = num(r.spend), clicks = num(r.clicks), imp = num(r.imp), leads = num(r.leads);
-    return { age, gender, spend, clicks, imp, leads, ctr: imp ? clicks / imp : 0, cpl: leads ? spend / leads : Infinity }; }).filter(r => r.spend > 0).sort((a, b) => a.cpl - b.cpl);
+  const ages = demo.rows.map(r => { const [age, gender] = String(r.key).split('|'), platform = r.platform; const spend = num(r.spend), clicks = num(r.clicks), imp = num(r.imp), leads = num(r.leads);
+    return { platform, age: age === 'all' ? 'all ages' : age, gender: gender === 'all' ? 'all' : gender, spend, clicks, imp, leads, ctr: imp ? clicks / imp : 0, cpl: leads ? spend / leads : Infinity }; }).filter(r => r.spend > 0).sort((a, b) => a.cpl - b.cpl);
   const lists = list.rows.map(r => ({ country: r.country, n: num(r.n), confirmed: num(r.confirmed), downloaded: num(r.downloaded), buyers: num(r.buyers) }));
   return { from, to, countries, ages, lists, text: audienceText({ countries, ages, lists }) };
 }
 export function audienceText({ countries = [], ages = [], lists = [] }) {
-  const c = countries.filter(x => x.spend > 0).slice(0, 12).map(x => `- ${x.country}: spent ${money(x.spend)}, ${x.confirmed} confirmed (${Number.isFinite(x.cpl) ? money(x.cpl) + ' each' : 'none yet'}, target ${money(x.target)}), ${x.downloaded} downloaded, ${x.buyers} bought. Advice: ${x.advice}${x.lowQuality ? ', LOW confirm rate' : ''}.`);
-  const a = ages.slice(0, 6).map(x => `- ${x.gender} ${x.age}: ${money(x.spend)}, click rate ${pct(x.ctr)}, ${x.leads} platform leads${Number.isFinite(x.cpl) ? ` at ${money(x.cpl)}` : ''}`);
+  const c = countries.filter(x => x.spend > 0).slice(0, 12).map(x => `- ${x.country}${x.platform ? ` (${x.platform})` : ''}: spent ${money(x.spend)}, ${x.confirmed} confirmed (${Number.isFinite(x.cpl) ? money(x.cpl) + ' each' : 'none yet'}, target ${money(x.target)}), ${x.downloaded || 0} downloaded, ${x.buyers || 0} bought. Advice: ${x.advice}${x.lowQuality ? ', LOW confirm rate' : ''}.`);
+  const a = ages.slice(0, 6).map(x => `- ${x.platform ? x.platform + ' ' : ''}${x.gender} ${x.age}: ${money(x.spend)}, click rate ${pct(x.ctr)}, ${x.leads} platform leads${Number.isFinite(x.cpl) ? ` at ${money(x.cpl)}` : ''}`);
   const l = lists.slice(0, 8).map(x => `- ${x.country}: ${x.n} on the list, ${x.downloaded} downloaded the manual, ${x.buyers} bought`);
-  return [c.length && 'By country (last 30 days, real confirmed subscribers):\n' + c.join('\n'), a.length && 'By age and gender (Meta numbers, cheapest first):\n' + a.join('\n'), l.length && 'Where the current list lives:\n' + l.join('\n')].filter(Boolean).join('\n\n');
+  return [c.length && 'By country (last 30 days, real confirmed subscribers):\n' + c.join('\n'), a.length && 'By age and gender (platform numbers, cheapest first):\n' + a.join('\n'), l.length && 'Where the current list lives:\n' + l.join('\n')].filter(Boolean).join('\n\n');
 }
 export function angleBoard(ads, S) {
   const by = new Map();
@@ -66,4 +66,49 @@ export function anglePlan(board, n = 5) {
   const proven = board.filter(r => r.confirmed >= 5 && r.pBest >= 0.25).slice(0, 2), losers = board.filter(r => r.spend > 0 && r.pBest < 0.05 && r.confirmed < 3).map(r => r.angle);
   const exploit = proven.length ? Math.max(1, Math.round(n * 0.6)) : 0;
   return { exploit, explore: n - exploit, winners: proven.map(r => r.angle), avoid: losers.slice(0, 5) };
+}
+
+// ---- Creative memory: which picture style, headline length, text length, button and offer bring real results ----
+import { STYLE_NAMES } from './image.js';
+export const guessOffer = t => { t = String(t || '').toLowerCase();
+  return /checklist|\b\d+ signs\b|signs your/.test(t) ? 'checklist' : /pastors (say|said)|testimon|"[^"]{8,}"/.test(t) ? 'testimony' : /^[^.!]*\?/.test(t) ? 'question'
+    : /story|when i|i remember/.test(t) ? 'story' : /free (manual|copy|guide|download)|download/.test(t) ? 'free manual' : 'other'; };
+export function featuresOf(cr) {
+  const h = String(cr.headline || '').length, p = String(cr.primary_text || '').length;
+  return { style: /^https:\/\//.test(cr.image_url || '') ? 'own photo' : STYLE_NAMES[(num(cr.id) + num(cr.style_n)) % STYLE_NAMES.length],
+    headline: h <= 25 ? 'short headline (up to 25 letters)' : h <= 40 ? 'medium headline (26 to 40 letters)' : 'long headline (over 40 letters)',
+    text: p <= 125 ? 'short main text (up to 125 letters)' : 'long main text', button: String(cr.cta || 'DOWNLOAD').toLowerCase().replace('_', ' '), offer: cr.offer || guessOffer(`${cr.headline} ${cr.primary_text}`) };
+}
+// ads: engine context ads (any window); creatives: rows of ad_creatives with campaign_ext. An ad is matched to its creative by campaign and angle.
+export function creativeBoard(ads, creatives, S) {
+  const byKey = new Map(creatives.map(c => [`${c.campaign_ext}|${String(c.angle || c.id).trim().toLowerCase()}`, c])), dims = { style: new Map(), headline: new Map(), text: new Map(), button: new Map(), offer: new Map() };
+  for (const a of ads) { if (!a.spend && !a.confirmed) continue; const cr = byKey.get(`${a.campaign_ext}|${angleOf(a.name)}`); if (!cr) continue; const f = featuresOf(cr);
+    for (const d of Object.keys(dims)) { const s = dims[d].get(f[d]) || { value: f[d], spend: 0, confirmed: 0, downloaded: 0, buyers: 0, clicks: 0, imp: 0 };
+      s.spend += a.spend; s.confirmed += a.confirmed; s.downloaded += a.downloaded || 0; s.buyers += a.buyers || 0; s.clicks += a.clicks; s.imp += a.impressions; dims[d].set(f[d], s); } }
+  return Object.fromEntries(Object.entries(dims).map(([d, m]) => [d, angleOdds([...m.values()].map(r => ({ ...r, cpl: r.confirmed ? r.spend / r.confirmed : Infinity })), S.target_cpl)]));
+}
+const DIM_LABEL = { style: 'Picture style', headline: 'Headline length', text: 'Main text length', button: 'Button', offer: 'Offer type' };
+export const creativeText = board => { const lines = Object.entries(board || {}).filter(([, rows]) => rows.length > 1).map(([d, rows]) =>
+  `- ${DIM_LABEL[d]}: ${rows.slice(0, 4).map(r => `${r.value} ${Math.round(r.pBest * 100)}% (${r.confirmed} confirmed${Number.isFinite(r.cpl) ? ` at ${money(r.cpl)}` : ''}${r.confirmed ? `, ${Math.round(100 * r.downloaded / r.confirmed)}% downloaded` : ''})`).join('; ')}`);
+  return lines.length ? 'What the ads themselves show (chance each choice is the best, last 90 days):\n' + lines.join('\n') : ''; };
+// The style for the next picture: mostly the proven best, sometimes another one so the agent keeps learning.
+export function pickStyle(board, rng = Math.random) {
+  const best = (board?.style || []).find(r => r.value !== 'own photo' && r.confirmed >= 5 && r.pBest >= 0.5);
+  if (best && rng() < 0.7) return STYLE_NAMES.indexOf(best.value);
+  return Math.floor(rng() * STYLE_NAMES.length);
+}
+
+// ---- Joined lessons: message x country x real downstream result ----
+// Finds combinations whose people clearly read the manual (or buy) more or less than average. rows = [{ angle, country, confirmed, downloaded, buyers, revenue, spend }]
+import { sampleBeta } from './rules.js';
+export function comboFindings(rows, { draws = 3000, rng = Math.random } = {}) {
+  const tot = rows.reduce((t, r) => ({ c: t.c + r.confirmed, d: t.d + r.downloaded }), { c: 0, d: 0 }); if (tot.c < 30) return [];
+  const avg = tot.d / tot.c, out = [];
+  for (const r of rows.filter(r => r.confirmed >= 15)) {
+    let above = 0; for (let i = 0; i < draws; i++) if (sampleBeta(1 + r.downloaded, 1 + r.confirmed - r.downloaded, rng) > sampleBeta(1 + tot.d - r.downloaded, 1 + (tot.c - r.confirmed) - (tot.d - r.downloaded), rng)) above++;
+    const p = above / draws, rate = r.downloaded / r.confirmed;
+    if (p >= 0.9) out.push({ ...r, p, rate, avg, good: true, text: `The message "${r.angle}" in ${r.country} brings people who really read the manual: ${Math.round(rate * 100)}% download it, against ${Math.round(avg * 100)}% on average.${r.buyers ? ` ${r.buyers} of them bought${r.revenue ? ` (${money(r.revenue)})` : ''}.` : ''}` });
+    else if (p <= 0.1) out.push({ ...r, p: 1 - p, rate, avg, good: false, text: `The message "${r.angle}" in ${r.country} brings cheap signups who rarely read the manual: ${Math.round(rate * 100)}% download it, against ${Math.round(avg * 100)}% on average. Judge it by downloads, not cost alone.` });
+  }
+  return out;
 }
