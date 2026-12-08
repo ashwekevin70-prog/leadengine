@@ -10,10 +10,11 @@ h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.2;margin:0}
 .eyebrow{display:inline-block;font:700 12px/1 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#1a3a5c;border-bottom:3px solid #ffcf33;padding-bottom:4px;margin-bottom:10px}
 h1{font-size:27px;color:#14283f}
 .sub{font-size:16px;margin:10px 0 0;color:#2a3f57}
-.offer{display:flex;gap:14px;align-items:flex-start;margin-top:14px}
-.offer picture{flex:0 0 112px}.offer img{width:112px;height:auto;border-radius:6px;box-shadow:0 6px 16px rgba(20,40,63,.25);display:block}
-.offer ul{margin:0;padding:0;list-style:none;font-size:14.5px}.offer li{padding-left:22px;position:relative;margin-bottom:8px}
-.offer li:before{content:"";position:absolute;left:2px;top:7px;width:10px;height:10px;border-radius:50%;background:#2b7fe0}
+.offer{display:flow-root;margin-top:16px}
+.offer picture{float:left;width:44%;max-width:240px;margin:2px 16px 10px 0}.offer img{width:100%;height:auto;border-radius:6px;box-shadow:0 6px 16px rgba(20,40,63,.25);display:block}
+.pt{font:700 17px/1.3 Georgia,"Times New Roman",serif;color:#14283f;margin:0 0 10px}
+.offer ul{margin:0;padding:0;list-style:none;font-size:15px}.offer li{padding-left:20px;position:relative;margin-bottom:9px;overflow:hidden}
+.offer li:before{content:"";position:absolute;left:2px;top:8px;width:9px;height:9px;border-radius:50%;background:#c0392b}
 .card{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 10px rgba(20,40,63,.08)}
 label{display:block;font:600 14px Arial,sans-serif;margin:0 0 4px}
 input[type=text],input[type=email],input:not([type]){width:100%;padding:13px 14px;margin:0 0 12px;border:1px solid #b9c3cf;border-radius:8px;font-size:16px;background:#fff;color:#1b2430}
@@ -42,7 +43,7 @@ blockquote p{margin:0 0 8px}blockquote footer{font:700 13.5px Arial,sans-serif;c
 .tips{padding-left:20px;margin:12px 0}.tips li{margin-bottom:6px}
 @media (min-width:820px){
  .w{padding:36px 24px 40px}.hero{grid-template-columns:1.15fr 1fr;gap:36px;align-items:start}
- h1{font-size:40px}.sub{font-size:18px}.offer{margin-top:22px;gap:20px}.offer picture{flex-basis:190px}.offer img{width:190px}.offer ul{font-size:16px}
+ h1{font-size:40px}.sub{font-size:18px}.offer{margin-top:24px}.offer picture{width:42%;margin-right:22px}.pt{font-size:19px}.offer ul{font-size:16px}
  .card{padding:26px;position:sticky;top:20px}.quotes{grid-template-columns:1fr 1fr}.quotes blockquote:last-child:nth-child(odd){grid-column:1/-1}.narrow{max-width:720px;margin-left:auto;margin-right:auto}section{margin-top:56px}
 }`;
 
@@ -82,7 +83,7 @@ ${v.eu ? '' : `<p class=small>${esc(C.note(v.brand))}</p>`}
 <p class=small style="font-size:12px"><a href=/privacy style="color:inherit">Privacy</a></p></form>`;
   const body = `<main class=w><div class=hero><div>
 <span class=eyebrow>${esc(C.eyebrow)}</span><h1>${esc(lp.headline)}</h1><p class=sub>${esc(lp.subhead)}</p>
-<div class=offer>${cover(C.coverAlt)}<ul>${C.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div>
+<div class=offer>${cover(C.coverAlt)}<div class=pains>${C.bulletsTitle ? `<p class=pt>${esc(C.bulletsTitle)}</p>` : ''}<ul>${C.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div></div>
 </div>${form}</div>
 <section class=narrow><h2>${esc(C.quotesTitle)}</h2><div class=quotes>${C.quotes.map(q => `<blockquote><p>"${esc(q.text)}"</p><footer>${esc(q.who)}, ${esc(q.where)}</footer></blockquote>`).join('')}</div></section>
 <section class=narrow><h2>${esc(C.aboutTitle)}</h2><div class=about><picture><source srcset="/static/kevin.webp?v=1" type="image/webp"><img src="/static/kevin.jpg?v=1" width=240 height=240 alt="Kevin Ashwe" loading=lazy></picture><p>${esc(C.about)}</p></div></section>
