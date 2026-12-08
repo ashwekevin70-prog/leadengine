@@ -89,3 +89,10 @@ test('plain-text emails turn web addresses into links, and keep text safe', asyn
   assert.equal(toHtml('5 < 6 & ok'), '5 &lt; 6 &amp; ok');
   assert.equal(toHtml('<p>Already HTML https://x.com</p>'), '<p>Already HTML https://x.com</p>');
 });
+
+test('email waits in the queue until Amazon is connected', async () => {
+  const { sesConfigured } = await import('../src/mail.js');
+  assert.equal(sesConfigured({ AWS_REGION: 'us-east-1', AWS_ACCESS_KEY_ID: '', AWS_SECRET_ACCESS_KEY: '', FROM: 'a@b.c' }), false);
+  assert.equal(sesConfigured({ AWS_REGION: 'us-east-1', AWS_ACCESS_KEY_ID: 'AKIA', AWS_SECRET_ACCESS_KEY: 'x', FROM: 'a@b.c' }), true);
+  assert.ok(process.env.LEAD_MAGNET_NAME);
+});

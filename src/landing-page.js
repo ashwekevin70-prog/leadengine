@@ -87,8 +87,10 @@ function check(i){var v=i.value.trim();if(i.id==='name')return v?'':'Please ente
  i.addEventListener('blur',function(){if(!i.value.trim()&&!i.dataset.t)return;var m=check(i);var d=(i.value.trim().toLowerCase().split('@')[1]||'');
   if(!m&&id==='email'&&T[d])return say(i,1,i.value.trim().split('@')[0]+'@'+T[d]);say(i,m);});
  i.addEventListener('input',function(){i.dataset.t=1;if(i.getAttribute('aria-invalid')&&!check(i))say(i);});});
-f.addEventListener('submit',function(e){var bad=null;['name','email'].forEach(function(id){var i=document.getElementById(id);if(!i)return;var m=check(i);say(i,m);if(m&&!bad)bad=i;});
- if(bad){e.preventDefault();bad.focus();return;}var b=f.querySelector('button[type=submit]');if(b){setTimeout(function(){b.setAttribute('aria-busy','true');b.textContent='Sending...';},100);}});})();`;
+var B=f.querySelector('button[type=submit]'),L=B&&B.textContent,busy=false;
+window.addEventListener('pageshow',function(){busy=false;if(B){B.removeAttribute('aria-busy');B.textContent=L;}});
+f.addEventListener('submit',function(e){if(busy){e.preventDefault();return;}var bad=null;['name','email'].forEach(function(id){var i=document.getElementById(id);if(!i)return;var m=check(i);say(i,m);if(m&&!bad)bad=i;});
+ if(bad){e.preventDefault();bad.focus();return;}busy=true;if(B){setTimeout(function(){if(busy){B.setAttribute('aria-busy','true');B.textContent='Sending...';}},100);}});})();`;
 
 const cover = (alt, eager = true) => `<picture><source srcset="/static/cover.webp?v=1" type="image/webp"><img src="/static/cover.jpg?v=1" width=560 height=618 alt="${esc(alt)}" ${eager ? 'fetchpriority=high' : 'loading=lazy'}></picture>`;
 // Rounded down to the hundred: 10,437 shows as "10,400", so the page never claims more than is true.

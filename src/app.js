@@ -5,7 +5,7 @@ import SnsValidator from 'sns-validator';
 import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { send, esc, merge, toHtml, getQuota, verifyClick, SITE } from './mail.js';
+import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured } from './mail.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
 import { tidyName, firstName, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems } from './util.js';
 import { readPurchase } from './purchase.js';
@@ -60,9 +60,14 @@ const confirmSubject = () => `Confirm your email to get your free ${E.LEAD_MAGNE
 const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
 // The email that delivers the manual, sent the moment someone confirms.
 const welcomeHtml = token => `<p>Beloved {{FirstName}},</p><p>Thank you for confirming. Here is your free copy of <b>${esc(E.LEAD_MAGNET_NAME)}</b>:</p><p><a href="${SITE}/download/${token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a></p><p>A tip: do not read it all at once. Start with sign number 1 and ask yourself honestly if you see it in your church. Then take the next one.</p><p>Over the next two weeks I will send you a few short emails to help you act on what you find.</p><p>One small favour: please reply to this email with one word, "Received". It tells your email provider that my emails are welcome, so the next ones do not end up in spam.</p><p>Blessings,<br>Kevin Ashwe</p>`;
+// Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
+// worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
-  const link = `${SITE}/confirm/${s.token}`;
-  await send(s.email, confirmSubject(), `<p>${first ? 'Beloved ' + esc(first) : 'Dearly Beloved'},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`, s.token);
+  const link = `${SITE}/confirm/${s.token}`, html = `<p>${first ? 'Beloved ' + esc(first) : 'Dearly Beloved'},</p><p>Please confirm your email to receive your free <b>${esc(E.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`;
+  if (sesConfigured()) { try { await send(s.email, confirmSubject(), html, s.token); return true; } catch (e) { console.error('confirm email', e.message); } }
+  await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT $1,'confirm',$2,$3,now()
+    WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(), html]);
+  return false;
 }
 // Tokens are compared as uuid (uses the index); anything that is not a uuid is simply not found.
 const subByToken = t => isUuid(t) ? q('SELECT * FROM subscribers WHERE token=$1', [t]).then(r => r.rows[0]).catch(() => null) : Promise.resolve(null);
@@ -130,7 +135,7 @@ app.post('/resend', express.urlencoded({ extended: false }), async (req, res) =>
   if (limited(clientIp(req))) return res.status(429).send(thanks(email, { err: 'Too many attempts. Please try again in an hour.' }));
   const { rows: [s] } = await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE email=$1 AND status='pending'
     AND coalesce(confirm_sends,0) < 4 AND (confirm_sent_at IS NULL OR confirm_sent_at < now() - interval '2 minutes') RETURNING *`, [email]);
-  if (s) { try { await sendConfirm(s, firstName(s.name)); } catch (e) { console.error(e); return res.send(thanks(email, { err: 'We could not send it just now. Please try again in a few minutes.' })); } return res.send(thanks(email, { ok: 'Sent again. Please check your inbox, Promotions and Spam.' })); }
+  if (s) { let sent = false; try { sent = await sendConfirm(s, firstName(s.name)); } catch (e) { console.error(e); return res.send(thanks(email, { err: 'We could not send it just now. Please try again in a few minutes.' })); } return res.send(thanks(email, { ok: sent ? 'Sent again. Please check your inbox, Promotions and Spam.' : 'Your email is in the queue and will arrive shortly. Please check your inbox, Promotions and Spam.' })); }
   const { rows: [x] } = await q('SELECT status, confirm_sends FROM subscribers WHERE email=$1', [email]);
   const why = x?.status === 'subscribed' ? 'This email address is already confirmed. Check your inbox for the manual.' : x && +x.confirm_sends >= 4 ? 'We have already sent it several times. Please check Promotions and Spam, or sign up with a different address.' : 'We just sent it. Please wait two minutes before asking again.';
   res.send(thanks(email, { ok: why }));

@@ -2,7 +2,11 @@ import { SESv2Client, SendEmailCommand, GetAccountCommand } from '@aws-sdk/clien
 import crypto from 'node:crypto';
 import { esc, toHtml, merge, toText } from './util.js';
 export { esc, toHtml, merge };
+// The manual's name appears in subjects and emails; never let a missing setting show as "undefined".
+process.env.LEAD_MAGNET_NAME ||= '23 Signs Your Church Structure or System Is Broken';
 const ses = new SESv2Client({ region: process.env.AWS_REGION });
+// False until Amazon email is set up in .env. Until then nothing is sent: emails wait in the queue instead of failing.
+export const sesConfigured = (e = process.env) => !!(e.AWS_REGION && e.AWS_ACCESS_KEY_ID && e.AWS_SECRET_ACCESS_KEY && e.FROM);
 export const SITE = process.env.SITE_URL;
 let qc = { t: 0, v: null };
 export async function getQuota() { // real SES limits, cached for 60s
