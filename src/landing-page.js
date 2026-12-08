@@ -7,17 +7,17 @@ const CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:#f6f3ec;color:#1b2430;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
 a{color:#1a3a5c;text-underline-offset:2px}
 h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.2;margin:0;color:#14283f}
-.w{max-width:1040px;margin:0 auto;padding:16px 16px 32px}
-.hero{display:grid;gap:24px}
+.w{max-width:1040px;margin:0 auto;padding:16px 16px 24px}
+.hero{display:grid;gap:16px}
 .eyebrow{display:inline-block;font:600 12px/1 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#1a3a5c;border-bottom:3px solid #ffcf33;padding-bottom:4px;margin-bottom:12px}
 h1{font-size:28px}
-.sub{font-size:16px;margin:12px 0 0;color:#2a3f57;max-width:60ch}
+.sub{font-size:16px;line-height:1.5;margin:8px 0 0;color:#2a3f57;max-width:60ch}
 .offer{display:flow-root;margin-top:16px}
 .offer picture{float:left;width:44%;max-width:240px;margin:4px 16px 8px 0}
 .offer img{width:100%;height:auto;border-radius:6px;box-shadow:0 1px 2px rgba(20,40,63,.12),0 8px 24px rgba(20,40,63,.16);display:block}
 .pt{font:600 17px/1.3 Georgia,"Times New Roman",serif;color:#14283f;margin:0 0 8px}
-.offer ul{margin:0;padding:0;list-style:none;font-size:15px}.offer li{padding-left:20px;position:relative;margin-bottom:8px;overflow:hidden}
-.offer li:before{content:"";position:absolute;left:2px;top:8px;width:8px;height:8px;border-radius:50%;background:#c0392b}
+.offer ul{margin:0;padding:0;list-style:none;font-size:15px;line-height:1.45}.offer li{padding-left:20px;position:relative;margin-bottom:6px;overflow:hidden}
+.offer li:before{content:"";position:absolute;left:2px;top:7px;width:8px;height:8px;border-radius:50%;background:#c0392b}
 .card{background:#fff;border:1px solid #e4ddcf;border-radius:16px;padding:16px;box-shadow:0 2px 8px rgba(20,40,63,.06)}
 .card h2{font-size:20px;margin:0 0 4px}.card .lead{margin:0 0 16px;font-size:14px;color:#4a5a6c}
 label{display:block;font:600 14px Arial,sans-serif;margin:0 0 4px}
@@ -29,7 +29,7 @@ input[aria-invalid=true]{border-color:#b3261e}
 .btn{display:block;width:100%;min-height:56px;padding:16px;border:0;border-radius:12px;background:#ffcf33;color:#14283f;font:600 17px Arial,sans-serif;text-align:center;text-decoration:none;cursor:pointer;transition:background-color .15s ease-out}
 .btn:hover{background:#ffc400}.btn:focus-visible{outline:3px solid #1a3a5c;outline-offset:2px}.btn[aria-busy=true]{opacity:.75;cursor:progress}
 .btn.alt{background:#1a3a5c;color:#fff}.btn.alt:hover{background:#14283f}
-.small{font-size:13px;color:#4a5a6c;margin:12px 0 0}.small a{display:inline-block;padding:12px 0;margin:-12px 0}
+.small{font-size:13px;color:#4a5a6c;margin:12px 0 0}.small a{display:inline-block;padding:13px 0;margin:-13px 0}
 .proof{font:600 13.5px Arial,sans-serif;color:#1a3a5c;margin:12px 0 0;display:flex;gap:8px;align-items:flex-start}
 .proof:before{content:"\\2713";color:#2b7a3d}
 .err{background:#fff1f0;border:1px solid #e3a39c;color:#8a1f12;border-radius:8px;padding:12px;margin:0 0 16px;font-size:14.5px}
@@ -38,7 +38,7 @@ input[aria-invalid=true]{border-color:#b3261e}
 details.ctry{margin:0 0 16px;font-size:14px}details.ctry summary{cursor:pointer;color:#4a5a6c;list-style:none;padding:8px 0;min-height:44px;display:flex;align-items:center;gap:4px}details.ctry summary::-webkit-details-marker{display:none}
 details.ctry summary u{color:#1a3a5c}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-section{margin-top:48px}h2{font-size:24px;margin-bottom:16px}
+section{margin-top:32px}h2{font-size:24px;margin-bottom:12px}
 .intro{margin:-4px 0 16px;color:#2a3f57;max-width:65ch}
 .inside{display:grid;gap:12px;margin:0;padding:0;list-style:none}
 .inside li{background:#fff;border:1px solid #e4ddcf;border-radius:12px;padding:16px}
@@ -55,7 +55,7 @@ blockquote p{margin:0 0 12px}blockquote footer{font:600 13.5px Arial,sans-serif;
 .faq summary:focus-visible{outline:3px solid #ffcf33;outline-offset:2px;border-radius:12px}
 .faq details p{margin:0;padding:0 16px 16px;color:#2a3f57}
 .close{text-align:center}.close p{font-size:18px;margin:0 0 16px;font-family:Georgia,"Times New Roman",serif;color:#14283f}
-.foot{margin-top:48px;font-size:13px;color:#66727f;text-align:center}.foot a{color:#66727f;display:inline-block;padding:12px 4px}
+.foot{margin-top:32px;font-size:13px;color:#66727f;text-align:center}.foot a{color:#66727f;display:inline-block;padding:12px 4px}
 .mail{display:grid;gap:12px;margin:16px 0}
 .tips{padding-left:20px;margin:12px 0}.tips li{margin-bottom:8px}
 @media (min-width:820px){
@@ -64,7 +64,7 @@ blockquote p{margin:0 0 12px}blockquote footer{font:600 13.5px Arial,sans-serif;
  .offer{display:grid;grid-template-columns:236px 1fr;grid-template-areas:"t t" "c l";column-gap:24px;margin-top:24px;align-items:start}
  .pains{display:contents}.pt{grid-area:t;font-size:19px;margin-bottom:12px}.offer picture{grid-area:c;float:none;width:auto;max-width:none;margin:4px 0 0}.offer ul{grid-area:l;font-size:15.5px}
  .card{padding:24px;position:sticky;top:24px}.inside{grid-template-columns:1fr 1fr}.quotes{grid-template-columns:1fr 1fr}.quotes blockquote:last-child:nth-child(odd){grid-column:1/-1}
- .narrow{max-width:760px;margin-left:auto;margin-right:auto}section{margin-top:64px}
+ .narrow{max-width:760px;margin-left:auto;margin-right:auto}section{margin-top:48px}
 }`;
 
 // meta = { description, url, image }: what WhatsApp, Facebook and search engines show when the link is shared.
