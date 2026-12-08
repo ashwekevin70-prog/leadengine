@@ -110,7 +110,11 @@ export function guard(props, ctx, S, state = {}) {
     const key = `${p.platform}:${p.kind}:${p.target_ext}`, no = why => dropped.push({ ...p, dropped: why });
     if (open.has(key) || seen.has(key)) { no('already pending'); continue; }
     if (S.paused && !['pause', 'decrease_budget', 'flag'].includes(p.kind)) { no('kill switch is on'); continue; }
-    if (p.kind === 'increase_budget' || p.kind === 'decrease_budget') {
+    if (p.kind === 'set_bid') { // cost caps: only between 0.3x and max_bid_x times the target, never automatic
+      const t = targetFor(p.countries || [], S), b = +p.params.bid;
+      if (p.params.bid !== 0 && !(b >= 0.3 * t && b <= S.max_bid_x * t)) { no(`cost cap must be between ${money(0.3 * t)} and ${money(S.max_bid_x * t)}`); continue; }
+    }
+    if (p.kind === 'increase_budget' || p.kind === 'decrease_budget' || p.kind === 'set_bid') {
       const since = cd.get(`${p.platform}:${p.target_ext}`);
       if (!p.params.hard && since !== undefined && since < S.cooldown_hours) { no(`budget changed ${Math.round(since)}h ago`); continue; }
     }
@@ -153,6 +157,10 @@ export function checkCopy({ headline = '', primary_text = '', description = '' }
   if (/\bguarantee[sd]?\b|\b100\s?%|\bget rich\b|\bovernight\b|\bmiracle\b|\binstantly\b/i.test(all)) add('block', 'Contains a guarantee or an unrealistic promise (guarantee, 100%, overnight, miracle, instantly).');
   if (/\bare you (a|an|the)\b|\byou(?:'| a)re (a|an) (pastor|bishop|reverend|minister|christian|believer|apostle|prophet|evangelist)/i.test(all)) add('block', 'Says or implies who the viewer is ("Are you a..."). Meta rejects ads that assert personal attributes such as religion.');
   if (/\byour (faith|religion|sins?|salvation|beliefs?)\b/i.test(all)) add('block', 'Refers to the viewer\'s beliefs. Describe the resource instead.');
+  if (/\b(pastors?|bishops?|christians?|believers?|ministers?) like you\b|\bdear (pastor|bishop|reverend|man of god|woman of god)\b|\bfellow (pastors?|believers?|christians?)\b/i.test(all)) add('block', 'Speaks to the viewer as a pastor or a believer. Meta treats this as naming a personal attribute (religion).');
+  if (/\b(earn|make)\s+(\$|£|€|₦)?\d|\bfree money\b|\bdouble your (income|offering|church)\b|\bguaranteed? (growth|results?)\b/i.test(all)) add('block', 'Money or growth claims. Not allowed in ads.');
+  if (/[\u2014\u2013]/.test(all)) add('warn', 'Contains an em dash or en dash. Kevin never uses them: use a comma or a full stop.');
+  if (/\bclick (here|now)\b|\bshare this\b|\btag (a|someone)\b|\bcomment (below|amen)\b|\btype amen\b/i.test(all)) add('block', 'Engagement bait ("type Amen", "tag someone", "share this"). Meta reduces or rejects these ads.');
   if (/\b(struggling|failing|broken|hopeless|desperate|depressed)\b/i.test(all)) add('warn', 'Negative framing of the viewer ("struggling", "failing"). Meta may reject it.');
   if (/\b(last chance|limited time|only \d+ left|expires)\b/i.test(all)) add('warn', 'Urgency wording. Only use it if it is true.');
   if (/\bheal(ing|s|ed)?\b|\bcure[sd]?\b/i.test(all)) add('warn', 'Health or healing claims are tightly restricted.');
@@ -181,7 +189,7 @@ export function preflightGoogle(campaign, S, activeBudget) {
 // We draw from those many times and count how often each page comes out on top. That is "the chance this page is the best".
 // It compares all pages at once (not just the top two), and it stays honest when you look at it every day.
 const gauss = rng => { let u = 0; while (!u) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); };
-function gamma(k, rng) { // Marsaglia and Tsang
+export function gamma(k, rng = Math.random) { // Marsaglia and Tsang
   if (k < 1) return gamma(k + 1, rng) * Math.pow(rng() || 1e-12, 1 / k);
   const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
   for (;;) { let x, v; do { x = gauss(rng); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = rng();

@@ -88,3 +88,16 @@ DO $$ BEGIN
     INSERT INTO ad_settings(key,value) VALUES('done_skip_tag','1');
   END IF;
 END $$;
+
+-- 8. Added later: the agent's long-term memory, outcome reviews, anomaly watch and conversations with the owner.
+CREATE TABLE IF NOT EXISTS ad_memory(id SERIAL PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'lesson', text TEXT NOT NULL, evidence TEXT DEFAULT '',
+  confidence NUMERIC DEFAULT 0.6, source TEXT DEFAULT 'owner', tags TEXT[] DEFAULT '{}', active BOOLEAN DEFAULT true, uses INT DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now());
+CREATE UNIQUE INDEX IF NOT EXISTS ad_memory_text ON ad_memory((md5(lower(text))));
+CREATE INDEX IF NOT EXISTS ad_memory_tags ON ad_memory USING gin(tags);
+ALTER TABLE ad_actions ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+ALTER TABLE ad_actions ADD COLUMN IF NOT EXISTS outcome JSONB;
+CREATE TABLE IF NOT EXISTS ad_anomalies(id SERIAL PRIMARY KEY, code TEXT NOT NULL, platform TEXT DEFAULT '', target TEXT DEFAULT '', target_name TEXT, severity TEXT,
+  message TEXT, fix TEXT, first_seen TIMESTAMPTZ DEFAULT now(), last_seen TIMESTAMPTZ DEFAULT now(), resolved_at TIMESTAMPTZ, seen INT DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ad_anom_open ON ad_anomalies(code, platform, target) WHERE resolved_at IS NULL;
+CREATE TABLE IF NOT EXISTS ad_chats(id SERIAL PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), question TEXT, answer TEXT, actions JSONB DEFAULT '[]', lessons JSONB DEFAULT '[]');

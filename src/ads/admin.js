@@ -10,12 +10,14 @@ import { cardSvg, png, STYLE_COUNT } from './image.js';
 import { checkCopy, preflightLaunch, preflightGoogle } from './rules.js';
 import { money, pct, num, isoFromName, trackingBlocked } from './util.js';
 import { esc } from '../util.js';
+import { remember, forget, restore } from './memory.js';
+import { audienceInsights, angleBoard } from './insights.js';
 
 const CSS = `<style>.w{max-width:1000px!important}.t{width:100%;border-collapse:collapse;font:13px Arial}.t td,.t th{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}.b{width:auto!important;padding:6px 12px!important;font:600 13px Arial!important;margin:2px;cursor:pointer}.red{background:#a33!important}.grn{background:#2b7a3d!important}.gry{background:#667!important}.card{background:#fff;border-radius:10px;padding:14px 18px;margin:12px 0;font:14px Arial;line-height:1.5}.warn{color:#a33}.ok{color:#2b7a3d}textarea,select{width:100%;padding:10px;border:1px solid #cfd6de;border-radius:8px;box-sizing:border-box;font:14px Arial}h2,h3{font-family:Georgia,serif}.pill{display:inline-block;padding:2px 8px;border-radius:10px;background:#e8edf3;font:12px Arial}</style>`;
-const SUB = '<p style="font:14px Arial"><a href=/admin/ads>Overview</a> | <a href=/admin/ads/campaigns>Campaigns</a> | <a href=/admin/ads/landing>Landing page</a> | <a href=/admin/ads/knowledge>Knowledge</a> | <a href=/admin/ads/audiences>Audiences</a> | <a href=/admin/ads/reports>Reports</a> | <a href=/admin/ads/settings>Settings</a></p>';
+const SUB = '<p style="font:14px Arial"><a href=/admin/ads>Overview</a> | <a href=/admin/ads/ask>Ask the agent</a> | <a href=/admin/ads/intel>Intelligence</a> | <a href=/admin/ads/campaigns>Campaigns</a> | <a href=/admin/ads/landing>Landing page</a> | <a href=/admin/ads/knowledge>Knowledge</a> | <a href=/admin/ads/audiences>Audiences</a> | <a href=/admin/ads/reports>Reports</a> | <a href=/admin/ads/settings>Settings</a></p>';
 const inl = 'style="display:inline;padding:0;background:none"';
 const btn = (action, label, cls = '', hidden = '') => `<form method=post action="${action}" ${inl}>${hidden}<button class="b ${cls}">${label}</button></form>`;
-const KIND = { launch_google: 'Create Google campaign', declare_winner: 'Pick winning page', pause: 'Pause', enable: 'Start spending', increase_budget: 'Raise budget', decrease_budget: 'Lower budget', refresh_creative: 'Write fresh ads', launch_campaign: 'Create campaign', add_creatives: 'Add new ads', flag: 'Attention' };
+const KIND = { launch_google: 'Create Google campaign', declare_winner: 'Pick winning page', pause: 'Pause', enable: 'Start spending', increase_budget: 'Raise budget', decrease_budget: 'Lower budget', refresh_creative: 'Write fresh ads', launch_campaign: 'Create campaign', add_creatives: 'Add new ads', flag: 'Attention', set_bid: 'Cost cap' };
 
 export function makeAdsRouter({ page, NAV }) {
   const r = express.Router(), form = express.urlencoded({ extended: false, limit: '1mb' });
@@ -225,5 +227,43 @@ ${FIELDS.map(([k, l, h]) => `<label>${esc(l)}</label><input name=${k} value="${e
     for (const [k] of FIELDS) await setSetting(k, String(b[k]).trim()); await setSetting('mode', b.mode === 'live' ? 'live' : 'dry_run');
     back(res, '/settings', 'Saved.');
   });
+
+  // ---- Ask the agent ----
+  get('/ask', async (req, res) => {
+    const { rows } = await q(`SELECT * FROM ad_chats ORDER BY id DESC LIMIT 15`);
+    const chat = c => `<div class=card><b>You asked:</b> ${esc(c.question)}<p style="white-space:pre-wrap;margin:8px 0">${esc(c.answer)}</p>
+${(c.actions || []).length ? `<p><b>Suggested changes</b> (waiting on the Overview for your approval):</p><ul>${c.actions.map(a => `<li>${esc(KIND[a.kind] || a.kind)} "${esc(a.target_name)}": ${esc(a.reason)}</li>`).join('')}</ul>` : ''}
+${(c.lessons || []).map(l => `<form method=post action=/admin/ads/memory/add style="margin:4px 0"><input type=hidden name=text value="${esc(l)}"><input type=hidden name=source value=analyst><span style="font-size:13px">${esc(l)}</span> <button class="b gry">Remember this</button></form>`).join('')}
+<small>${new Date(c.at).toLocaleString('en-GB')}</small></div>`;
+    res.send(view(req, `<h2>Ask the agent</h2><p style="font:14px Arial">Ask anything about your ads in plain words. It knows your numbers, your ministry, your rules and everything it has learned. If it suggests a change, the change waits for your approval and still obeys every limit in Settings.</p>
+<form method=post action=/admin/ads/ask class=card><label>Your question</label><textarea name=question rows=3 required maxlength=2000 style="width:100%" placeholder="e.g. Why did cost per subscriber go up this week? Where should I put another $10 a day? Which message works best in Ghana?"></textarea><button class=b onclick="this.textContent='Thinking... up to a minute'">Ask</button></form>
+${brain.aiConfigured() ? '' : '<p class=warn>The AI analyst starts once ANTHROPIC_API_KEY is in .env.</p>'}${rows.map(chat).join('')}`, 'Ask the agent'));
+  });
+  post('/ask', async (req, res) => {
+    const qn = String(req.body.question || '').trim(); if (!qn) return back(res, '/ask', 'Please type a question.');
+    try { const r0 = await engine.ask(qn); back(res, '/ask', r0.ai === false ? r0.answer : r0.proposed.length ? `${r0.proposed.length} suggested change(s) are waiting for your approval on the Overview.` : ''); }
+    catch (e) { back(res, '/ask', 'The agent could not answer just now: ' + e.message); }
+  });
+
+  // ---- Intelligence: problems, memory, angles, audiences ----
+  get('/intel', async (req, res) => {
+    const S = await settings(), [an, mem, aud, ctx30] = await Promise.all([q(`SELECT * FROM ad_anomalies WHERE resolved_at IS NULL OR resolved_at > now() - interval '7 days' ORDER BY resolved_at IS NULL DESC, id DESC LIMIT 40`),
+      q(`SELECT * FROM ad_memory ORDER BY active DESC, (kind='rule') DESC, confidence DESC, updated_at DESC LIMIT 200`), audienceInsights(S), engine.buildContext({ ...S, lookback: 30 })]);
+    const board = angleBoard(ctx30.ads, S), adv = { scale: '<b style="color:#2b7a3d">spend more</b>', cut: '<b class=warn>spend less</b>', hold: 'keep as is', learning: 'still learning' };
+    const { rows: rev } = await q(`SELECT * FROM ad_actions WHERE reviewed_at IS NOT NULL ORDER BY reviewed_at DESC LIMIT 10`);
+    res.send(view(req, `<h2>Intelligence</h2><p style="font:14px Arial">What the agent watches, what it has learned and what the numbers say. It checks every ${S.intraday_minutes} minutes and learns once a day.</p>
+<h3>Problems (${an.rows.filter(x => !x.resolved_at).length} open)</h3>${an.rows.length ? `<table class=t>${an.rows.map(x => `<tr><td>${x.resolved_at ? '<span class=pill>fixed</span>' : `<span class=pill style="background:${x.severity === 'high' ? '#f4caca' : '#fde9b5'}">${esc(x.severity)}</span>`}</td><td>${esc(x.message)}</td><td><small>first ${new Date(x.first_seen).toLocaleString('en-GB')}${x.resolved_at ? `<br>cleared ${new Date(x.resolved_at).toLocaleString('en-GB')}` : `<br>seen ${x.seen}x`}</small></td></tr>`).join('')}</table>` : '<p>Nothing wrong found.</p>'}
+<h3>Long-term memory (${mem.rows.filter(m => m.active).length})</h3><p style="font:13px Arial">Rules you give here are always followed when it writes ads, plans campaigns and answers questions. Lessons come from its own reviews and the numbers; you can forget any of them.</p>
+<form method=post action=/admin/ads/memory/add class=card><label>Teach the agent a rule or a lesson</label><input name=text required maxlength=600 placeholder="e.g. Never mention tithes in ads. Francophone countries respond better to French ads."><label style="display:flex;gap:8px;align-items:center;font-weight:normal"><input type=checkbox name=rule value=1 checked style="width:auto;margin:0"> This is a rule it must always follow</label><button class=b>Save</button></form>
+${mem.rows.length ? `<table class=t>${mem.rows.map(m => `<tr style="${m.active ? '' : 'opacity:.5'}"><td><span class=pill>${esc(m.kind === 'rule' ? 'your rule' : m.source === 'review' ? 'review' : m.source === 'learned' ? 'from numbers' : m.source === 'analyst' ? 'from a chat' : 'lesson')}</span></td><td>${esc(m.text)}${m.evidence ? `<br><small>${esc(m.evidence)}</small>` : ''}</td><td>${m.kind === 'rule' ? '' : Math.round(m.confidence * 100) + '% sure'}</td><td>${btn(`/admin/ads/memory/${m.id}/${m.active ? 'forget' : 'restore'}`, m.active ? 'Forget' : 'Bring back', 'gry')}</td></tr>`).join('')}</table>` : '<p>Nothing learned yet. Lessons appear as results come in.</p>'}
+<h3>Which messages work (angles, last 30 days)</h3>${board.length ? `<table class=t><tr><th>Angle<th>Ads<th>Spent<th>Confirmed<th>Cost each<th>Click rate<th>Chance it is the best</tr>${board.map(r => `<tr><td>${esc(r.angle)}<td>${r.ads}<td>${money(r.spend)}<td>${r.confirmed}<td>${Number.isFinite(r.cpl) ? money(r.cpl) : '–'}<td>${pct(r.ctr)}<td><b>${Math.round(r.pBest * 100)}%</b></tr>`).join('')}</table><p style="font:13px Arial">New ad versions build on the winners and keep testing one or two new ideas.</p>` : '<p>No ad results yet.</p>'}
+<h3>Countries (last 30 days)</h3>${aud.countries.length ? `<table class=t><tr><th>Country<th>Spent<th>Signups<th>Confirmed<th>Cost each<th>Downloaded<th>Bought<th>Advice</tr>${aud.countries.map(c => `<tr><td>${esc(c.country)}${c.lowQuality ? '<br><small class=warn>many never confirm</small>' : ''}<td>${money(c.spend)}<td>${c.signups}<td>${c.confirmed}<td>${Number.isFinite(c.cpl) ? money(c.cpl) : '–'} <small>(target ${money(c.target)})</small><td>${c.downloaded}<td>${c.buyers}<td>${adv[c.advice]}</tr>`).join('')}</table>` : '<p>No country results yet. They appear after the first sync with Meta.</p>'}
+<h3>Age and gender (Meta numbers)</h3>${aud.ages.length ? `<table class=t><tr><th>Who<th>Spent<th>Click rate<th>Meta leads<th>Cost per Meta lead</tr>${aud.ages.slice(0, 14).map(a => `<tr><td>${esc(a.gender)} ${esc(a.age)}<td>${money(a.spend)}<td>${pct(a.ctr)}<td>${a.leads}<td>${Number.isFinite(a.cpl) ? money(a.cpl) : '–'}</tr>`).join('')}</table>` : '<p>No age data yet.</p>'}
+<h3>Where your list lives</h3>${aud.lists.length ? `<table class=t><tr><th>Country<th>Subscribed<th>Downloaded<th>Bought</tr>${aud.lists.map(l => `<tr><td>${esc(l.country)}<td>${l.n}<td>${l.downloaded}<td>${l.buyers}</tr>`).join('')}</table>` : ''}
+<h3>How its past decisions turned out</h3>${rev.length ? `<table class=t>${rev.map(a => `<tr><td>${esc(KIND[a.kind] || a.kind)} "${esc(a.target_name || '')}"<td>${esc(a.outcome?.v || '')}<td><small>${a.outcome?.before ? `before: ${money(+a.outcome.before.spend)}, ${a.outcome.before.confirmed} confirmed. after: ${money(+a.outcome.after.spend)}, ${a.outcome.after.confirmed} confirmed` : ''}</small></tr>`).join('')}</table>` : '<p>Each change is reviewed 7 days after it was made.</p>'}`, 'Intelligence'));
+  });
+  post('/memory/add', async (req, res) => { const m = await remember({ text: req.body.text, kind: req.body.rule ? 'rule' : 'lesson', source: req.body.source === 'analyst' ? 'analyst' : 'owner', confidence: 0.9 });
+    back(res, req.body.source === 'analyst' ? '/ask' : '/intel', m ? 'Saved to the agent\'s memory.' : 'That is too short to remember.'); });
+  post('/memory/:id/:op', async (req, res) => { await (req.params.op === 'forget' ? forget : restore)(req.params.id); back(res, '/intel', req.params.op === 'forget' ? 'Forgotten. It will not be used any more.' : 'Brought back.'); });
   return r;
 }

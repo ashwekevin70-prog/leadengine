@@ -29,11 +29,25 @@ const goalLine = g => (GOALS[g] || GOALS.leads)();
 export async function knowledge() { // the owner's standing instructions (Admin > Ads agent > Knowledge)
   try { return String((await getSettings()).knowledge || '').trim().slice(0, 6000); } catch { return ''; }
 }
-const OFFER = async () => { const k = await knowledge(); return BASE() + (k ? `\n\nThe owner's own notes about the ministry, audience, tone and what has worked. Follow them closely, but they never override the ad rules below:\n${k}` : ''); };
+// Everything the agent knows, in one place: the brand and niche, the owner's notes, its long-term memory, and what the numbers say now.
+const OFFER = async () => {
+  const k = await knowledge(); let niche = '', mem = '', intel = '';
+  try { niche = (await writingProfile()).niche.slice(0, 3000); } catch {}
+  try { mem = await (await import('./memory.js')).memoryText(30); } catch {}
+  try { intel = String((await getSettings()).intel_text || '').slice(0, 5000); } catch {}
+  return BASE() + (niche ? `\n\nABOUT KEVIN, THE MINISTRY AND THE READERS (use it to sound like him and to pick angles that fit):\n${niche}` : '')
+    + (k ? `\n\nThe owner's own notes about the ministry, audience, tone and what has worked. Follow them closely, but they never override the ad rules below:\n${k}` : '')
+    + (mem ? `\n\nWHAT YOU HAVE LEARNED ON THIS ACCOUNT (long-term memory; owner rules must always be followed, lessons are evidence to weigh):\n${mem}` : '')
+    + (intel ? `\n\nWHAT THE NUMBERS SAY NOW:\n${intel}` : '');
+};
+export const offerText = OFFER;
 const RULES = `Ad rules you must follow (Meta and Google reject ads that break them):
 - Never state or imply who the viewer is or what they believe. No "Are you a pastor?", no "your faith", no "as a Christian". Talk about the resource and the work of the church instead ("church leaders" and "ministry teams" are fine as the subject of the offer).
 - No guarantees, no promises of growth, money or healing, no fake urgency, no "100%", "overnight", "miracle".
 - Do not describe the viewer negatively ("struggling", "failing"). Be hopeful and practical.
+- Never address the viewer as a pastor or believer ("Dear Pastor", "pastors like you", "fellow believers").
+- No engagement bait ("type Amen", "tag someone", "share this"), no money or growth claims.
+- Never use em dashes or en dashes. Use commas or full stops.
 - At most one exclamation mark. No ALL CAPS shouting. Plain, warm, respectful English a second-language reader can follow.
 - Headline up to 40 characters. Main text up to 125 characters is ideal. Description up to 30 characters.
 - Each ad takes a different angle (for example: can the church run two weeks without the pastor, a checklist of 23 signs, over 10,000 church leaders have downloaded it, sharing the work with a trained team, what pastors say about it).`;
@@ -57,7 +71,8 @@ const FALLBACK_OTHER = {
     { angle: 'Free help', headline: 'Free Tools for Ministry Leaders', primary_text: 'Start with a free resource, then go as deep as you wish. Made for leaders who serve.', description: 'Learn more', image_brief: 'Group of church workers smiling around a table' },
   ],
 };
-const withFlags = c => ({ cta: 'DOWNLOAD', description: '', image_brief: '', ...c, policy_flags: checkCopy(c).flags });
+const dash = t => String(t ?? '').replace(/\s*[\u2014\u2013]\s*/g, ', ');
+const withFlags = c0 => { const c = { cta: 'DOWNLOAD', description: '', image_brief: '', ...c0 }; for (const k of ['headline', 'primary_text', 'description']) c[k] = dash(c[k]); return { ...c, policy_flags: checkCopy(c).flags }; };
 const clean = list => { const ok = list.filter(c => !c.policy_flags.some(f => f.level === 'block')); return ok.length ? ok : list; };
 
 export async function writeCreatives({ campaign, n = 5, history = '', angles = [] }) {
@@ -249,4 +264,27 @@ export async function writeArticle({ topic, notes = '' }) {
   const out = { title: cleanArticle(j.title).replace(/\s+/g, ' ').slice(0, 120), excerpt: cleanArticle(j.excerpt).replace(/\s+/g, ' ').slice(0, 300), body: cleanArticle(j.body), ai: true };
   if (!out.title || !out.body) throw new Error('The AI reply was incomplete');
   return out;
+}
+
+// "Ask the agent": a senior media buyer who knows the account, its memory and the numbers, and answers in plain English.
+// Any change it suggests is only a proposal: it goes through the same guardrails and waits for the owner's approval.
+export const ASK_KINDS = ['pause', 'enable', 'increase_budget', 'decrease_budget', 'set_bid', 'refresh_creative'];
+export async function askAgent({ question, data }) {
+  question = String(question || '').trim().slice(0, 2000);
+  if (!aiConfigured()) return { answer: 'The AI analyst starts working once ANTHROPIC_API_KEY is in .env. Until then, the Intelligence page shows the numbers, problems and lessons it would use.', actions: [], lessons: [], ai: false };
+  const sys = `You are the ads strategist for this ministry: a senior Meta and Google media buyer who is careful with money and honest about uncertainty.
+${await OFFER()}
+${RULES}
+
+How to answer:
+- Use ONLY the numbers in the data below. Never invent a number. If the data cannot answer, say what is missing.
+- Small numbers are noisy. Say how sure you are, and prefer waiting for more data over acting on luck.
+- Plain, short sentences a busy pastor can read. No jargon without a short explanation. Never use em dashes or en dashes.
+- Suggest at most 3 changes, only when the data clearly supports them. Allowed kinds: ${ASK_KINDS.join(', ')}.
+  Each change targets an item from the data by its id (ext) and platform. increase_budget/decrease_budget need params {"from":current,"to":new}. set_bid needs params {"bid":amount} (0 removes the cap). refresh_creative writes new ad versions for that ad's campaign, params {"campaign_ext":"..."}.
+- Offer at most 3 short lessons worth remembering for the long term, only if the data proves them.
+Return JSON only: {"answer":"...","actions":[{"kind","platform","target_kind","target_ext","target_name","params":{},"reason"}],"lessons":["..."]}`;
+  const j = parseJson(await claude(sys, `DATA\n${data}\n\nQUESTION\n${question}`, 3000));
+  const clean = t => String(t || '').replace(/\s*[—–]\s*/g, ', ').trim();
+  return { answer: clean(j.answer), actions: Array.isArray(j.actions) ? j.actions.slice(0, 3) : [], lessons: (Array.isArray(j.lessons) ? j.lessons : []).map(clean).filter(Boolean).slice(0, 3), ai: true };
 }

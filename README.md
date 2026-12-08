@@ -162,3 +162,13 @@ Backups: `docker compose exec -T db pg_dump -U leads leads > backup.sql` (copy i
 
 ## Blog
 Admin > Blog. Write articles (or let the helper draft one in your voice), add a cover and pictures, then publish or schedule. Articles live at /blog, each with a box to get the free manual. Sign-ups from an article are counted against it in Admin > Blog. The site also serves /sitemap.xml, /robots.txt, /blog/rss.xml and /llms.txt (a summary for AI assistants), and tells Bing and others about new articles straight away (IndexNow). Three starter articles are added as drafts the first time: read them, change anything, then publish. "Make a newsletter from it" turns an article into a newsletter draft.
+
+## The ads brain
+- **Long-term memory** (Ads agent > Intelligence). Your rules ("never mention tithes") are always followed. Lessons come from reviewing every change 7 days later, and from what the numbers prove (best message, best and worst countries). Everything is kept in the database for good; you can forget any lesson.
+- **Knows the brand.** Every ad, plan and answer is written with Kevin's niche notes, your Knowledge notes, the memory and the latest numbers.
+- **Safety and compliance.** Ad copy is checked before launch: no naming the viewer's religion ("Dear Pastor", "pastors like you"), no money or growth claims, no engagement bait, no em dashes. Hard problems block a launch. All money limits in Settings still apply to everything.
+- **Watchman** every 30 minutes (Settings: quick checks): site down (ads paused, and offered back when the page works), clicks without signups, fast spending, confirmations dropping, sudden cost jumps, tired ads and rejected ads (fresh versions written for approval), ad sets that spend nothing, platform sync failing. Serious problems are emailed at once.
+- **Audiences.** Spend per country, age and gender from Meta, joined with who really confirmed, downloaded and bought. Each country gets advice: spend more, spend less, keep, or still learning.
+- **Creative testing.** Results add up per message (angle). New ads build on proven winners and keep testing new ideas.
+- **Cost caps** on Meta ad sets, only within limits and always with your approval.
+- **Ask the agent.** Ask anything in plain words. Suggested changes wait for your approval. "Remember this" saves a lesson.

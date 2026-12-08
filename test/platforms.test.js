@@ -19,9 +19,19 @@ test('meta: entities pick the budget holder and normalise status', async () => {
 });
 test('meta: metrics read leads, split by placement', async () => {
   const row = { date_start: '2026-11-20', ad_id: 'A1', campaign_id: 'C1', spend: '4.5', impressions: '1000', clicks: '30', reach: '800', frequency: '1.25', actions: [{ action_type: 'lead', value: '3' }] };
-  globalThis.fetch = fakeFetch([[/insights/, (u) => ({ data: [u.includes('publisher_platform') ? { ...row, publisher_platform: 'instagram' } : row] })]]);
-  const m = await meta.metrics('2026-11-20', '2026-11-21'); assert.equal(m.length, 2);
-  assert.deepEqual(m.map(x => [x.dim, x.key, x.spend, x.platform_leads]), [['ad', '', 4.5, 3], ['placement', 'instagram', 4.5, 3]]);
+  globalThis.fetch = fakeFetch([[/insights/, (u) => ({ data: [u.includes('publisher_platform') ? { ...row, publisher_platform: 'instagram' } : /breakdowns=country/.test(u) ? { ...row, adset_id: 'S1', country: 'NG' } : /age%2Cgender|age,gender/.test(u) ? { ...row, adset_id: 'S1', age: '35-44', gender: 'male' } : row] })]]);
+  const m = await meta.metrics('2026-11-20', '2026-11-21'); assert.equal(m.length, 4);
+  assert.deepEqual(m.map(x => [x.dim, x.key, x.ad_ext, x.spend, x.platform_leads]), [['ad', '', 'A1', 4.5, 3], ['placement', 'instagram', 'A1', 4.5, 3], ['country', 'NG', 'S1', 4.5, 3], ['age_gender', '35-44|male', 'S1', 4.5, 3]]);
+});
+test('meta: breakdowns that Meta refuses do not stop the sync', async () => {
+  const row = { date_start: '2026-11-20', ad_id: 'A1', campaign_id: 'C1', spend: '1', impressions: '10', clicks: '1', actions: [] };
+  globalThis.fetch = fakeFetch([[/insights/, (u) => /breakdowns=(country|age)/.test(u) ? { error: { message: 'nope' } } : { data: [row] }]]);
+  const m = await meta.metrics('2026-11-20', '2026-11-21'); assert.deepEqual(m.map(x => x.dim), ['ad', 'placement']);
+});
+test('meta: cost cap and back to lowest cost', async () => {
+  calls.length = 0; globalThis.fetch = fakeFetch([[/graph/, { success: true }]]);
+  await meta.setBid({ ext_id: 'S1' }, 2.4); await meta.setBid({ ext_id: 'S1' }, 0);
+  assert.equal(calls.at(-2).body.bid_strategy, 'COST_CAP'); assert.equal(calls.at(-2).body.bid_amount, '240'); assert.equal(calls.at(-1).body.bid_strategy, 'LOWEST_COST_WITHOUT_CAP');
 });
 test('meta: setBudget sends cents, setStatus sends status', async () => {
   calls.length = 0; globalThis.fetch = fakeFetch([[/graph/, { success: true }]]);

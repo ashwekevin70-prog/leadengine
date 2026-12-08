@@ -56,10 +56,17 @@ export async function metrics(since, until) {
   const base = { level: 'ad', time_increment: 1, time_range: { since, until }, fields: 'ad_id,campaign_id,spend,impressions,clicks,reach,frequency,actions' };
   const [plain, split] = await Promise.all([all(`${act()}/insights`, base), all(`${act()}/insights`, { ...base, breakdowns: 'publisher_platform' })]);
   const row = (dim, r, key) => ({ day: r.date_start, platform: 'meta', dim, campaign_ext: r.campaign_id, ad_ext: r.ad_id, key, spend: num(r.spend), impressions: num(r.impressions), clicks: num(r.clicks), platform_leads: leadsOf(r), platform_sales: salesOf(r), reach: num(r.reach), frequency: num(r.frequency) });
-  return [...plain.map(r => row('ad', r, '')), ...split.map(r => row('placement', r, r.publisher_platform || ''))];
+  // Audience breakdowns per ad set: country, and age with gender. If Meta refuses them, the main numbers still sync.
+  const ab = { ...base, level: 'adset', fields: 'adset_id,campaign_id,spend,impressions,clicks,reach,frequency,actions' };
+  const [geo, demo] = await Promise.all([all(`${act()}/insights`, { ...ab, breakdowns: 'country' }).catch(() => []), all(`${act()}/insights`, { ...ab, breakdowns: 'age,gender' }).catch(() => [])]);
+  const arow = (dim, r, key) => ({ ...row(dim, { ...r, ad_id: r.adset_id }, key) });
+  return [...plain.map(r => row('ad', r, '')), ...split.map(r => row('placement', r, r.publisher_platform || '')),
+    ...geo.map(r => arow('country', r, r.country || '')), ...demo.map(r => arow('age_gender', r, `${r.age || '?'}|${r.gender || '?'}`))];
 }
 export async function setStatus(e, status) { await call('POST', e.ext_id, { status }); }
 export async function setBudget(e, amount) { await accountInfo(); await call('POST', e.ext_id, { daily_budget: Math.round(amount * FACTOR) }); }
+// Cost cap: Meta tries to keep the average cost per result near this amount (it may spend less of the budget to do so).
+export async function setBid(e, amount) { await accountInfo(); await call('POST', e.ext_id, amount ? { bid_strategy: 'COST_CAP', bid_amount: Math.round(amount * FACTOR) } : { bid_strategy: 'LOWEST_COST_WITHOUT_CAP' }); }
 
 // Conversions API: tells Meta about each CONFIRMED subscriber so it can find more people like them.
 export async function sendLead(s, siteUrl) {

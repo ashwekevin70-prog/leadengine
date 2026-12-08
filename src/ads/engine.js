@@ -9,6 +9,9 @@ import { imageFor } from './image.js';
 import { buildReport, saveAndEmail } from './report.js';
 import { retryConversions } from './conversions.js';
 import { SITE, alertAdmin } from '../mail.js';
+import { remember, upsertFact, reviewOutcomes } from './memory.js';
+import { detect } from './anomaly.js';
+import { audienceInsights, angleBoard, angleText, anglePlan } from './insights.js';
 
 const fx = p => +process.env['ADS_FX_' + String(p).toUpperCase()] || 1; // report currency per 1 unit of the platform's account currency
 const key = e => `${e.platform}:${e.ext_id ?? e.ext}`;
@@ -103,7 +106,7 @@ async function loadState(today) {
   const { rows: [c] } = await q(`SELECT count(*) n FROM ad_actions WHERE kind NOT IN ('pause','flag') AND created_at >= $1::date`, [today]);
   return { openKeys, cooldown, actionsToday: num(c.n) };
 }
-async function saveAction(p) {
+export async function saveAction(p) {
   const flag = p.kind === 'flag';
   const { rows: [a] } = await q(`INSERT INTO ad_actions(platform,kind,target_kind,target_ext,target_name,params,reason,status,needs_approval) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
     [p.platform, p.kind, p.target_kind, p.target_ext, p.target_name, JSON.stringify(p.params || {}), p.reason, flag ? 'info' : 'proposed', !flag && !p.auto]);
@@ -113,7 +116,7 @@ async function saveAction(p) {
 // 3. ACT -------------------------------------------------------------------------------------------------------
 const describe = a => ({ pause: `Pause ${a.target_kind} "${a.target_name}"`, enable: `Start ${a.target_kind} "${a.target_name}"`,
   increase_budget: `Raise daily budget of "${a.target_name}" from ${money(a.params.from)} to ${money(a.params.to)}`, decrease_budget: `Lower daily budget of "${a.target_name}" from ${money(a.params.from)} to ${money(a.params.to)}`,
-  refresh_creative: `Write fresh ad versions to replace "${a.target_name}"`, launch_campaign: `Create campaign "${a.target_name}" on Meta (paused until you start it)`, add_creatives: `Add new ads to live campaign "${a.target_name}"`, launch_google: `Create Search campaign "${a.target_name}" in Google Ads (paused until you start it)`, declare_winner: `Make landing page "${a.target_name}" the one everyone sees` }[a.kind] || a.kind);
+  refresh_creative: `Write fresh ad versions to replace "${a.target_name}"`, launch_campaign: `Create campaign "${a.target_name}" on Meta (paused until you start it)`, add_creatives: `Add new ads to live campaign "${a.target_name}"`, launch_google: `Create Search campaign "${a.target_name}" in Google Ads (paused until you start it)`, declare_winner: `Make landing page "${a.target_name}" the one everyone sees`, set_bid: +a.params.bid ? `Set a cost cap of ${money(+a.params.bid)} per result on "${a.target_name}"` : `Remove the cost cap on "${a.target_name}"` }[a.kind] || a.kind);
 const entityFor = async a => (await q('SELECT * FROM ad_entities WHERE platform=$1 AND kind=$2 AND ext_id=$3', [a.platform, a.target_kind, a.target_ext])).rows[0] || { platform: a.platform, kind: a.target_kind, ext_id: a.target_ext, extra: {} };
 const setEnt = (a, status) => q('UPDATE ad_entities SET status=$4 WHERE platform=$1 AND kind=$2 AND ext_id=$3', [a.platform, a.target_kind, a.target_ext, status]);
 async function activeBudget() { return num((await q(`SELECT coalesce(sum(h.daily_budget),0) s FROM ad_entities h WHERE h.status='ACTIVE' AND h.daily_budget > 0 AND EXISTS (SELECT 1 FROM ad_entities x WHERE x.kind='ad' AND x.platform=h.platform AND x.holder_ext=h.ext_id)`)).rows[0].s); }
@@ -142,7 +145,11 @@ async function perform(a, S) {
   if (a.kind === 'refresh_creative') {
     const camp = (await q('SELECT * FROM ad_campaigns WHERE platform=$1 AND ext_id=$2', [a.platform, a.params.campaign_ext || ''])).rows[0]
       || (await q(`INSERT INTO ad_campaigns(platform,name,status,ext_id,notes) VALUES($1,$2,'live',$3,'Created to hold fresh ad versions') RETURNING *`, [a.platform, `Fresh versions for ${a.target_name}`.slice(0, 120), a.params.campaign_ext || null])).rows[0];
-    const list = await brain.writeCreatives({ campaign: camp, n: 3, history: await historyText(S) });
+    // Most new versions build on the angles that are proven to work; one or two try something new, so the agent keeps learning.
+    const board = angleBoard((await buildContext({ ...S, lookback: 30 })).ads, S), pl = anglePlan(board, 3);
+    const angles = [...(pl.winners.length ? [`${pl.exploit} fresh variation(s) of the proven angle(s): ${pl.winners.map(w => `"${w}"`).join(', ')} (new words and picture, same idea)`] : []),
+      `${pl.explore} brand-new angle(s) not tried before${pl.avoid.length ? `; avoid these, they did not work: ${pl.avoid.map(w => `"${w}"`).join(', ')}` : ''}`];
+    const list = await brain.writeCreatives({ campaign: camp, n: 3, history: await historyText(S), angles });
     for (const c of list) await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_brief,policy_flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [camp.id, c.angle, c.headline, c.primary_text, c.description, c.cta, c.image_brief, JSON.stringify(c.policy_flags)]);
     return `${list.length} fresh ad versions are waiting for your approval in Campaigns`;
   }
@@ -168,6 +175,11 @@ async function perform(a, S) {
     await q(`INSERT INTO ad_actions(platform,kind,target_kind,target_ext,target_name,reason,status,needs_approval) VALUES('google','enable','campaign',$1,$2,'The Search campaign was created but is paused. Approve to start spending.','proposed',true)`, [made.campaign_id, camp.name]);
     await syncAll(2).catch(() => {});
     return `Created Search campaign "${camp.name}" in Google Ads. It is PAUSED. Approve the "start" step to go live.`;
+  }
+  if (a.kind === 'set_bid') {
+    if (!pf.setBid) throw new Error('Cost caps can only be set on Meta from here');
+    const bid = num(a.params.bid); await pf.setBid(await entityFor(a), bid / fx(a.platform));
+    return bid ? `Cost cap of ${money(bid)} per result set on "${a.target_name}"` : `Cost cap removed from "${a.target_name}"`;
   }
   if (a.kind === 'declare_winner') {
     const id = +a.params.variant_id;
@@ -229,6 +241,7 @@ async function dailyRun() {
   const S = typed(await getSettings()), now = new Date(), today = ymd(now);
   const syncLog = await syncAll(14), ctx = await buildContext(S, now), failed = failedPlatforms(syncLog);
   const { saved, emergency } = await plan(S, ctx, today, failed); await checkLanding().catch(e => console.error('Landing check failed', e));
+  await learn(S).catch(e => console.error('Learning failed', e)); await watch(S, ctx, { syncFails: failed.size ? 1 : 0 }).catch(e => console.error('Watch failed', e));
   if (emergency) alertAdmin('EMERGENCY: all ads paused', `Today's spend passed ${S.overspend_x}x your daily cap of ${money(S.daily_cap)}. Everything was paused. Review in ${SITE}/admin/ads before turning anything back on.`).catch(() => {});
   const report = await buildReport(ctx, S, { syncLog, now }); await saveAndEmail(report, S.report_to || undefined);
   await setSetting('last_daily', today); await setSetting('last_hourly', now.toISOString()); return { saved: saved.length, report };
@@ -237,8 +250,10 @@ async function hourlyRun() {
   const S = typed(await getSettings()), now = new Date();
   await setSetting('last_hourly', now.toISOString()); // set first so a failing platform is retried in an hour, not every minute
   const syncLog = await syncAll(2); const conv = await retryConversions().catch(() => 0);
-  if (syncLog.some(l => /FAILED/.test(l))) return { syncLog, conv };
-  const ctx = await buildContext(S, now), props = [...enforceCap(ctx, S), ...safety(ctx, S)];
+  const st = await getSettings(), fails = syncLog.some(l => /FAILED/.test(l)) ? num(st.sync_fail_streak) + 1 : 0; await setSetting('sync_fail_streak', fails);
+  if (fails) { await watch(S, await buildContext(S, now), { syncFails: fails, stale: true }).catch(e => console.error('Watch failed', e)); return { syncLog, conv }; }
+  const ctx = await buildContext(S, now); await watch(S, ctx, { syncFails: 0 }).catch(e => console.error('Watch failed', e));
+  const props = [...enforceCap(ctx, S), ...safety(ctx, S)];
   const { accepted } = guard(props, ctx, S, await loadState(ymd(now))), saved = [];
   for (const p of accepted) saved.push(await saveAction(p));
   for (const a of saved.filter(x => x.auto)) await executeAction(a.id);
@@ -249,7 +264,7 @@ export async function tickSchedule() { // called every minute by the worker
   await setSetting('heartbeat', new Date().toISOString());
   const S = typed(await getSettings()), now = new Date(), st = await getSettings();
   if (hourIn(now) === S.report_hour && st.last_daily !== ymd(now)) return runDaily();
-  if (!st.last_hourly || Date.now() - new Date(st.last_hourly).getTime() > 3600e3) return runHourly();
+  if (!st.last_hourly || Date.now() - new Date(st.last_hourly).getTime() > S.intraday_minutes * 60e3) return runHourly();
 }
 
 // Landing-page test results: visitors and confirmed subscribers per page since the test started.
@@ -270,4 +285,106 @@ export async function checkLanding() { // proposes a winner once it is 99% likel
   const open = await q(`SELECT 1 FROM ad_actions WHERE kind='declare_winner' AND status='proposed'`); if (open.rowCount) return null;
   return saveAction({ platform: 'local', kind: 'declare_winner', target_kind: 'landing', target_ext: String(cmp.leader.id), target_name: cmp.leader.name, params: { variant_id: cmp.leader.id },
     reason: `"${cmp.leader.name}" brings ${(100 * cmp.leader.confirmed / cmp.leader.views).toFixed(1)}% of visitors to confirm, against ${(100 * cmp.runnerUp.confirmed / cmp.runnerUp.views).toFixed(1)}% for "${cmp.runnerUp.name}" (${Math.min(99.9, Math.round(cmp.confidence * 1000) / 10)}% sure it is the best of the ${cmp.all.length} pages).`, auto: false });
+}
+
+// 5. LEARNING, WATCHING AND ASKING --------------------------------------------------------------------------------
+// Once a day: score the angles and the countries, review past decisions, and keep what is proven in long-term memory.
+export async function learn(S) {
+  const ctx30 = await buildContext({ ...S, lookback: 30 }), board = angleBoard(ctx30.ads, S), aud = await audienceInsights(S);
+  const best = board[0];
+  if (best && best.confirmed >= 10 && best.pBest >= 0.8) await upsertFact('angle-best', `The ad angle "${best.angle}" is the most reliable way to get confirmed subscribers on this account so far (${money(best.cpl)} each).`, `${best.confirmed} confirmed from ${money(best.spend)} in 30 days, ${Math.round(best.pBest * 100)}% chance it is the best of ${board.length} angles`, best.pBest);
+  for (const c of aud.countries) {
+    if (c.advice === 'scale' && c.confirmed >= 10) await upsertFact('country:' + c.iso, `${c.country} brings confirmed subscribers below the target (${money(c.cpl)} each against ${money(c.target)}). It is a good place to spend more.`, `${c.confirmed} confirmed from ${money(c.spend)} in 30 days, ${Math.round(c.pUnder * 100)}% sure it is under target`, c.pUnder);
+    else if (c.advice === 'cut') await upsertFact('country:' + c.iso, `${c.country} costs well above the target (${Number.isFinite(c.cpl) ? money(c.cpl) + ' each' : 'no confirmed subscribers yet'} against ${money(c.target)}). Spend less there or try a different message.`, `${money(c.spend)} spent and ${c.confirmed} confirmed in 30 days, ${Math.round(c.pOver * 100)}% sure it costs over 1.5x the target`, c.pOver);
+    if (c.lowQuality) await upsertFact('quality:' + c.iso, `Many signups from ${c.country} never confirm their email (${Math.round(100 * c.confirmed / c.signups)}%). Treat cheap signups from there with care.`, `${c.signups} signups, ${c.confirmed} confirmed in 30 days`, Math.min(0.9, 0.4 + c.signups / 200));
+  }
+  const reviewed = await reviewOutcomes();
+  await setSetting('intel_text', [angleText(board), aud.text].filter(Boolean).join('\n\n'));
+  return { board, aud, reviewed };
+}
+
+// Every intraday run: look for problems, fix what is safe to fix, tell the owner about the rest. Problems are stored until they clear.
+const sumMetrics = (from, to) => q(`SELECT coalesce(sum(spend),0) spend, coalesce(sum(clicks),0) clicks FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2`, [from, to]).then(r => r.rows[0]);
+const sumFunnel = (from, to) => q(`SELECT count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed FROM subscribers WHERE utm_campaign IS NOT NULL
+  AND lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig','google','youtube','yt','adwords') AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $2::date + 1`, [from, to]).then(r => r.rows[0]);
+async function checkSite() {
+  try { const r = await fetch(SITE + '/blog', { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'LeadEngine-watch' } }); return { ok: r.status < 500, status: 'error ' + r.status }; }
+  catch (e) { return { ok: false, status: e.name === 'TimeoutError' ? 'timed out' : 'no answer' }; }
+}
+export async function watch(S, ctx, { syncFails = 0, stale = false, site } = {}) {
+  const now = new Date(), today = ymd(now), st = await getSettings();
+  site = site || await checkSite(); site.fails = site.ok ? 0 : num(st.site_fails) + 1; await setSetting('site_fails', site.fails);
+  // Only trusted once this server has reached the page at least once, so a network quirk on the server never pauses your ads.
+  if (site.ok && st.site_seen_ok !== '1') await setSetting('site_seen_ok', '1'); site.trusted = site.ok || st.site_seen_ok === '1';
+  const [td, tf, r, rf, b, bf] = await Promise.all([sumMetrics(today, today), sumFunnel(today, today), sumMetrics(ymd(addDays(now, -3)), ymd(addDays(now, -1))), sumFunnel(ymd(addDays(now, -3)), ymd(addDays(now, -1))),
+    sumMetrics(ymd(addDays(now, -17)), ymd(addDays(now, -4))), sumFunnel(ymd(addDays(now, -17)), ymd(addDays(now, -4)))]);
+  const mins = hourIn(now) * 60 + now.getMinutes();
+  const found = detect({ ctx: stale ? { ads: [], holders: [] } : ctx, today: { spend: num(td.spend), clicks: num(td.clicks), signups: num(tf.signups), dayFrac: mins / 1440 },
+    recent: { spend: num(r.spend), signups: num(rf.signups), confirmed: num(rf.confirmed) }, base: { spend: num(b.spend), signups: num(bf.signups), confirmed: num(bf.confirmed) }, site, syncFails }, S);
+  const k = x => `${x.code}|${x.platform || ''}|${x.target || ''}`, open = new Map((await q(`SELECT * FROM ad_anomalies WHERE resolved_at IS NULL`)).rows.map(x => [k(x), x]));
+  const fresh = [];
+  for (const f of found) {
+    const o = open.get(k(f));
+    if (o) { await q(`UPDATE ad_anomalies SET last_seen=now(), seen=seen+1, message=$2 WHERE id=$1`, [o.id, f.message]); open.delete(k(f)); }
+    else { await q(`INSERT INTO ad_anomalies(code,platform,target,target_name,severity,message,fix) VALUES($1,$2,$3,$4,$5,$6,$7)`, [f.code, f.platform, f.target, f.target_name, f.severity, f.message, f.fix]); fresh.push(f); }
+  }
+  // Problems that went away are closed. While results cannot be read, ad-level problems are left open (we cannot see them).
+  for (const o of open.values()) if (!(stale && o.target)) await q(`UPDATE ad_anomalies SET resolved_at=now() WHERE id=$1`, [o.id]);
+  const high = fresh.filter(f => f.severity === 'high');
+  if (high.length) alertAdmin('Ads agent: something needs your attention', high.map(f => '- ' + f.message).join('\n') + `\n\n${SITE}/admin/ads/intel`).catch(() => {});
+
+  // Self-correction, always inside the guardrails.
+  const props = [];
+  if (found.some(f => f.fix === 'pause_all')) for (const h of ctx.holders.filter(h => h.status === 'ACTIVE'))
+    props.push({ kind: 'pause', platform: h.platform, target_kind: h.kind, target_ext: h.ext, target_name: h.name, reason: `Your signup page is down (${site.status}). Paused so no money is wasted. It will be offered back to you when the page works again.`, params: { freed: h.daily_budget || 0, site_down: true } });
+  for (const f of fresh.filter(f => f.fix === 'refresh')) { const a = ctx.ads.find(x => x.platform === f.platform && x.ext === f.target);
+    if (a) props.push({ kind: 'refresh_creative', platform: a.platform, target_kind: 'ad', target_ext: a.ext, target_name: a.name, reason: f.message, params: { campaign_ext: a.campaign_ext } }); }
+  let saved = [];
+  if (props.length) {
+    const { accepted } = guard(props, ctx, S, await loadState(today));
+    for (const p of accepted) saved.push(await saveAction({ ...p, auto: p.kind === 'pause' }));
+    for (const a of saved.filter(x => x.auto)) await executeAction(a.id);
+    const done = new Set((await q(`SELECT id FROM ad_actions WHERE id = ANY($1) AND status='executed'`, [saved.map(a => a.id)])).rows.map(r => r.id));
+    const paused = saved.filter(a => a.kind === 'pause' && done.has(a.id)).map(a => ({ platform: a.platform, kind: a.target_kind, ext: a.target_ext, name: a.target_name }));
+    if (paused.length) await setSetting('site_paused', JSON.stringify([...JSON.parse(st.site_paused || '[]'), ...paused]));
+  }
+  if (site.ok && st.site_paused && st.site_paused !== '[]') { // the page is back: offer to restart what the watchman paused
+    for (const h of JSON.parse(st.site_paused)) await requestAction({ platform: h.platform, kind: 'enable', target_kind: h.kind, target_ext: h.ext, target_name: h.name, reason: 'Your signup page is working again. This was paused automatically while it was down. Approve to start it again.' });
+    await setSetting('site_paused', '[]');
+  }
+  return { found, fresh, saved: saved.length };
+}
+
+// The facts given to the analyst: the current account in compact form, with the ids it may act on.
+export async function analystData(S, ctx) {
+  const st = await getSettings(), cpl = x => (x.confirmed ? money(x.spend / x.confirmed) : 'none');
+  const [an, pend] = await Promise.all([q(`SELECT severity, message FROM ad_anomalies WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 10`), q(`SELECT kind, target_name, reason FROM ad_actions WHERE status='proposed' ORDER BY id DESC LIMIT 10`)]);
+  const H = ctx.holders.map(h => `- ${h.platform} ${h.kind} ext=${h.ext} "${h.name}" ${h.status}, budget ${money(h.daily_budget)}/day, countries ${h.countries.join('/') || '?'}, spent ${money(h.spend)}, ${h.signups} signups, ${h.confirmed} confirmed (${cpl(h)} each), ${h.downloaded} downloaded`);
+  const A = [...ctx.ads].sort((a, b) => b.spend - a.spend).slice(0, 20).map(a => `- ${a.platform} ad ext=${a.ext} "${a.name}" ${a.status}, in ${a.holder_ext}, campaign ${a.campaign_ext}, spent ${money(a.spend)}, ${a.confirmed} confirmed (${cpl(a)}), click rate ${(a.ctr * 100).toFixed(2)}% (before ${(a.prev_ctr * 100).toFixed(2)}%), frequency ${a.frequency.toFixed(1)}`);
+  return [`Settings: ${S.mode === 'live' ? 'LIVE' : 'DRY RUN'}, daily cap ${money(S.daily_cap)}, target ${money(S.target_cpl)} per confirmed subscriber, target ${money(S.target_cpa)} per sale, budgets running ${money(ctx.totals.active_budget)}/day, spent today ${money(ctx.totals.today_spend)}. Window ${ctx.window.from} to ${ctx.window.to} (today left out).`,
+    `Budget holders (ad sets or campaigns):\n${H.join('\n') || 'none'}`, `Ads (top 20 by spend):\n${A.join('\n') || 'none'}`,
+    `Open problems:\n${an.rows.map(x => `- [${x.severity}] ${x.message}`).join('\n') || 'none'}`, `Changes waiting for approval:\n${pend.rows.map(x => `- ${x.kind} "${x.target_name}": ${x.reason}`).join('\n') || 'none'}`,
+    st.intel_text || ''].filter(Boolean).join('\n\n');
+}
+// Turns the analyst's suggestions into normal proposals: real targets only, numbers checked, guardrails applied, and always waiting for approval.
+export function sanitizeSuggestion(a, ctx) {
+  if (!a || !brain.ASK_KINDS.includes(a.kind)) return null;
+  const h = ctx.holders.find(x => x.ext === String(a.target_ext) && (!a.platform || x.platform === a.platform)), ad = ctx.ads.find(x => x.ext === String(a.target_ext) && (!a.platform || x.platform === a.platform));
+  const base = t => ({ kind: a.kind, platform: t.platform, target_kind: t.kind || 'ad', target_ext: t.ext, target_name: t.name, countries: t.countries || [], reason: String(a.reason || '').slice(0, 400) });
+  if (a.kind === 'increase_budget' || a.kind === 'decrease_budget') {
+    if (!h) return null; const from = h.daily_budget, to = round2(num(a.params?.to));
+    if (!(to >= 1) || (a.kind === 'increase_budget' ? to <= from : to >= from)) return null;
+    return { ...base(h), params: { from, to } };
+  }
+  if (a.kind === 'set_bid') { if (!h || h.platform !== 'meta') return null; const bid = round2(num(a.params?.bid)); return bid < 0 ? null : { ...base(h), params: { bid } }; }
+  if (a.kind === 'refresh_creative') return ad ? { ...base(ad), target_kind: 'ad', params: { campaign_ext: ad.campaign_ext } } : null;
+  const t = h || ad; return t ? { ...base(t), target_kind: h ? h.kind : 'ad', params: a.kind === 'pause' ? { freed: h?.daily_budget || 0 } : {} } : null;
+}
+export async function ask(question) {
+  const S = typed(await getSettings()), ctx = await buildContext(S), r = await brain.askAgent({ question, data: await analystData(S, ctx) });
+  const { accepted, dropped } = guard(r.actions.map(a => sanitizeSuggestion(a, ctx)).filter(Boolean), ctx, S, await loadState(ymd(new Date())));
+  accepted.forEach(p => { p.auto = false; });
+  const ids = []; for (const p of accepted) ids.push((await saveAction({ ...p, auto: false, reason: 'Suggested in Ask the agent: ' + p.reason })).id);
+  const { rows: [c] } = await q(`INSERT INTO ad_chats(question,answer,actions,lessons) VALUES($1,$2,$3,$4) RETURNING id`, [String(question).slice(0, 2000), r.answer, JSON.stringify(accepted.map((p, i) => ({ ...p, id: ids[i] }))), JSON.stringify(r.lessons)]);
+  return { ...r, proposed: accepted, dropped, chat: c.id };
 }
