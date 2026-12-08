@@ -75,7 +75,7 @@ async function landing(req, res, { lp, values, error, status = 200 } = {}) {
   const code = await detectCode(req), country = code ? (() => { try { return regionNames.of(code); } catch { return ''; } })() : '';
   lp = lp || await pickLanding(req, res);
   res.set('Cache-Control', 'private, no-store');
-  res.status(status).send(renderLanding({ lp, content: CONTENT, brand: E.BRAND, address: E.ADDRESS, proofCount: await proofCount(), country, eu: needsTick(code, values?.country), values, error,
+  res.status(status).send(renderLanding({ lp, content: CONTENT, site: SITE, brand: E.BRAND, address: E.ADDRESS, proofCount: await proofCount(), country, eu: needsTick(code, values?.country), values, error,
     tracking: { fields: trackingFields(req), scripts: trackingScripts(req) }, turnstileSite: E.TURNSTILE_SITE }));
 }
 app.get('/', (req, res) => landing(req, res));

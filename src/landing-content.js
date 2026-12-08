@@ -12,7 +12,7 @@ export const CONTENT = {
     'The same few people carry everything, and they are tired.',
     'Your best workers leave to serve in other churches.',
   ],
-  button: 'Send Me The Free Manual',
+  button: 'Send me the free manual',
   coverAlt: 'Cover of the manual "23 Signs Your Church Structure or System Is Broken" by Kevin Ashwe',
 
   // "Downloaded by over 10,000 ..." = this number (people who downloaded it through Facebook lead forms before this page existed)
@@ -34,6 +34,25 @@ export const CONTENT = {
     { text: 'Out of all the conferences I\'ve attended and books I\'ve purchased, nobody has ever shared the things like what I\'ve received from you.', who: 'Rev T C', where: 'United States' },
     { text: 'Some materials can only be fully valued when you have personally experienced the problems they were designed to solve.', who: 'Pst Caleb T', where: 'Ireland' },
     { text: 'God sent you to me and our church specifically. We are so grateful.', who: 'Pst Okopi', where: 'Nigeria' },
+  ],
+
+  insideTitle: 'What you will find inside',
+  insideIntro: 'Each sign shows what it looks like in a real Church, what it reveals and what it costs. Read it with your leaders and mark the ones you see.',
+  inside: [
+    ['Leadership and delegation', 'Why the Church stops when the pastor is away, and why leaders wait for permission.'],
+    ['Workers and volunteers', 'Why the same few people carry everything, and why your best workers leave.'],
+    ['Visitors and new members', 'Why first time visitors do not return, and why new members never settle in.'],
+    ['Money and records', 'Why finances feel unclear, and why nothing important is written down.'],
+    ['Meetings, conflict and crises', 'Why meetings decide nothing, conflicts drag on and every crisis is handled on the spot.'],
+    ['Planning and succession', 'Why growth stops, there is no calendar for the year and no one is being prepared to lead next.'],
+  ],
+
+  faqTitle: 'Questions pastors ask',
+  faq: [
+    ['Is it really free?', 'Yes. There is nothing to pay and no card to enter.'],
+    ['How do I get it?', 'Fill in the form. We email you a link. Click it and the manual opens on your phone or computer, ready to read or save.'],
+    ['Who is it for?', 'Pastors, bishops, ministers and department heads in Churches of any size, new or old.'],
+    ['Will you share my email?', 'No. We never sell or share it. Every email has a link to unsubscribe in one click.'],
   ],
 
   aboutTitle: 'About Kevin Ashwe',

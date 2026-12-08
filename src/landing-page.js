@@ -2,53 +2,93 @@
 // Built for phones on mobile data: one small picture loads first, no web fonts, no heavy scripts, the button visible without scrolling.
 import { esc } from './util.js';
 
-const CSS = `*{box-sizing:border-box}body{margin:0;background:#f6f3ec;color:#1b2430;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
-a{color:#1a3a5c}
-h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.2;margin:0}
-.w{max-width:1000px;margin:0 auto;padding:18px 16px 28px}
-.hero{display:grid;gap:18px}
-.eyebrow{display:inline-block;font:700 12px/1 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#1a3a5c;border-bottom:3px solid #ffcf33;padding-bottom:4px;margin-bottom:10px}
-h1{font-size:27px;color:#14283f}
-.sub{font-size:16px;margin:10px 0 0;color:#2a3f57}
+const CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:#f6f3ec;color:#1b2430;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:#1a3a5c;text-underline-offset:2px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.2;margin:0;color:#14283f}
+.w{max-width:1040px;margin:0 auto;padding:16px 16px 32px}
+.hero{display:grid;gap:24px}
+.eyebrow{display:inline-block;font:600 12px/1 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#1a3a5c;border-bottom:3px solid #ffcf33;padding-bottom:4px;margin-bottom:12px}
+h1{font-size:28px}
+.sub{font-size:16px;margin:12px 0 0;color:#2a3f57;max-width:60ch}
 .offer{display:flow-root;margin-top:16px}
-.offer picture{float:left;width:44%;max-width:240px;margin:2px 16px 10px 0}.offer img{width:100%;height:auto;border-radius:6px;box-shadow:0 6px 16px rgba(20,40,63,.25);display:block}
-.pt{font:700 17px/1.3 Georgia,"Times New Roman",serif;color:#14283f;margin:0 0 10px}
-.offer ul{margin:0;padding:0;list-style:none;font-size:15px}.offer li{padding-left:20px;position:relative;margin-bottom:9px;overflow:hidden}
-.offer li:before{content:"";position:absolute;left:2px;top:8px;width:9px;height:9px;border-radius:50%;background:#c0392b}
-.card{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 10px rgba(20,40,63,.08)}
+.offer picture{float:left;width:44%;max-width:240px;margin:4px 16px 8px 0}
+.offer img{width:100%;height:auto;border-radius:6px;box-shadow:0 1px 2px rgba(20,40,63,.12),0 8px 24px rgba(20,40,63,.16);display:block}
+.pt{font:600 17px/1.3 Georgia,"Times New Roman",serif;color:#14283f;margin:0 0 8px}
+.offer ul{margin:0;padding:0;list-style:none;font-size:15px}.offer li{padding-left:20px;position:relative;margin-bottom:8px;overflow:hidden}
+.offer li:before{content:"";position:absolute;left:2px;top:8px;width:8px;height:8px;border-radius:50%;background:#c0392b}
+.card{background:#fff;border:1px solid #e4ddcf;border-radius:16px;padding:16px;box-shadow:0 2px 8px rgba(20,40,63,.06)}
+.card h2{font-size:20px;margin:0 0 4px}.card .lead{margin:0 0 16px;font-size:14px;color:#4a5a6c}
 label{display:block;font:600 14px Arial,sans-serif;margin:0 0 4px}
-input[type=text],input[type=email],input:not([type]){width:100%;padding:13px 14px;margin:0 0 12px;border:1px solid #b9c3cf;border-radius:8px;font-size:16px;background:#fff;color:#1b2430}
+input[type=text],input[type=email],input:not([type]){width:100%;min-height:48px;padding:12px 14px;margin:0;border:1px solid #b9c3cf;border-radius:8px;font-size:16px;background:#fff;color:#1b2430}
 input:focus{outline:3px solid #ffcf33;outline-offset:1px;border-color:#1a3a5c}
-.btn{display:block;width:100%;min-height:54px;padding:14px;border:0;border-radius:10px;background:#ffcf33;color:#14283f;font:800 17px Arial,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
-.btn:hover{background:#ffc400}.btn:focus-visible{outline:3px solid #1a3a5c;outline-offset:2px}
-.btn.alt{background:#1a3a5c;color:#fff}
-.small{font-size:13px;color:#4a5a6c;margin:10px 0 0}
-.proof{font:600 13.5px Arial,sans-serif;color:#1a3a5c;margin:10px 0 0;display:flex;gap:6px;align-items:flex-start}
-.proof:before{content:"\\2713";color:#2b7a3d;font-weight:800}
-.err{background:#fff1f0;border:1px solid #e3a39c;color:#8a1f12;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14.5px}
-.ok{background:#eef8f0;border:1px solid #9fcfaa;color:#1d5e2c;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14.5px}
-.consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;margin:2px 0 14px}.consent input{width:20px;height:20px;margin:2px 0 0;flex:0 0 20px}
-details.ctry{margin:-2px 0 12px;font-size:14px}details.ctry summary{cursor:pointer;color:#4a5a6c;list-style:none}details.ctry summary::-webkit-details-marker{display:none}
-details.ctry summary u{color:#1a3a5c}details.ctry[open] summary{margin-bottom:8px}
+input[aria-invalid=true]{border-color:#b3261e}
+.f{margin:0 0 16px}.hint{display:block;margin-top:4px;font-size:13.5px;color:#8a1f12}.hint:empty{display:none}
+.hint button{background:none;border:0;padding:0;font:inherit;color:#1a3a5c;text-decoration:underline;cursor:pointer;min-height:24px}
+.btn{display:block;width:100%;min-height:56px;padding:16px;border:0;border-radius:12px;background:#ffcf33;color:#14283f;font:600 17px Arial,sans-serif;text-align:center;text-decoration:none;cursor:pointer;transition:background-color .15s ease-out}
+.btn:hover{background:#ffc400}.btn:focus-visible{outline:3px solid #1a3a5c;outline-offset:2px}.btn[aria-busy=true]{opacity:.75;cursor:progress}
+.btn.alt{background:#1a3a5c;color:#fff}.btn.alt:hover{background:#14283f}
+.small{font-size:13px;color:#4a5a6c;margin:12px 0 0}.small a{display:inline-block;padding:12px 0;margin:-12px 0}
+.proof{font:600 13.5px Arial,sans-serif;color:#1a3a5c;margin:12px 0 0;display:flex;gap:8px;align-items:flex-start}
+.proof:before{content:"\\2713";color:#2b7a3d}
+.err{background:#fff1f0;border:1px solid #e3a39c;color:#8a1f12;border-radius:8px;padding:12px;margin:0 0 16px;font-size:14.5px}
+.ok{background:#eef8f0;border:1px solid #9fcfaa;color:#1d5e2c;border-radius:8px;padding:12px;margin:0 0 16px;font-size:14.5px}
+.consent{display:flex;gap:12px;align-items:flex-start;font-size:13.5px;margin:0 0 16px}.consent input{width:22px;height:22px;margin:2px 0 0;flex:0 0 22px}
+details.ctry{margin:0 0 16px;font-size:14px}details.ctry summary{cursor:pointer;color:#4a5a6c;list-style:none;padding:8px 0;min-height:44px;display:flex;align-items:center;gap:4px}details.ctry summary::-webkit-details-marker{display:none}
+details.ctry summary u{color:#1a3a5c}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-section{margin-top:34px}h2{font-size:23px;color:#14283f;margin-bottom:14px}
+section{margin-top:48px}h2{font-size:24px;margin-bottom:16px}
+.intro{margin:-4px 0 16px;color:#2a3f57;max-width:65ch}
+.inside{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.inside li{background:#fff;border:1px solid #e4ddcf;border-radius:12px;padding:16px}
+.inside b{display:block;font:600 16px/1.3 Georgia,"Times New Roman",serif;color:#14283f;margin-bottom:4px}.inside span{font-size:15px;color:#2a3f57}
 .quotes{display:grid;gap:12px}
-blockquote{margin:0;background:#fff;border-left:4px solid #2b7fe0;border-radius:10px;padding:14px 16px;font-size:15.5px}
-blockquote p{margin:0 0 8px}blockquote footer{font:700 13.5px Arial,sans-serif;color:#1a3a5c}
-.about{display:flex;gap:14px;align-items:flex-start}.about img{width:84px;height:84px;border-radius:50%;flex:0 0 84px;object-fit:cover;border:3px solid #fff;box-shadow:0 2px 8px rgba(20,40,63,.2)}
-.about p{margin:0;font-size:15.5px}
-.close{text-align:center}.close p{font-size:17px;margin:0 0 14px}
-.foot{margin-top:34px;font-size:12.5px;color:#66727f;text-align:center}.foot a{color:#66727f}
-.mail{display:grid;gap:10px;margin:16px 0}
-.tips{padding-left:20px;margin:12px 0}.tips li{margin-bottom:6px}
+blockquote{margin:0;background:#fff;border:1px solid #e4ddcf;border-radius:12px;padding:16px;font-size:15.5px;position:relative}
+blockquote:before{content:"\\201C";display:block;font:600 40px/1 Georgia,serif;color:#e0a800;height:20px;margin-bottom:4px}
+blockquote p{margin:0 0 12px}blockquote footer{font:600 13.5px Arial,sans-serif;color:#1a3a5c}
+.about{display:flex;gap:16px;align-items:flex-start}.about img{width:88px;height:88px;border-radius:50%;flex:0 0 88px;object-fit:cover;border:3px solid #fff;box-shadow:0 2px 8px rgba(20,40,63,.12)}
+.about p{margin:0;font-size:15.5px;max-width:65ch}
+.faq details{background:#fff;border:1px solid #e4ddcf;border-radius:12px;margin-bottom:8px}
+.faq summary{cursor:pointer;list-style:none;padding:14px 48px 14px 16px;min-height:48px;font-weight:600;position:relative}.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:22px;color:#1a3a5c}.faq details[open] summary:after{content:"\\2212"}
+.faq summary:focus-visible{outline:3px solid #ffcf33;outline-offset:2px;border-radius:12px}
+.faq details p{margin:0;padding:0 16px 16px;color:#2a3f57}
+.close{text-align:center}.close p{font-size:18px;margin:0 0 16px;font-family:Georgia,"Times New Roman",serif;color:#14283f}
+.foot{margin-top:48px;font-size:13px;color:#66727f;text-align:center}.foot a{color:#66727f;display:inline-block;padding:12px 4px}
+.mail{display:grid;gap:12px;margin:16px 0}
+.tips{padding-left:20px;margin:12px 0}.tips li{margin-bottom:8px}
 @media (min-width:820px){
- .w{padding:36px 24px 40px}.hero{grid-template-columns:1.15fr 1fr;gap:36px;align-items:start}
- h1{font-size:40px}.sub{font-size:18px}.offer{margin-top:24px}.offer picture{width:42%;margin-right:22px}.pt{font-size:19px}.offer ul{font-size:16px}
- .card{padding:26px;position:sticky;top:20px}.quotes{grid-template-columns:1fr 1fr}.quotes blockquote:last-child:nth-child(odd){grid-column:1/-1}.narrow{max-width:720px;margin-left:auto;margin-right:auto}section{margin-top:56px}
+ .w{padding:40px 24px 48px}.hero{grid-template-columns:1.15fr 1fr;gap:40px;align-items:start}
+ h1{font-size:40px}.sub{font-size:18px}
+ .offer{display:grid;grid-template-columns:236px 1fr;grid-template-areas:"t t" "c l";column-gap:24px;margin-top:24px;align-items:start}
+ .pains{display:contents}.pt{grid-area:t;font-size:19px;margin-bottom:12px}.offer picture{grid-area:c;float:none;width:auto;max-width:none;margin:4px 0 0}.offer ul{grid-area:l;font-size:15.5px}
+ .card{padding:24px;position:sticky;top:24px}.inside{grid-template-columns:1fr 1fr}.quotes{grid-template-columns:1fr 1fr}.quotes blockquote:last-child:nth-child(odd){grid-column:1/-1}
+ .narrow{max-width:760px;margin-left:auto;margin-right:auto}section{margin-top:64px}
 }`;
 
-export const shell = (title, body, extraHead = '') => `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
-<meta name=description content="${esc(title)}"><link rel=preload as=image href="/static/cover.webp?v=1" type="image/webp" fetchpriority=high>${extraHead}<style>${CSS}</style></head><body>${body}</body></html>`;
+// meta = { description, url, image }: what WhatsApp, Facebook and search engines show when the link is shared.
+export const shell = (title, body, extraHead = '', meta = {}) => `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+<meta name=description content="${esc(meta.description || title)}"><meta name=theme-color content="#14283f">
+<link rel=icon type=image/png href="/static/icon.png?v=1"><link rel=apple-touch-icon href="/static/apple-touch-icon.png?v=1">
+${meta.url ? `<link rel=canonical href="${esc(meta.url)}"><meta property=og:type content=website><meta property=og:url content="${esc(meta.url)}"><meta property=og:title content="${esc(title)}"><meta property=og:description content="${esc(meta.description || '')}"><meta property=og:image content="${esc(meta.url.replace(/\/$/, ''))}/static/og.jpg?v=1"><meta property=og:image:width content=1200><meta property=og:image:height content=630><meta name=twitter:card content=summary_large_image>` : ''}
+<link rel=preload as=image href="/static/cover.webp?v=1" type="image/webp" fetchpriority=high>${extraHead}<style>${CSS}</style></head><body>${body}</body></html>`;
+
+// Checks each field when the visitor leaves it (never while typing), suggests a fix for common email typos,
+// clears the message as soon as they correct it, and shows "Sending..." so nobody presses twice on slow data.
+const FORM_JS = `(function(){var f=document.getElementById('signup');if(!f)return;
+var T={'gmial.com':'gmail.com','gmai.com':'gmail.com','gamil.com':'gmail.com','gmail.co':'gmail.com','gmail.con':'gmail.com','gmal.com':'gmail.com','yaho.com':'yahoo.com','yahooo.com':'yahoo.com','yahoo.con':'yahoo.com','hotmial.com':'hotmail.com','outlok.com':'outlook.com'};
+function say(i,m,fix){var h=document.getElementById(i.id+'-h');if(!h)return;h.textContent='';i.removeAttribute('aria-invalid');if(!m)return;
+ if(fix){h.textContent='Did you mean ';var b=document.createElement('button');b.type='button';b.textContent=fix;b.onclick=function(){i.value=fix;say(i);i.focus()};h.appendChild(b);h.appendChild(document.createTextNode('?'));}
+ else{h.textContent=m;i.setAttribute('aria-invalid','true');}}
+function check(i){var v=i.value.trim();if(i.id==='name')return v?'':'Please enter your first name.';
+ if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(v))return 'Please enter a full email address, for example name@gmail.com.';return '';}
+['name','email'].forEach(function(id){var i=document.getElementById(id);if(!i)return;
+ i.addEventListener('blur',function(){if(!i.value.trim()&&!i.dataset.t)return;var m=check(i);var d=(i.value.trim().toLowerCase().split('@')[1]||'');
+  if(!m&&id==='email'&&T[d])return say(i,1,i.value.trim().split('@')[0]+'@'+T[d]);say(i,m);});
+ i.addEventListener('input',function(){i.dataset.t=1;if(i.getAttribute('aria-invalid')&&!check(i))say(i);});});
+f.addEventListener('submit',function(e){var bad=null;['name','email'].forEach(function(id){var i=document.getElementById(id);if(!i)return;var m=check(i);say(i,m);if(m&&!bad)bad=i;});
+ if(bad){e.preventDefault();bad.focus();return;}var b=f.querySelector('button[type=submit]');if(b){setTimeout(function(){b.setAttribute('aria-busy','true');b.textContent='Sending...';},100);}});})();`;
 
 const cover = (alt, eager = true) => `<picture><source srcset="/static/cover.webp?v=1" type="image/webp"><img src="/static/cover.jpg?v=1" width=560 height=618 alt="${esc(alt)}" ${eager ? 'fetchpriority=high' : 'loading=lazy'}></picture>`;
 // Rounded down to the hundred: 10,437 shows as "10,400", so the page never claims more than is true.
@@ -66,18 +106,19 @@ export function renderLanding(v) {
   const C = v.content, lp = v.lp, val = v.values || {}, country = val.country ?? v.country ?? '';
   const countryField = country && !v.error?.includes('country')
     ? `<details class=ctry><summary>Country: <b>${esc(country)}</b> <u>change</u></summary><label for=country>Country</label><input id=country name=country autocomplete=country-name value="${esc(country)}"></details>`
-    : `<label for=country>Country</label><input id=country name=country required autocomplete=country-name value="${esc(country)}">`;
+    : `<div class=f><label for=country>Country</label><input id=country name=country required autocomplete=country-name value="${esc(country)}"></div>`;
   const consent = v.eu
     ? `<div class=consent><input type=checkbox id=consent name=consent value=1 required ${val.consent ? 'checked' : ''}><label for=consent style="font:inherit;margin:0">${esc(C.consent(v.brand))}</label></div>`
     : '';
-  const form = `<form class=card id=signup method=post action=/subscribe>
+  const form = `<form class=card id=signup method=post action=/subscribe novalidate>
+<h2>Get your free copy</h2><p class=lead>It arrives in your email in a minute.</p>
 ${v.error ? `<div class=err role=alert>${esc(v.error)}</div>` : ''}
-<label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 value="${esc(val.name || '')}">
-<label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 value="${esc(val.email || '')}">
+<div class=f><label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h value="${esc(val.name || '')}"><span class=hint id=name-h aria-live=polite></span></div>
+<div class=f><label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 aria-describedby=email-h value="${esc(val.email || '')}"><span class=hint id=email-h aria-live=polite></span></div>
 ${countryField}
 <input class=hp name=website tabindex=-1 autocomplete=off aria-hidden=true>${v.tracking?.fields || ''}<input type=hidden name=lpv value="${lp.forced ? '' : lp.id ?? ''}"><input type=hidden name=lpf value="${lp.forced ? lp.id : ''}">
 ${v.turnstileSite ? `<div class=cf-turnstile data-sitekey="${esc(v.turnstileSite)}" style="margin-bottom:12px"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : ''}
-${consent}<button class=btn>${esc(lp.button)}</button>
+${consent}<button class=btn type=submit>${esc(lp.button)}</button>
 ${v.eu ? '' : `<p class=small>${esc(C.note(v.brand))}</p>`}
 <p class=proof>${esc(C.proof(proofNumber(v.proofCount)))}</p>
 <p class=small style="font-size:12px"><a href=/privacy style="color:inherit">Privacy</a></p></form>`;
@@ -85,12 +126,14 @@ ${v.eu ? '' : `<p class=small>${esc(C.note(v.brand))}</p>`}
 <span class=eyebrow>${esc(C.eyebrow)}</span><h1>${esc(lp.headline)}</h1><p class=sub>${esc(lp.subhead)}</p>
 <div class=offer>${cover(C.coverAlt)}<div class=pains>${C.bulletsTitle ? `<p class=pt>${esc(C.bulletsTitle)}</p>` : ''}<ul>${C.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div></div>
 </div>${form}</div>
+${C.inside ? `<section class=narrow><h2>${esc(C.insideTitle)}</h2><p class=intro>${esc(C.insideIntro)}</p><ul class=inside>${C.inside.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ul></section>` : ''}
 <section class=narrow><h2>${esc(C.quotesTitle)}</h2><div class=quotes>${C.quotes.map(q => `<blockquote><p>"${esc(q.text)}"</p><footer>${esc(q.who)}, ${esc(q.where)}</footer></blockquote>`).join('')}</div></section>
 <section class=narrow><h2>${esc(C.aboutTitle)}</h2><div class=about><picture><source srcset="/static/kevin.webp?v=1" type="image/webp"><img src="/static/kevin.jpg?v=1" width=240 height=240 alt="Kevin Ashwe" loading=lazy></picture><p>${esc(C.about)}</p></div></section>
+${C.faq ? `<section class="narrow faq"><h2>${esc(C.faqTitle)}</h2>${C.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>` : ''}
 <section class="narrow close"><p>${esc(C.closing)}</p><a class="btn alt" href=#signup onclick="var e=document.getElementById('name');if(e){setTimeout(function(){e.focus()},300)}">${esc(lp.button)}</a></section>
 <p class=foot>${esc(v.brand || '')}${v.address ? ', ' + esc(v.address) : ''} &middot; <a href=/privacy>Privacy</a> &middot; <a href=/data>Your data</a></p>
-</main>${v.tracking?.scripts || ''}`;
-  return shell(lp.headline, body);
+</main><script>${FORM_JS}</script>${v.tracking?.scripts || ''}`;
+  return shell(lp.headline, body, '', { description: C.description || lp.subhead, url: v.site });
 }
 
 // ---- "Check your inbox" page ----
