@@ -64,3 +64,26 @@ export function learnElasticity(outcomes) {
   if (es.length < 3) return { value: DEFAULT_ELASTICITY, n: es.length, learned: false };
   return { value: Math.min(1, Math.max(0.2, quant(es, 0.5))), n: es.length, learned: true };
 }
+
+// Lead goal: how far the last 7 days are from your weekly goal, and the daily budget the goal would need.
+// Results grow slower than spend (elasticity e < 1): results ~ spend^e. So a goal twice as high needs more than twice the money.
+export function goalPlan({ goal, weekConfirmed, weekSpend, cap, elasticity = DEFAULT_ELASTICITY }) {
+  goal = num(goal); if (!goal) return null;
+  const now = num(weekConfirmed), spend = num(weekSpend), daily = spend / 7, e = Math.min(1, Math.max(0.3, num(elasticity) || DEFAULT_ELASTICITY));
+  const out = { goal, now, daily, cap: num(cap), pct: now / goal, onPace: now >= goal * 0.95 };
+  if (now >= 5 && daily > 0) {
+    out.needDaily = daily * Math.pow(goal / now, 1 / e);
+    out.atCap = out.cap ? now * Math.pow(out.cap / daily, e) : null;
+  }
+  return out;
+}
+export function goalText(g) {
+  if (!g) return '';
+  const head = `Lead goal: ${g.goal} confirmed a week. Last 7 days: ${Math.round(g.now)} (${Math.round(g.pct * 100)}% of the goal) for ${m(g.daily * 7)}.`;
+  if (g.onPace) return `${head} On pace. Keep the winners running and keep fresh ads coming so they do not tire.`;
+  if (g.needDaily == null) return `${head} Too few results yet to say what budget the goal needs.`;
+  const capLine = !g.cap ? '' : g.needDaily > g.cap
+    ? ` Your daily cap of ${m(g.cap)} allows about ${Math.round(g.atCap)} a week. To grow faster, raise the cap in Settings, then approve raises on the ad sets that work.`
+    : ` That fits under your daily cap of ${m(g.cap)}, so approving raises on the ad sets that work is the way there.`;
+  return `${head} To reach it, about ${m(g.needDaily)} a day is needed (now ${m(g.daily)}), allowing for leads getting a little dearer as spend grows.${capLine}`;
+}

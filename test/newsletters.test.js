@@ -17,7 +17,7 @@ test('without an API key the helper gives an outline to fill in', async () => {
 test('with a key it asks Claude in Kevin\'s style and cleans the reply', async () => {
   process.env.ANTHROPIC_API_KEY = 'k'; let sent;
   const orig = globalThis.fetch;
-  globalThis.fetch = async (url, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ type: 'text', text: '{"subject":"Ushers — the first welcome","body":"Hi {{FirstName}},\\n\\nYour ushers — are the first sermon.\\n\\nBlessings,\\nKevin Ashwe"}' }] }) }; };
+  globalThis.fetch = async (url, o) => { sent = sent || JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ type: 'text', text: '{"subject":"Ushers — the first welcome","body":"Hi {{FirstName}},\\n\\nYour ushers — are the first sermon.\\n\\nBlessings,\\nKevin Ashwe"}' }] }) }; };
   try {
     const d = await writeNewsletter({ topic: 'Ushers', notes: 'Story about a visitor' });
     assert.equal(d.ai, true); assert.equal(d.subject, 'Ushers, the first welcome'); assert.ok(!/—/.test(d.body));
@@ -39,7 +39,7 @@ test('links in a newsletter carry its number; our own links are left alone', () 
 
 test('rewrite mode keeps the points and asks for Kevin\'s voice', async () => {
   process.env.ANTHROPIC_API_KEY = 'k'; let sent; const orig = globalThis.fetch;
-  globalThis.fetch = async (url, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ type: 'text', text: '{"subject":"S","body":"Beloved {{FirstName}},\\n\\nText.\\n\\nBlessings,\\nKevin Ashwe"}' }] }) }; };
+  globalThis.fetch = async (url, o) => { sent = sent || JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ type: 'text', text: '{"subject":"S","body":"Beloved {{FirstName}},\\n\\nText.\\n\\nBlessings,\\nKevin Ashwe"}' }] }) }; };
   try {
     await writeNewsletter({ topic: 'Ushers', draft: 'My own rough text about ushers and the 48 hour call.' });
     assert.match(sent.messages[0].content, /Rewrite this draft in Kevin's voice/); assert.match(sent.messages[0].content, /48 hour call/); assert.match(sent.messages[0].content, /do not add new claims/);

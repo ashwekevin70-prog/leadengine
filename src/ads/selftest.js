@@ -8,7 +8,7 @@ import { getSettings, typed } from './settings.js';
 import { chanceAbove, guard, checkCopy } from './rules.js';
 import { detect } from './anomaly.js';
 import { forecastBudget } from './forecast.js';
-import { easter } from './calendar.js';
+import { seasons } from './calendar.js';
 import { aiConfigured } from './brain.js';
 import { sesConfigured, SITE } from '../mail.js';
 import { money, num } from './util.js';
@@ -86,7 +86,7 @@ export async function selfTest({ unit = true } = {}) {
     if (!checkCopy({ headline: 'Dear Pastor', primary_text: 'Type Amen' }).flags.some(f => f.level === 'block')) bad.push('ad rules');
     if (!detect({ ctx: { ads: [], holders: [] }, today: { clicks: 200, signups: 0 }, site: { ok: true } }, S).some(x => x.code === 'tracking_break')) bad.push('watchman');
     const f = forecastBudget({ spend: 70, confirmed: 35, days: 7, daily_budget: 10 }, 12, { target: S.target_cpl }); if (!(f && f.cplAfter.mid > f.cplNow.mid && f.weekAfter.mid > f.weekNow.mid)) bad.push('forecast');
-    if (easter(2027).toISOString().slice(0, 10) !== '2027-03-28') bad.push('calendar');
+    if (seasons(2026).find(x => /Black Friday/.test(x.name))?.start.toISOString().slice(0, 10) !== '2026-11-24') bad.push('calendar');
     add(bad.length ? 'problem' : 'ok', 'Reasoning', bad.length ? `Wrong answers on known cases: ${bad.join(', ')}.` : 'Cost judgement, budget limits, ad rules, watchman, forecasts and calendar give the right answers on known cases.');
   });
 

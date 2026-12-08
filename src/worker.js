@@ -22,7 +22,7 @@ async function tick() {
   if (qt) { n = Math.min(RATE, Math.floor(qt.rate), Math.floor(qt.max - qt.sent)); if (n <= 0) return; }
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
-     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id)
+     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader)
    SELECT j.*, s.email, s.name, s.country, s.token, s.status AS sub_status, s.created_at AS signed_up,
      EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '6 hours')) AS confirm_pending,
      coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought
@@ -40,7 +40,7 @@ async function tick() {
     // Newsletters always go to buyers too.
     if (!ok || j.bought) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
     const s = { email: j.email, name: j.name, country: j.country, token: j.token };
-    try { await send(s.email, merge(j.subject, s), merge(toHtml(j.html), s), s.token, { nid: j.newsletter_id }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
+    try { await send(s.email, merge(j.subject, s, true), merge(toHtml(j.html), s), s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '' }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
     catch (e) { await q(`UPDATE email_queue SET attempts=attempts+1, status=CASE WHEN attempts+1>=6 THEN 'failed' ELSE 'queued' END, scheduled_at=now()+(attempts+1)*(attempts+1)*interval '10 minutes', error=$2 WHERE id=$1`, [j.id, String(e.message).slice(0, 300)]); }
   }));
 }
@@ -52,6 +52,8 @@ console.log('Worker running at', RATE, 'emails/second');
 // Every 5 minutes: queue the one reminder for people who have not confirmed (not while sending is paused).
 const remind = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueReminders(); if (n) console.log('Queued', n, 'confirmation reminder(s)'); } catch (e) { console.error('Reminders failed', e.message); } };
 setInterval(remind, 300000); setTimeout(remind, 15000);
+// Every minute: finish subject tests whose time is up (the winning subject goes to everyone held back).
+setInterval(async () => { try { const { decideSubjectTests } = await import('./newsletters.js'); const n = await decideSubjectTests(); if (n) console.log('Decided', n, 'subject test(s)'); } catch (e) { console.error('Subject test failed', e.message); } }, 60000);
 setInterval(async () => { // alert if many sends are failing
   try {
     const { rows: [r] } = await q(`SELECT count(*) c FROM email_queue WHERE status='failed' AND picked_at>now()-interval '1 hour'`);

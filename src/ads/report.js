@@ -36,12 +36,14 @@ export async function buildReport(ctx, S, { syncLog = [], now = new Date() } = {
   const [anom, lessons] = await Promise.all([q(`SELECT severity, message FROM ad_anomalies WHERE resolved_at IS NULL ORDER BY (severity='high') DESC, id DESC LIMIT 8`).catch(() => ({ rows: [] })),
     q(`SELECT text, evidence FROM ad_memory WHERE active AND kind<>'rule' AND updated_at > now() - interval '26 hours' ORDER BY confidence DESC LIMIT 6`).catch(() => ({ rows: [] }))]);
   data.open_problems = anom.rows.map(x => x.message); data.new_lessons = lessons.rows.map(x => x.text);
+  const goalLine = String((await getSettings()).goal_text || ''); data.lead_goal = goalLine;
   const story = await brain.narrate(data);
   const row = (c) => `<tr>${c.map(x => `<td style="padding:6px 8px;border-bottom:1px solid #e5e5e5">${x}</td>`).join('')}</tr>`;
   const tbl = (head, rows) => `<table style="border-collapse:collapse;width:100%;font-size:14px"><tr>${head.map(h => `<th style="text-align:left;padding:6px 8px;background:#f1f1f1">${h}</th>`).join('')}</tr>${rows.join('')}</table>`;
   const link = `<a href="${SITE}/admin/ads">Open the ads agent</a>`;
   const html = `<div style="font-family:Arial,sans-serif;max-width:680px;color:#222;line-height:1.5"><h2 style="margin:0 0 4px">Ads report</h2><p style="color:#777;margin:0 0 14px">${yday} &middot; ${S.mode === 'live' ? 'LIVE mode' : 'DRY RUN: changes are only simulated'}${S.paused ? ' &middot; <b style="color:#b00">KILL SWITCH ON</b>' : ''}</p>
 <p>${esc(story)}</p>
+${goalLine ? `<p style="background:#eef4ea;padding:10px 12px;border-radius:6px"><b>${esc(goalLine)}</b></p>` : ''}
 ${tbl(['Last ' + days + ' days', ''], [row(['Spent', money(W.spend)]), row(['Signups from ads', W.signups]), row(['Confirmed subscribers', `<b>${W.confirmed}</b> (${pct(W.signups ? W.confirmed / W.signups : NaN)} confirm)`]), row(['Cost per confirmed', `<b>${money(cpl)}</b> (target ${money(S.target_cpl)})`]), row(['Clicked a link in an email', W.engaged]), row(['Became customers', W.buyers]), row(['Yesterday', `${money(num(y.spend))} spent, ${num(ys.confirmed)} confirmed`]), row(['Daily budgets now', `${money(ctx.totals.active_budget)} of ${money(S.daily_cap)} cap`])])}
 <h3>By platform</h3>${plat.size ? tbl(['Where', 'Spent', 'Confirmed', 'Cost each'], [...plat.entries()].map(([l, v]) => row([esc(l), money(v.spend), v.confirmed, v.confirmed && v.spend ? money(v.spend / v.confirmed) : '–']))) : '<p>No data yet.</p>'}
 ${best.length ? `<h3>Best ads</h3>${tbl(['Ad', 'Spent', 'Confirmed', 'Cost each'], best.map(a => row([esc(a.name), money(a.spend), a.confirmed, money(a.cpl)])))}` : ''}
@@ -52,7 +54,7 @@ ${anom.rows.length ? `<h3>Problems the agent is watching</h3><ul>${anom.rows.map
 ${lessons.rows.length ? `<h3>What the agent learned</h3><ul>${lessons.rows.map(x => `<li>${esc(x.text)}${x.evidence ? ` <span style="color:#777">(${esc(x.evidence)})</span>` : ''}</li>`).join('')}</ul>` : ''}
 ${flags.length || issues.length || warns.length || syncLog.some(l => /FAILED/.test(l)) ? `<h3>Needs attention</h3><ul>${warns.map(w => `<li>${esc(w)}</li>`).join('')}${flags.map(a => `<li>${esc(a.reason)}</li>`).join('')}${issues.map(a => `<li>Ad "${esc(a.name)}" on ${esc(a.platform)} has a policy or delivery issue.</li>`).join('')}${syncLog.filter(l => /FAILED/.test(l)).map(l => `<li>${esc(l)}</li>`).join('')}${[...failedPlatforms(syncLog)].map(p => `<li>No decisions were made for ${esc(p)} today because its results could not be read.</li>`).join('')}</ul>` : ''}
 <p style="color:#777;font-size:12px;margin-top:20px">Cost per confirmed counts only people who clicked the confirmation link. Today is left out of decisions because confirmations arrive with a delay. ${link}</p></div>`;
-  const text = [`Ads report ${yday} (${S.mode === 'live' ? 'LIVE' : 'DRY RUN'})`, '', story, '', `Last ${days} days: spent ${money(W.spend)}, ${W.signups} signups, ${W.confirmed} confirmed, ${money(cpl)} each (target ${money(S.target_cpl)}).`,
+  const text = [`Ads report ${yday} (${S.mode === 'live' ? 'LIVE' : 'DRY RUN'})`, '', story, ...(goalLine ? ['', goalLine] : []), '', `Last ${days} days: spent ${money(W.spend)}, ${W.signups} signups, ${W.confirmed} confirmed, ${money(cpl)} each (target ${money(S.target_cpl)}).`,
     ...[...plat.entries()].map(([l, v]) => `  ${l}: ${money(v.spend)}, ${v.confirmed} confirmed`), pend.rows.length ? `\n${pend.rows.length} waiting for your decision: ${SITE}/admin/ads` : ''].join('\n');
   return { subject: `Ads: ${num(ys.confirmed)} confirmed yesterday, ${Number.isFinite(cpl) ? money(cpl) : 'no'} per subscriber (${days}d)${pend.rows.length ? ` | ${pend.rows.length} to approve` : ''}`, html, text, data };
 }

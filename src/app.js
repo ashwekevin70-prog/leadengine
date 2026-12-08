@@ -59,8 +59,15 @@ async function proofCount() {
 const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).update('resend|' + email + '|' + ts).digest('hex').slice(0, 32);
 const confirmSubject = () => `Confirm your email to get your free ${E.LEAD_MAGNET_NAME}`;
 const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
+// Word of mouth: each confirmed reader gets a link to pass the free manual to a fellow pastor. Signups through it are tagged
+// utm_source=referral (never counted as ad results), and utm_content holds a short code for the person who shared.
+const refCode = id => crypto.createHash('sha256').update(String(E.CLICK_SECRET || '') + '|ref|' + id).digest('hex').slice(0, 10);
+export const shareLink = s => `${SITE}/?utm_source=referral&utm_medium=share&utm_content=${refCode(s.id)}`;
+const shareText = s => `I found this free manual helpful: "${E.LEAD_MAGNET_NAME}". It shows where a Church structure is quietly breaking and how to fix it. Get your copy here: ${shareLink(s)}`;
+const shareBox = s => `<div style="margin-top:28px;padding:18px;border:1px solid #d9e2ec;border-radius:10px;background:#fff"><p style="font-size:17px;margin:0 0 6px"><b>Know a pastor who needs this?</b></p>
+<p style="margin:0 0 14px">Pass it on. It is free for them too.</p><p style="margin:0"><a href="https://wa.me/?text=${encodeURIComponent(shareText(s))}" style="background:#1f8f4e;color:#fff;padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block;margin:0 8px 8px 0">Share on WhatsApp</a><a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(s))}" style="background:#1a3a5c;color:#fff;padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block;margin:0 8px 8px 0">Share on Facebook</a></p></div>`;
 // The email that delivers the manual, sent the moment someone confirms.
-const welcomeHtml = token => `<p>Beloved {{FirstName}},</p><p>Thank you for confirming. Here is your free copy of <b>${esc(E.LEAD_MAGNET_NAME)}</b>:</p><p><a href="${SITE}/download/${token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a></p><p>A tip: do not read it all at once. Start with sign number 1 and ask yourself honestly if you see it in your church. Then take the next one.</p><p>Over the next two weeks I will send you a few short emails to help you act on what you find.</p><p>One small favour: please reply to this email with one word, "Received". It tells your email provider that my emails are welcome, so the next ones do not end up in spam.</p><p>Blessings,<br>Kevin Ashwe</p>`;
+const welcomeHtml = s => { const token = s.token; return `<p>Beloved {{FirstName}},</p><p>Thank you for confirming. Here is your free copy of <b>${esc(E.LEAD_MAGNET_NAME)}</b>:</p><p><a href="${SITE}/download/${token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a></p><p>A tip: do not read it all at once. Start with sign number 1 and ask yourself honestly if you see it in your church. Then take the next one.</p><p>Over the next two weeks I will send you a few short emails to help you act on what you find.</p><p>One small favour: please reply to this email with one word, "Received". It tells your email provider that my emails are welcome, so the next ones do not end up in spam.</p><p>Blessings,<br>Kevin Ashwe</p><p>P.S. Know a pastor who would find this useful? Send them this link so they can get their own free copy: <a href="${shareLink(s)}">${shareLink(s)}</a></p>`; };
 // Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
@@ -151,14 +158,14 @@ app.get('/confirm/:t', async (req, res) => {
       await c.query('BEGIN');
       const u = await c.query(`UPDATE subscribers SET status='subscribed', confirmed_at=now() WHERE id=$1 AND status='pending'`, [s.id]);
       if (u.rowCount) { first = true; // only the first click schedules emails
-        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'welcome',$2,$3)`, [s.id, `{{FirstName}}, here is your free copy of ${E.LEAD_MAGNET_NAME}`, welcomeHtml(s.token)]);
+        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'welcome',$2,$3)`, [s.id, `{{FirstName}}, here is your free copy of ${E.LEAD_MAGNET_NAME}`, welcomeHtml(s)]);
         await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT $1,'drip',subject,body,now()+make_interval(days=>day_offset),id FROM sequence_steps`, [s.id]);
       }
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
     if (first) onConfirmed(s.id).catch(console.error); // tell Meta and Google this person is a real, confirmed lead
   }
-  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>`));
+  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>${shareBox(s)}`));
 });
 
 const LOCAL_FILE = new URL('../files/' + (E.LOCAL_FILE || '23-signs.pdf').replace(/[^\w.-]/g, ''), import.meta.url).pathname;

@@ -12,6 +12,7 @@ export const FIELDS = [
   ['pause_margin', 'Pause an ad when its real cost is likely above this many times the target', '1.2 means: pause ads that cost at least 20% more than the target. The agent judges each ad on everything since it started (up to 30 days).'],
   ['pause_conf', 'How sure the agent must be before pausing (0.9 to 0.999)', '0.98 means 98% sure. Higher pauses fewer good ads by mistake but takes longer to stop bad ones. Tested: with 0.98, about 1 in 25 ads that are exactly on target gets paused, against more than half with the old fixed rule.'],
   ['scale_conf', 'How sure the agent must be before raising a budget (0.5 to 0.99)', '0.8 means 80% sure the ad set costs less than the target.'],
+  ['weekly_lead_goal', 'Weekly lead goal (confirmed subscribers, 0 = none)', 'The agent measures every week against it and tells you the daily budget the goal needs. It never raises budgets by itself to reach it.'],
   ['min_conf', 'Confirmed subscribers needed before raising a budget', 'Stops the agent scaling on luck.'],
   ['judge_x', 'Spend (times target) before judging click-through rate', ''],
   ['low_ctr', 'Lowest acceptable click-through rate (%)', 'Ads below this after 2,000 views are paused.'],
@@ -31,7 +32,7 @@ export const FIELDS = [
 export const DEFAULTS = {
   mode: 'dry_run', paused: '0', daily_cap: '30', target_cpl: '3', target_cpa: '25', target_cpl_country: '{}', max_increase_pct: '20', auto_scale: '0', advantage_audience: '1',
   min_judge_x: '2', pause_margin: '1.2', pause_conf: '0.98', scale_conf: '0.8', min_download_rate: '0.3', min_conf: '5', judge_x: '1.5', low_ctr: '0.5', min_confirm_rate: '0.35',
-  lookback: '7', cooldown_hours: '72', max_actions_day: '10', overspend_x: '1.8', report_hour: '7', report_to: '', knowledge: '', intraday_minutes: '30', max_bid_x: '1.5', critical_minutes: '10', shift_ceiling: '0', calendar_custom: '',
+  lookback: '7', cooldown_hours: '72', max_actions_day: '10', overspend_x: '1.8', report_hour: '7', report_to: '', knowledge: '', intraday_minutes: '30', max_bid_x: '1.5', critical_minutes: '10', shift_ceiling: '0', calendar_custom: '', weekly_lead_goal: '0',
 };
 export async function getSettings() {
   const { rows } = await q('SELECT key,value FROM ad_settings'); const m = { ...DEFAULTS };
@@ -50,6 +51,6 @@ export function typed(m) {
     pause_conf: Math.min(0.999, Math.max(0.9, n(m.pause_conf, 0.98))), scale_conf: Math.min(0.99, Math.max(0.5, n(m.scale_conf, 0.8))),
     min_download_rate: Math.min(1, Math.max(0, n(m.min_download_rate, 0.3))), min_conf: n(m.min_conf, 5), judge_x: n(m.judge_x, 1.5), low_ctr: n(m.low_ctr, 0.5),
     min_confirm_rate: n(m.min_confirm_rate, 0.35), lookback: Math.min(30, Math.max(3, n(m.lookback, 7))), cooldown_hours: n(m.cooldown_hours, 72),
-    max_actions_day: n(m.max_actions_day, 10), overspend_x: Math.max(OVERSPEND_FLOOR, n(m.overspend_x, 1.8)), report_hour: n(m.report_hour, 7), report_to: m.report_to || '', intraday_minutes: Math.min(120, Math.max(15, n(m.intraday_minutes, 30))), max_bid_x: Math.min(3, Math.max(0.5, n(m.max_bid_x, 1.5))), critical_minutes: Math.min(30, Math.max(5, n(m.critical_minutes, 10))), shift_ceiling: Math.max(0, n(m.shift_ceiling, 0)),
+    max_actions_day: n(m.max_actions_day, 10), overspend_x: Math.max(OVERSPEND_FLOOR, n(m.overspend_x, 1.8)), report_hour: n(m.report_hour, 7), report_to: m.report_to || '', intraday_minutes: Math.min(120, Math.max(15, n(m.intraday_minutes, 30))), max_bid_x: Math.min(3, Math.max(0.5, n(m.max_bid_x, 1.5))), critical_minutes: Math.min(30, Math.max(5, n(m.critical_minutes, 10))), shift_ceiling: Math.max(0, n(m.shift_ceiling, 0)), weekly_lead_goal: Math.max(0, Math.round(n(m.weekly_lead_goal, 0))),
   };
 }

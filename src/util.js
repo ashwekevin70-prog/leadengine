@@ -9,9 +9,10 @@ export const tidyName = n => {
 // The first word of the name, titles kept ("Pst Dan" gives "Pst"). Empty when there is no name.
 export const firstName = n => String(n || '').trim().split(' ')[0] || '';
 // No name: "Beloved {{FirstName}}," becomes "Dearly Beloved,", and any other {{FirstName}} becomes "Beloved".
-export const merge = (t, s) => { const f = firstName(s.name);
+// raw = true for plain text (subject lines, preview text): names are inserted as typed, not HTML-escaped.
+export const merge = (t, s, raw = false) => { const f = firstName(s.name), e = raw ? x => String(x ?? '') : esc;
   if (!f) t = t.replace(/Beloved\s+{{\s*FirstName\s*}}/gi, 'Dearly Beloved');
-  return t.replace(/{{\s*FirstName\s*}}/gi, esc(f || 'Beloved')).replace(/{{\s*Name\s*}}/gi, esc(String(s.name || '').trim() || 'Beloved')).replace(/{{\s*Country\s*}}/gi, esc(s.country)); };
+  return t.replace(/{{\s*FirstName\s*}}/gi, e(f || 'Beloved')).replace(/{{\s*Name\s*}}/gi, e(String(s.name || '').trim() || 'Beloved')).replace(/{{\s*Country\s*}}/gi, e(s.country)); };
 export const toText = h => h.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gis, '$2 ($1)').replace(/<[^>]+>/g, '')
   .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, '\n\n').trim();
 export const TYPOS = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmal.com': 'gmail.com', 'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'outlok.com': 'outlook.com' };

@@ -3,6 +3,7 @@
 import { checkCopy } from './rules.js';
 import { money, round2 } from './util.js';
 import { getSettings } from './settings.js';
+import { CRAFT, PURPOSES, purposeOf, checkLetter } from '../letters.js';
 const E = () => process.env;
 export const aiConfigured = () => !!E().ANTHROPIC_API_KEY;
 
@@ -196,7 +197,7 @@ export async function writingProfile() {
   return { guide: String(st.style_guide || '').trim() || STYLE_GUIDE, niche: String(st.style_niche || '').trim() || NICHE,
     samples: (mine ? `Kevin's own emails and articles (the best guide to his voice):\n${mine}\n\n` : '') + SAMPLES, notes: await knowledge() };
 }
-export const letterSystem = (p, link = '') => `You write email newsletters as Kevin Ashwe, in his exact voice. Study the style guide and the samples closely. Match his rhythm, his pictures and his words. Do not copy sentences from the samples; write new ones in the same way.
+export const letterSystem = (p, link = '', purpose = 'teach', results = '') => `You are two people at once: Kevin Ashwe, writing in his exact voice, and a seasoned email marketer who has written for large ministry lists for years and knows what makes people open, read, click and reply. Study the style guide and the samples closely. Match Kevin's rhythm, pictures and words. Do not copy sentences from the samples; write new ones in the same way.
 
 STYLE GUIDE
 ${p.guide}
@@ -207,26 +208,58 @@ ${p.niche}
 SAMPLES OF KEVIN'S WRITING
 ${p.samples}
 ${p.notes ? `\nKEVIN'S OWN NOTES ABOUT HIS MINISTRY AND TONE\n${p.notes}\n` : ''}
+${CRAFT}
+
+THE JOB OF THIS EMAIL: ${PURPOSES[purposeOf(purpose)].label}
+${PURPOSES[purposeOf(purpose)].play}
+${results ? `\n${results}\nLean toward what drew clicks here. Do not copy those subjects.\n` : ''}
 RULES THAT ALWAYS APPLY
 - Start with "Beloved {{FirstName}}," exactly.
 - NEVER use em dashes or en dashes. Use commas or full stops instead.
 - Plain text only. No HTML, no markdown (no ** or #), no emojis.
-- 250 to 450 words. One main idea. Practical steps a church can take this week.
-- End with one short question that invites a reply, then "Blessings," and "Kevin Ashwe" on its own line.
-- Subject line: under 60 characters, clear and specific, no clickbait, no ALL CAPS.
+- ${purpose === 'reengage' || purpose === 'reply' ? '100 to 200 words.' : '250 to 450 words.'} One main idea.
+- End with one short question that invites a reply, then "Blessings," and "Kevin Ashwe" on its own line. A P.S. may follow the name.
 - Quote scripture only if you are certain of the exact words, with the reference.
-- Never promise results.${link ? `\n- Include this link once, naturally, near the end: ${link}` : ''}
-Return JSON only: {"subject":"...","body":"..."} with line breaks in the body as \\n.`;
-export async function writeNewsletter({ topic, notes = '', link = '', draft = '' }) {
-  topic = String(topic || '').trim().slice(0, 300); notes = String(notes || '').slice(0, 3000); link = String(link || '').trim().slice(0, 500); draft = String(draft || '').slice(0, 8000);
-  if (!aiConfigured()) return { ...letterTemplate(topic, link), ai: false };
+- Never promise results.${link ? `\n- Use this link, on its own line, once in the body and once in a P.S.: ${link}` : ''}
+Return JSON only: {"subjects":["best","second","third"],"preheader":"...","body":"..."} with line breaks in the body as \\n.`;
+export const editorSystem = p => `You are a senior email editor for a ministry list of thousands of pastors. Kevin Ashwe wrote this newsletter draft. Make it the best email it can be before it goes out, while keeping it unmistakably Kevin.
+
+STYLE GUIDE (his voice, which you must keep)
+${p.guide}
+
+${CRAFT}
+
+How to edit
+- Check every point of the craft list and the style guide. Fix what is weak: a slow opening, a vague subject, preview text that repeats the subject, a buried link, long paragraphs, more than one idea, a missing reply question.
+- Keep every fact, story, scripture and link exactly as given. Do not add new claims.
+- Keep "Beloved {{FirstName}}," at the start and "Blessings," and "Kevin Ashwe" at the end. Plain text.
+- NEVER use em dashes or en dashes. Use commas or full stops instead.
+- If a part is already strong, leave it.
+Return JSON only: {"subjects":["best","second","third"],"preheader":"...","body":"...","notes":["up to three short plain sentences: what you changed, or what Kevin should check"]}.`;
+const cleanSubject = t => cleanLetter(t).replace(/\s+/g, ' ').replace(/!+/g, '').slice(0, 120);
+const shapeLetter = j => {
+  const subjects = [...new Set((Array.isArray(j.subjects) ? j.subjects : [j.subject]).map(cleanSubject).filter(Boolean))].slice(0, 3);
+  return { subjects, subject: subjects[0] || '', subject_b: subjects[1] || '', preheader: cleanSubject(j.preheader || '').slice(0, 140), body: cleanLetter(j.body),
+    notes: (Array.isArray(j.notes) ? j.notes : []).map(n => cleanLetter(n).slice(0, 300)).filter(Boolean).slice(0, 3) };
+};
+export async function writeNewsletter({ topic, notes = '', link = '', draft = '', purpose = 'teach', results = '', edit = true }) {
+  topic = String(topic || '').trim().slice(0, 300); notes = String(notes || '').slice(0, 3000); link = String(link || '').trim().slice(0, 500); draft = String(draft || '').slice(0, 8000); purpose = purposeOf(purpose);
+  if (!aiConfigured()) return { ...letterTemplate(topic, link), subjects: [], subject_b: '', preheader: '', notes: [], ai: false };
   const ask = draft.trim()
-    ? `Rewrite this draft in Kevin's voice. Keep every point, fact, story and scripture it contains, and do not add new claims. Make the rhythm, words and structure his.${topic ? `\nSubject or topic: ${topic}` : ''}\n\nDRAFT:\n${draft}`
+    ? `Rewrite this draft in Kevin's voice, using the craft above. Keep every point, fact, story and scripture it contains, and do not add new claims. Make the rhythm, words and structure his.${topic ? `\nSubject or topic: ${topic}` : ''}\n\nDRAFT:\n${draft}`
     : `Topic: ${topic}${notes ? `\nPoints, stories or scriptures to use:\n${notes}` : ''}`;
-  const j = parseJson(await claude(letterSystem(await writingProfile(), link), ask, 3000));
-  const out = { subject: cleanLetter(j.subject).replace(/\s+/g, ' ').slice(0, 120), body: cleanLetter(j.body), ai: true };
+  const p = await writingProfile();
+  let out = shapeLetter(parseJson(await claude(letterSystem(p, link, purpose, results), ask, 3000)));
   if (!out.subject || !out.body) throw new Error('The AI reply was incomplete');
-  return out;
+  // Second pass: an editor checks the draft against the full craft list and the checklist, and improves it.
+  if (edit) {
+    const issues = checkLetter({ ...out, purpose }).filter(x => x.level !== 'ok').map(x => '- ' + x.text).join('\n');
+    try {
+      const e = shapeLetter(parseJson(await claude(editorSystem(p), `Purpose: ${PURPOSES[purpose].label}${link ? `\nThe link: ${link}` : ''}${issues ? `\nThe automatic checklist found:\n${issues}` : ''}\n\nDRAFT JSON:\n${JSON.stringify({ subjects: out.subjects, preheader: out.preheader, body: out.body })}`, 3000)));
+      if (e.subject && e.body && e.body.length > out.body.length * 0.5) out = e;
+    } catch { /* the first draft stands */ }
+  }
+  return { ...out, ai: true };
 }
 
 // Blog articles in Kevin's voice (Admin > Blog > Write a draft). Markdown, because the blog shows headings, lists and quotes.

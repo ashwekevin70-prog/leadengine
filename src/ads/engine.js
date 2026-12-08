@@ -12,7 +12,7 @@ import { SITE, alertAdmin } from '../mail.js';
 import { remember, upsertFact, reviewOutcomes } from './memory.js';
 import { detect } from './anomaly.js';
 import { audienceInsights, angleBoard, angleOdds, angleText, anglePlan, creativeBoard, creativeText, pickStyle, comboFindings, angleOf } from './insights.js';
-import { forecastBudget, forecastText, forecastLaunch, launchText } from './forecast.js';
+import { forecastBudget, forecastText, forecastLaunch, launchText, goalPlan, goalText } from './forecast.js';
 import { upcoming, calendarText, weekdayPattern, cautionNow } from './calendar.js';
 
 const fx = p => +process.env['ADS_FX_' + String(p).toUpperCase()] || 1; // report currency per 1 unit of the platform's account currency
@@ -370,8 +370,31 @@ export async function learn(S) {
   // Calendar and weekday patterns.
   const st = await getSettings(), cal = upcoming(new Date(), st.calendar_custom), wk = weekdayPattern(await weekdayRows());
   for (const w of wk) await upsertFact('weekday:' + w.day, w.text, 'Last 90 days', 0.7);
-  await setSetting('intel_text', [channelText(ch), angleText(board), cm.text, aud.text, calendarText(cal, wk)].filter(Boolean).join('\n\n'));
-  return { board, aud, reviewed, creative: cm, channels: ch, calendar: cal };
+  // Lead goal: where the week stands and what budget the goal would need.
+  const ctx7 = await buildContext({ ...S, lookback: 7 }), wk7 = ctx7.ads.reduce((t, a) => ({ spend: t.spend + num(a.spend), confirmed: t.confirmed + num(a.confirmed) }), { spend: 0, confirmed: 0 });
+  const goal = goalPlan({ goal: S.weekly_lead_goal, weekConfirmed: wk7.confirmed, weekSpend: wk7.spend, cap: S.daily_cap, elasticity: num(st.elasticity) || undefined }), gText = goalText(goal);
+  await setSetting('goal_text', gText);
+  const supply = await creativeSupply(S, ctx30);
+  await setSetting('intel_text', [gText, channelText(ch), angleText(board), cm.text, aud.text, calendarText(cal, wk)].filter(Boolean).join('\n\n'));
+  return { board, aud, reviewed, creative: cm, channels: ch, calendar: cal, goal, supply };
+}
+// Steady creative supply: lead volume dies when ads tire. Every campaign that is spending gets fresh versions proposed
+// every 14 days (built on its winners, plus one or two new ideas), before tiredness shows. Always waits for your approval.
+export async function creativeSupply(S, ctx30) {
+  const by = new Map();
+  for (const a of ctx30.ads) { if (a.status !== 'ACTIVE' || !a.campaign_ext) continue; const k = a.platform + '|' + a.campaign_ext, o = by.get(k) || { spend: 0, best: null };
+    o.spend += num(a.spend); if (!o.best || num(a.confirmed) > num(o.best.confirmed)) o.best = a; by.set(k, o); }
+  let made = 0;
+  for (const [k, o] of by) {
+    if (o.spend < 20 * S.target_cpl || o.best.platform !== 'meta') continue;
+    const { rows: [r] } = await q(`SELECT count(*) n FROM ad_actions WHERE kind='refresh_creative' AND (params->>'campaign_ext')=$1 AND created_at > now() - interval '14 days'`, [o.best.campaign_ext]);
+    if (+r.n) continue;
+    await saveAction({ kind: 'refresh_creative', platform: o.best.platform, target_kind: 'ad', target_ext: o.best.ext, target_name: o.best.name,
+      reason: `Steady supply: this campaign spent ${money(o.spend)} in 30 days. Fresh ads every two weeks keep leads coming before the current ones tire. New versions build on what works and test one or two new ideas.`,
+      params: { campaign_ext: o.best.campaign_ext, supply: true } });
+    made++;
+  }
+  return made;
 }
 export async function creativeMemory(S) {
   const ads = (await buildContext({ ...S, lookback: 90 })).ads;
@@ -386,8 +409,9 @@ export function channelBoard(ads, S) {
   const by = new Map(); for (const a of ads) { const o = by.get(a.platform) || { angle: a.platform, platform: a.platform, spend: 0, signups: 0, confirmed: 0, downloaded: 0, buyers: 0, revenue: 0 };
     for (const f of ['spend', 'signups', 'confirmed', 'downloaded', 'buyers', 'revenue']) o[f] += num(a[f]); by.set(a.platform, o); }
   const rows = [...by.values()].filter(r => r.spend > 0).map(r => ({ ...r, cpl: r.confirmed ? r.spend / r.confirmed : Infinity, dl: r.confirmed ? r.downloaded / r.confirmed : 0, roas: r.spend ? r.revenue / r.spend : 0 }));
-  // "Fruit" per confirmed subscriber: a download counts, a sale counts more. So a channel with cheap people who never read is not favoured.
-  const fruit = rows.map(r => ({ ...r, confirmed: Math.round(r.confirmed * (0.5 + 0.5 * (r.dl || 0)) + 5 * r.buyers) }));
+  // Leads come first: each confirmed subscriber counts fully, with a small extra for one who reads the manual and for a sale.
+  // So a channel with cheap people who never read is a little less favoured, but lead volume decides.
+  const fruit = rows.map(r => ({ ...r, confirmed: Math.round(r.confirmed * (0.8 + 0.2 * (r.dl || 0)) + r.buyers) }));
   const odds = new Map(angleOdds(fruit, S.target_cpl).map(r => [r.platform, r.pBest]));
   return rows.map(r => ({ ...r, pBest: odds.get(r.platform) || 0 })).sort((a, b) => b.pBest - a.pBest);
 }

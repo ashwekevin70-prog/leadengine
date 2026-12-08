@@ -177,6 +177,19 @@ Admin > Blog. Write articles (or let the helper draft one in your voice), add a 
 - **Urgent checks** every 10 minutes (Settings: urgent checks, 5 to 30). If one ad set spends fast with far fewer signups than usual, its budget is cut in half at once and you are told.
 - **Forecasts.** Every proposed raise and every new campaign shows the likely cost and number of confirmed subscribers, with a range, before you approve. The forecast learns from past raises.
 - **Creative memory.** Picture style, headline length, text length, button and offer are scored by results. New ads lean on what worked and still try one or two fresh ideas.
-- **Calendar.** Knows Lent, Easter, Pentecost, Pastor Appreciation Month, Black Friday, Christmas and more, plus your own dates (Intelligence page). In busy seasons ads are judged more gently.
+- **Calendar.** Kept light on purpose. Only the dates that move ad prices: Black Friday and the run-up to Christmas (dearer, judged gently), early January and the days after Christmas (cheaper, a good time to push). Church holidays are left out, because they do not change how this offer sells. You can add your own dates on the Intelligence page.
 - **Limited autonomy.** New campaigns, raises and cost caps still wait for you. Pausing weak ads and cutting budgets happen on their own. If you set a daily ceiling (Settings: shift ceiling, 0 means off), money freed from weak ad sets may move to proven winners up to that amount, and you get an email at once.
 - **Self test.** Button on the Intelligence page, or on the server: `docker compose exec ads npm run selftest` (add `-- --quick` to skip the built-in tests). It checks the database, the worker, the platform connections, tracking, the page, the limits, the reasoning and the memory, and returns a plain summary. It changes nothing.
+- **Lead goal.** Set a weekly goal of confirmed subscribers in Settings. Every day the agent says how far you are, what daily budget the goal needs, and whether your cap allows it. It never raises budgets by itself to reach it.
+- **Leads first.** Channels, messages and countries are judged on confirmed leads. Reading the manual and buying add only a small extra, so lead volume decides.
+- **Steady supply of fresh ads.** Every campaign that is spending gets fresh ad versions proposed every 14 days, before the old ones tire. They build on what works and test one or two new ideas. Always for your approval.
+- **Word of mouth.** After confirming, every reader is invited to share the free manual on WhatsApp or Facebook (thank-you page and a P.S. in the welcome email). These signups are free and are shown on the Intelligence page. They are never counted as ad results.
+
+## Newsletter writing helper
+- **Each email has one job.** Pick it before drafting: teach one idea, tell a story, answer a reader question, send readers to an article, invite them to a paid resource, wake up quiet readers, or ask for replies. The helper writes differently for each.
+- **Written by Kevin and a professional email marketer at once.** It keeps your voice (Writing style page) and applies the craft: three subject lines with different approaches, preview text, an opening that earns the next line, one idea and one action, the link on its own line and again in a P.S., and an easy question that draws replies.
+- **Learns from your results.** It reads the click rates of your past newsletters and leans toward what worked on your list.
+- **Editor pass.** A second pass checks the draft against the full checklist and improves it, keeping every fact, story and scripture. Its notes appear beside the draft.
+- **Checklist.** Every draft shows a score and plain advice: subject length, spam words, preview text, length, long paragraphs, number of links, P.S., reply question, sign-off, unknown merge tags, unfilled [brackets], promises of results.
+- **Subject test.** Put a second subject in. When at least 400 people will get it, you can test both: 10% get each (at least 100), and 4 hours later the subject more people clicked goes to everyone else automatically.
+- **Preview text** shows in the inbox after the subject. Set it on every newsletter.

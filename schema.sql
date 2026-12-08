@@ -66,3 +66,12 @@ CREATE TABLE IF NOT EXISTS blog_posts(id SERIAL PRIMARY KEY, slug TEXT UNIQUE NO
 CREATE INDEX IF NOT EXISTS blog_pub ON blog_posts(published_at DESC) WHERE status='published';
 CREATE TABLE IF NOT EXISTS blog_images(name TEXT PRIMARY KEY, mime TEXT NOT NULL, data BYTEA NOT NULL, created_at TIMESTAMPTZ DEFAULT now());
 ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS old_slugs TEXT[];
+
+-- Newsletter craft: the job of each email, a second subject to test, preview text, the editor's notes and the subject test result.
+ALTER TABLE newsletters ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'teach';
+ALTER TABLE newsletters ADD COLUMN IF NOT EXISTS subject_b TEXT NOT NULL DEFAULT '';
+ALTER TABLE newsletters ADD COLUMN IF NOT EXISTS preheader TEXT NOT NULL DEFAULT '';
+ALTER TABLE newsletters ADD COLUMN IF NOT EXISTS helper_notes JSONB;
+ALTER TABLE newsletters ADD COLUMN IF NOT EXISTS ab JSONB;
+ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS preheader TEXT;
+CREATE INDEX IF NOT EXISTS eq_held ON email_queue(newsletter_id) WHERE status='held';

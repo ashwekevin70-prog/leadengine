@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forecastBudget, forecastText, forecastLaunch, launchText, learnElasticity, costDraws } from '../src/ads/forecast.js';
-import { easter, seasons, upcoming, parseCustom, weekdayPattern, cautionNow } from '../src/ads/calendar.js';
+import { forecastBudget, forecastText, forecastLaunch, launchText, learnElasticity, costDraws, goalPlan, goalText } from '../src/ads/forecast.js';
+import { seasons, upcoming, parseCustom, weekdayPattern, cautionNow } from '../src/ads/calendar.js';
 import { featuresOf, guessOffer, creativeBoard, creativeText, pickStyle, comboFindings } from '../src/ads/insights.js';
 import { verdict } from '../src/ads/memory.js';
 import { detect } from '../src/ads/anomaly.js';
@@ -35,12 +35,12 @@ test('forecast: elasticity is learned only from enough real budget changes', () 
   const e = learnElasticity([o(70, 35, 84, 40), o(100, 50, 120, 57), o(50, 20, 60, 23), o(70, 35, 71, 50)]);
   assert.equal(e.learned, true); assert.equal(e.n, 3); assert.ok(e.value > 0.6 && e.value < 0.85);
 });
-test('calendar: Easter, seasons, own dates, caution now', () => {
-  assert.equal(easter(2026).toISOString().slice(0, 10), '2026-04-05'); assert.equal(easter(2028).toISOString().slice(0, 10), '2028-04-16');
-  assert.equal(seasons(2026).find(s => s.name === 'Black Friday and Cyber Monday').start.toISOString().slice(0, 10), '2026-11-24');
+test('calendar: only ad-price seasons and own dates, caution now', () => {
+  assert.ok(!seasons(2026).some(s => /Easter|Lent|Pentecost|Pastor/.test(s.name)));
+  assert.equal(seasons(2026).find(s => s.name === 'Black Friday ad prices').start.toISOString().slice(0, 10), '2026-11-24');
   assert.deepEqual(parseCustom('2027-03-10 | Lagos | busy\nbad line\n2027-04-01 to 2027-04-03 | Retreat').map(x => [x.name, x.kind]), [['Lagos', 'caution'], ['Retreat', 'opportunity']]);
-  const u = upcoming(new Date('2026-12-08T09:00:00Z')); assert.deepEqual(u.map(x => x.name), ['Year-end planning', 'Christmas season', 'Between Christmas and New Year']);
-  assert.equal(u[1].inDays, 7); assert.equal(cautionNow(new Date('2026-12-20T09:00:00Z')), true); assert.equal(cautionNow(new Date('2026-12-08T09:00:00Z')), false);
+  const u = upcoming(new Date('2026-12-08T09:00:00Z')); assert.deepEqual(u.map(x => x.name), ['Pre-Christmas ad prices', 'Cheap ads after Christmas']);
+  assert.equal(u[0].inDays, 2); assert.equal(cautionNow(new Date('2026-12-20T09:00:00Z')), true); assert.equal(cautionNow(new Date('2026-12-08T09:00:00Z')), false);
 });
 test('calendar: weekday pattern only with enough data', () => {
   const rows = [0, 1, 2, 3, 4, 5, 6].map(d => ({ dow: d, spend: 20, confirmed: d === 0 ? 20 : 10 }));
@@ -78,12 +78,23 @@ test('google: age and gender keys match the Meta shape', () => {
   assert.equal(ageKey('AGE_RANGE_25_34'), '25-34'); assert.equal(ageKey('AGE_RANGE_65_UP'), '65+'); assert.equal(ageKey('AGE_RANGE_UNDETERMINED'), 'unknown');
   assert.equal(genderKey('FEMALE'), 'female'); assert.equal(genderKey('UNDETERMINED'), 'unknown');
 });
-test('channels: the next dollar goes where real fruit is, not where signups are cheapest', () => {
-  const ads = [{ platform: 'meta', spend: 100, signups: 90, confirmed: 60, downloaded: 6, buyers: 0, revenue: 0 }, { platform: 'google', spend: 100, signups: 50, confirmed: 45, downloaded: 40, buyers: 4, revenue: 120 }];
-  const b = channelBoard(ads, S); assert.equal(b[0].platform, 'google'); assert.ok(b[0].pBest > 0.9);
-  assert.match(channelText(b), /google: spent \$100\.00, 45 confirmed at \$2\.22, 89% downloaded, 4 bought, \$120\.00 in sales/);
+test('channels: leads decide; reading and sales only tip a close call', () => {
+  const ads = [{ platform: 'meta', spend: 100, signups: 90, confirmed: 70, downloaded: 20, buyers: 0, revenue: 0 }, { platform: 'google', spend: 100, signups: 50, confirmed: 40, downloaded: 36, buyers: 3, revenue: 90 }];
+  const b = channelBoard(ads, S); assert.equal(b[0].platform, 'meta'); assert.ok(b[0].pBest > 0.9);
+  assert.match(channelText(b), /google: spent \$100\.00, 40 confirmed at \$2\.50, 90% downloaded, 3 bought, \$90\.00 in sales/);
+  const even = channelBoard([{ ...ads[0], confirmed: 60, downloaded: 6 }, { ...ads[1], confirmed: 60, downloaded: 54, buyers: 0 }], S);
+  assert.equal(even[0].platform, 'google');
+});
+test('lead goal: pace, budget needed, and the cap', () => {
+  assert.equal(goalPlan({ goal: 0, weekConfirmed: 10, weekSpend: 70 }), null);
+  const g = goalPlan({ goal: 200, weekConfirmed: 100, weekSpend: 210, cap: 40, elasticity: 0.7 });
+  assert.ok(Math.abs(g.needDaily - 30 * Math.pow(2, 1 / 0.7)) < 0.01); assert.ok(g.needDaily > 60); assert.ok(g.atCap > 100 && g.atCap < 200);
+  assert.match(goalText(g), /Lead goal: 200 confirmed a week\. Last 7 days: 100 \(50% of the goal\).*about \$80\.\d\d a day is needed \(now \$30\.00\).*cap of \$40\.00 allows about 122 a week/);
+  assert.match(goalText(goalPlan({ goal: 100, weekConfirmed: 98, weekSpend: 200, cap: 40 })), /On pace/);
+  assert.match(goalText(goalPlan({ goal: 100, weekConfirmed: 2, weekSpend: 20, cap: 40 })), /Too few results/);
+  assert.doesNotMatch(goalText(g), /[\u2014\u2013]/);
 });
 test('settings: new limits are bounded', () => {
   const t = typed({ ...DEFAULTS, critical_minutes: '1', shift_ceiling: '-5' }); assert.equal(t.critical_minutes, 5); assert.equal(t.shift_ceiling, 0);
-  assert.equal(typed(DEFAULTS).shift_ceiling, 0);
+  assert.equal(typed(DEFAULTS).shift_ceiling, 0); assert.equal(typed({ ...DEFAULTS, weekly_lead_goal: '-3' }).weekly_lead_goal, 0); assert.equal(typed({ ...DEFAULTS, weekly_lead_goal: '250' }).weekly_lead_goal, 250);
 });
