@@ -75,3 +75,4 @@ ALTER TABLE newsletters ADD COLUMN IF NOT EXISTS helper_notes JSONB;
 ALTER TABLE newsletters ADD COLUMN IF NOT EXISTS ab JSONB;
 ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS preheader TEXT;
 CREATE INDEX IF NOT EXISTS eq_held ON email_queue(newsletter_id) WHERE status='held';
+CREATE TABLE IF NOT EXISTS app_flags(name TEXT PRIMARY KEY, at TIMESTAMPTZ DEFAULT now()); -- one-time changes that already ran

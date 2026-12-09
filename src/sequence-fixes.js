@@ -9,7 +9,7 @@ export const FIXES_2026_12 = [
   "to": {
    "day": 3,
    "subject": "{{FirstName}}, start with sign number 1",
-   "body": "Beloved {{FirstName}},\n\nHave you opened your copy of 23 Signs Your Church Structure or System Is Broken?\n\nIf not, do not try to read it all at once. Start with sign number 1:\n\n\"The church cannot function without you for more than two weeks.\"\n\nBe honest with yourself. If you travelled or fell sick for two weeks, what would stop? Would follow-up stop? Would the leaders still make decisions?\n\nAs I say in the introduction, use the manual as a mirror. Not to judge yourself harshly, but to see clearly. Because what you cannot see, you cannot fix.\n\nReply and tell me what you found. I read every reply.\n\nI want to know how best to help you and your church become stable and grow.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+   "body": "Beloved {{FirstName}},\n\nHave you opened your copy of 23 Signs Your Church Structure or System Is Broken?\n\nIf not, do not try to read it all at once. Start with sign number 1:\n\n\"The church cannot function without you for more than two weeks.\"\n\nBe honest with yourself. If you travelled or fell sick for two weeks, what would stop? Would follow-up stop? Would the leaders still make decisions?\n\nAs I say in the introduction, use the manual as a mirror. Not to judge yourself harshly, but to see clearly. Because what you cannot see, you cannot fix.\n\nReply and tell me what you found. I read every reply.\n\nI want to know how best to help you and your Church become stable and grow.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
    "skip_tag": null
   }
  },

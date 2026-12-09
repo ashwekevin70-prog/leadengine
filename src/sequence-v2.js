@@ -1,4 +1,4 @@
-// The follow-up emails sent after someone confirms (version 2, December 2026: 11 emails over 30 days).
+// The follow-up emails sent after someone confirms (version 2, December 2026: 15 emails over 30 days).
 // Used to set up a new server, and to replace the original 5 emails on a server where they were never edited.
 // After that, edit them in Admin > Drip sequence. Changing this file does not change emails you have edited there.
 export const BUNDLE_TAG = 'bought-church-structure-bundle';
@@ -42,6 +42,20 @@ export const STEPS_V2 = [
   "skip_tag": BUNDLE_TAG
  },
  {
+  "day": 13,
+  "subject": "Draw your organogram this week",
+  "body": "Beloved {{FirstName}},\n\nMany Churches have departments.\nFew Churches have a clear structure.\n\nAsk your workers one question: \"Who do you report to?\"\nIf you get five different answers, or every answer is \"Pastor\", the structure is not clear.\n\nAn organogram fixes that. It is a simple picture of who leads what, and who reports to whom.\n\nHere is how to draw one this week:\n\n1. List every activity in your Church. Sunday service, ushering, choir, media, children, follow-up, finance, prayer, outreach.\n2. Group them into departments. Keep it simple. Six to ten departments is enough for most Churches.\n3. Put one leader over each department. One name, not a committee.\n4. Draw who each leader reports to. Not everyone should report to you. Moses learned this from Jethro in Exodus 18.\n5. Mark every empty box. Those are your gaps.\n\nThen show it to your leaders and ask: \"Is this how things really work here?\"\n\nTheir answers will teach you a lot.\n\nIf you would rather start with a structure that is already done, the Efficient Church Structure and System Bundle has a complete Church structure for all departments, from the organogram to what each department does:\nhttps://kevinashwe.selar.com/016120o510\n\nWhich department in your Church has no clear leader right now?\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "isNew": true,
+  "skip_tag": BUNDLE_TAG
+},
+{
+  "day": 14,
+  "subject": "Why good workers quietly leave",
+  "body": "Beloved {{FirstName}},\n\nA worker joins the choir with joy.\nSix months later, they stop coming.\nNobody asks why.\n\nMost workers do not leave because they stopped loving God.\nThey leave because nobody told them what was expected.\nNobody trained them.\nNobody thanked them.\n\nHere are three things you can do this month:\n\n1. Write a short role description for every worker position. What they do, when they do it, and who they report to. One page is enough.\n2. Train before you deploy. Even one hour with the department leader is better than putting someone to work on Sunday morning with no guidance.\n3. Check in once a month. A five-minute conversation: \"How is it going? What do you need from us?\"\n\nClear roles.\nReal training.\nSimple care.\n\nThat is how people move from the crowd to the core.\n\nThe bundle has a training manual for your workers and a code of conduct for your leaders, so you do not have to write them from nothing:\nhttps://kevinashwe.selar.com/016120o510\n\nHow many workers has your Church lost in the last year?\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "isNew": true,
+  "skip_tag": BUNDLE_TAG
+},
+{
   "day": 15,
   "subject": "Questions pastors ask me about the bundle",
   "isNew": true,
@@ -49,6 +63,20 @@ export const STEPS_V2 = [
   "skip_tag": BUNDLE_TAG
  },
  {
+  "day": 16,
+  "subject": "The visitor you lost last Sunday",
+  "body": "Beloved {{FirstName}},\n\nRemember sign 4 in the manual: first time visitors rarely return.\n\nMost of them did not leave because they disliked your Church.\nThey left because nobody reached out after they came.\n\nForms sitting in a box are not follow-up.\n\nA simple follow-up system has three touches:\n\n1. Within 24 hours: a call or message from the follow-up team. Not a long sermon. Just \"We were glad you came. How can we pray for you?\"\n2. Within 7 days: a second call or a visit, and an invitation to something small, like a home group or a newcomers' meeting.\n3. Within 30 days: connect them to one person and one group in the Church.\n\nThen put one person in charge of the visitor register. Every Monday, they check that every visitor from Sunday got their first call.\n\nWhen follow-up depends on who remembers, it fails.\nWhen it is someone's job, it works.\n\nThe Efficient Church Structure and System Bundle includes a follow-up and discipleship manual, written to help you keep the visitors God sends you:\nhttps://kevinashwe.selar.com/016120o510\n\nHow many visitors came last month, and how many came back?\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "isNew": true,
+  "skip_tag": BUNDLE_TAG
+},
+{
+  "day": 17,
+  "subject": "Two people, one count sheet",
+  "body": "Beloved {{FirstName}},\n\nMoney is one of the quickest ways to lose trust in a Church.\nNot always because someone stole.\nOften because nobody could show clearly what happened.\n\nPaul was careful with the offering he carried to Jerusalem. He wrote: \"For we are taking pains to do what is right, not only in the eyes of the Lord but also in the eyes of man.\" (2 Corinthians 8:21)\n\nHere are four simple controls you can start this Sunday:\n\n1. Never let one person count the offering alone. Two people, every time, and not from the same family.\n2. Write the total on a count sheet, and let both people sign it.\n3. Bank the money within the week, and keep the deposit slip with the count sheet.\n4. Give your leaders a short report every month: what came in, what went out, and what is left.\n\nThis does not mean you do not trust your people.\nIt protects them.\nIt protects you.\nAnd it protects the name of the Church.\n\nThe bundle includes standard operating procedures for every department, finance included, with checklists and templates you can use straight away:\nhttps://kevinashwe.selar.com/016120o510\n\nWho counts the offering in your Church today?\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "isNew": true,
+  "skip_tag": BUNDLE_TAG
+},
+{
   "day": 18,
   "subject": "I've been looking for these for years",
   "body": "Beloved {{FirstName}},\n\nApostle Thabo Tukela from South Africa wrote to me:\n\n\"I've been looking for these materials for many years and I never found them until I met you.\"\n\nMaybe you have been searching too. If so, you do not need to keep building everything alone.\n\nThe Efficient Church Structure and System Bundle gives you the roles, systems and training materials in one place, ready to use with your team:\nhttps://kevinashwe.selar.com/016120o510\n\nThis is the last time I will write about the bundle for a while. From here on, my emails are about helping you build.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",

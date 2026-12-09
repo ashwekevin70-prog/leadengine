@@ -1,4 +1,4 @@
--- Follow-up emails for the "23 Signs Your Church Structure or System Is Broken" manual (version 2: 11 emails over 30 days).
+-- Follow-up emails for the "23 Signs Your Church Structure or System Is Broken" manual (version 2: 15 emails over 30 days).
 -- Edit them in Admin > Drip sequence. The same emails are in src/sequence-v2.js.
 -- Run BEFORE you have subscribers waiting, because it replaces the existing steps:  psql $DATABASE_URL -f sequence-starter.sql
 -- Emails with a skip tag sell the bundle, so people who already bought it (tag bought-church-structure-bundle) do not get them.
@@ -117,6 +117,67 @@ If the materials do not add value to your ministry after you apply them, you can
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,'bought-church-structure-bundle'),
+(13,'Draw your organogram this week',$$Beloved {{FirstName}},
+
+Many Churches have departments.
+Few Churches have a clear structure.
+
+Ask your workers one question: "Who do you report to?"
+If you get five different answers, or every answer is "Pastor", the structure is not clear.
+
+An organogram fixes that. It is a simple picture of who leads what, and who reports to whom.
+
+Here is how to draw one this week:
+
+1. List every activity in your Church. Sunday service, ushering, choir, media, children, follow-up, finance, prayer, outreach.
+2. Group them into departments. Keep it simple. Six to ten departments is enough for most Churches.
+3. Put one leader over each department. One name, not a committee.
+4. Draw who each leader reports to. Not everyone should report to you. Moses learned this from Jethro in Exodus 18.
+5. Mark every empty box. Those are your gaps.
+
+Then show it to your leaders and ask: "Is this how things really work here?"
+
+Their answers will teach you a lot.
+
+If you would rather start with a structure that is already done, the Efficient Church Structure and System Bundle has a complete Church structure for all departments, from the organogram to what each department does:
+https://kevinashwe.selar.com/016120o510
+
+Which department in your Church has no clear leader right now?
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,'bought-church-structure-bundle'),
+(14,'Why good workers quietly leave',$$Beloved {{FirstName}},
+
+A worker joins the choir with joy.
+Six months later, they stop coming.
+Nobody asks why.
+
+Most workers do not leave because they stopped loving God.
+They leave because nobody told them what was expected.
+Nobody trained them.
+Nobody thanked them.
+
+Here are three things you can do this month:
+
+1. Write a short role description for every worker position. What they do, when they do it, and who they report to. One page is enough.
+2. Train before you deploy. Even one hour with the department leader is better than putting someone to work on Sunday morning with no guidance.
+3. Check in once a month. A five-minute conversation: "How is it going? What do you need from us?"
+
+Clear roles.
+Real training.
+Simple care.
+
+That is how people move from the crowd to the core.
+
+The bundle has a training manual for your workers and a code of conduct for your leaders, so you do not have to write them from nothing:
+https://kevinashwe.selar.com/016120o510
+
+How many workers has your Church lost in the last year?
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,'bought-church-structure-bundle'),
 (15,'Questions pastors ask me about the bundle',$$Beloved {{FirstName}},
 
 When I share the Efficient Church Structure and System Bundle, pastors often ask me the same questions. Here are my honest answers.
@@ -135,6 +196,62 @@ Message us on WhatsApp: +2348062226124. A real person will answer.
 
 You can see everything inside the bundle here:
 https://kevinashwe.selar.com/016120o510
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,'bought-church-structure-bundle'),
+(16,'The visitor you lost last Sunday',$$Beloved {{FirstName}},
+
+Remember sign 4 in the manual: first time visitors rarely return.
+
+Most of them did not leave because they disliked your Church.
+They left because nobody reached out after they came.
+
+Forms sitting in a box are not follow-up.
+
+A simple follow-up system has three touches:
+
+1. Within 24 hours: a call or message from the follow-up team. Not a long sermon. Just "We were glad you came. How can we pray for you?"
+2. Within 7 days: a second call or a visit, and an invitation to something small, like a home group or a newcomers' meeting.
+3. Within 30 days: connect them to one person and one group in the Church.
+
+Then put one person in charge of the visitor register. Every Monday, they check that every visitor from Sunday got their first call.
+
+When follow-up depends on who remembers, it fails.
+When it is someone's job, it works.
+
+The Efficient Church Structure and System Bundle includes a follow-up and discipleship manual, written to help you keep the visitors God sends you:
+https://kevinashwe.selar.com/016120o510
+
+How many visitors came last month, and how many came back?
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,'bought-church-structure-bundle'),
+(17,'Two people, one count sheet',$$Beloved {{FirstName}},
+
+Money is one of the quickest ways to lose trust in a Church.
+Not always because someone stole.
+Often because nobody could show clearly what happened.
+
+Paul was careful with the offering he carried to Jerusalem. He wrote: "For we are taking pains to do what is right, not only in the eyes of the Lord but also in the eyes of man." (2 Corinthians 8:21)
+
+Here are four simple controls you can start this Sunday:
+
+1. Never let one person count the offering alone. Two people, every time, and not from the same family.
+2. Write the total on a count sheet, and let both people sign it.
+3. Bank the money within the week, and keep the deposit slip with the count sheet.
+4. Give your leaders a short report every month: what came in, what went out, and what is left.
+
+This does not mean you do not trust your people.
+It protects them.
+It protects you.
+And it protects the name of the Church.
+
+The bundle includes standard operating procedures for every department, finance included, with checklists and templates you can use straight away:
+https://kevinashwe.selar.com/016120o510
+
+Who counts the offering in your Church today?
 
 Blessings,
 Kevin Ashwe

@@ -56,3 +56,31 @@ export async function applyReviewFixes(pool) {
   }
   return n;
 }
+
+// One-time (Dec 2026): fill the gap between day 12 and day 18 with the bundle week (days 13 to 17).
+// Each email is added only if no email with the same subject exists. Runs once ever (app_flags), so an email
+// you delete later does not come back. People already in the sequence get each one only if that day is still ahead.
+export async function addBundleWeek(pool) {
+  const c = await pool.connect(); let n = 0;
+  try {
+    await c.query('BEGIN');
+    const { rowCount: first } = await c.query(`INSERT INTO app_flags(name) VALUES('bundle-week-2026-12') ON CONFLICT DO NOTHING`);
+    const { rows } = await c.query('SELECT lower(trim(subject)) s FROM sequence_steps');
+    if (first && rows.length) {
+      const have = new Set(rows.map(r => r.s));
+      for (const s of STEPS_V2.filter(x => x.day >= 13 && x.day <= 17)) {
+        if (have.has(s.subject.trim().toLowerCase())) continue;
+        const { rows: [st] } = await c.query('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES($1,$2,$3,$4) RETURNING id', [s.day, s.subject, s.body, s.skip_tag]);
+        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT id,'drip',$2,$3,confirmed_at+make_interval(days=>$4),$1 FROM subscribers
+          WHERE status='subscribed' AND confirmed_at IS NOT NULL AND confirmed_at+make_interval(days=>$4) > now()`, [st.id, s.subject, s.body, s.day]);
+        n++;
+      }
+      // Kevin writes "Church" with a capital C: undo the small c from the review fixes.
+      for (const t of ['sequence_steps SET body', `email_queue SET html`]) {
+        const col = t.endsWith('body') ? 'body' : 'html';
+        await c.query(`UPDATE ${t}=replace(${col},'your church become stable','your Church become stable') WHERE ${col} LIKE '%your church become stable%'`);
+      }
+    }
+    await c.query('COMMIT'); return n;
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
