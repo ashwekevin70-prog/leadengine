@@ -6,6 +6,7 @@ import { send, esc, merge, toHtml } from './mail.js';
 import { writeNewsletter, aiConfigured } from './ads/brain.js';
 import { getSettings, setSetting } from './ads/settings.js';
 import { STYLE_GUIDE, NICHE, TOPIC_IDEAS } from './writing-style.js';
+import { BY_NAME } from './sendtime.js';
 import { PURPOSES, purposeOf, checkLetter, letterScore, abWinner, abSplit, resultsText } from './letters.js';
 
 const E = process.env, ZERO = '00000000-0000-0000-0000-000000000000', FAKE = { name: 'Test Friend', country: 'Nigeria' };
@@ -69,7 +70,7 @@ export function makeNewsletterRouter({ page, NAV }) {
 <div class=row><div><label>Skip people with tag</label><input name=xtag value="${esc(f.xtag)}" placeholder="optional"></div>
 <div><label>Where they came from</label><select name=source style="width:100%;padding:12px;margin:6px 0 12px">${Object.entries(SOURCES).map(([k, v]) => `<option value="${k}" ${f.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>`;
   const sendFields = () => `<div class=row><div><label>Send to the first N only (optional, for sending in stages)</label><input name=limit type=number min=1 placeholder="e.g. 500"></div>
-<div><label>Send at (optional, ${esc(E.TIMEZONE || 'Africa/Lagos')} time)</label><input name=send_at type=datetime-local></div></div>`;
+<div><label>Send at (optional, each reader's own time)</label><input name=send_at type=datetime-local></div></div>`;
 
   get('/', async (req, res) => {
     const { rows } = await q('SELECT * FROM newsletters ORDER BY coalesce(first_send_at, updated_at) DESC, id DESC LIMIT 200');
@@ -203,7 +204,7 @@ ${s.waiting ? `<form method=post action=/admin/newsletters/${n.id}/cancel onsubm
     const hid = ['country', 'tag', 'xtag', 'source', 'limit', 'send_at'].map(k => `<input type=hidden name=${k} value="${esc(req.body[k] || '')}">`).join('');
     res.send(view(req, `<h2>Ready to send?</h2><div class=card>
 <p>Subject: <b>${esc(n.status === 'draft' ? req.body.subject : n.subject)}</b></p><p>Goes to: <b>${count}</b> ${count === 1 ? 'person' : 'people'} (${esc(describe(f))})${lim && +c.n > lim ? `. ${+c.n - lim} more can get it later.` : ''}</p>
-<p>When: <b>${req.body.send_at ? esc(req.body.send_at.replace('T', ' ')) + ' (' + esc(E.TIMEZONE || 'Africa/Lagos') + ')' : 'now'}</b>. The emails go out at a safe pace within your sending limits.</p>
+<p>When: <b>${req.body.send_at ? esc(req.body.send_at.replace('T', ' ')) + ' in each reader\'s own time zone' : 'now, or from 7am for readers where it is night'}</b>. The emails go out at a safe pace within your sending limits.</p>
 ${n.status === 'draft' ? '' : '<p class=mini>People who already got this newsletter are left out.</p>'}
 ${count ? `<form method=post action=/admin/newsletters/${n.id}/send>${hid}${abBox}<button>Send to ${count} ${count === 1 ? 'person' : 'people'}</button></form>` : '<p><b>Nobody matches.</b> Change who gets it.</p>'}
 <p>${n.status === 'draft' ? `<a href=/admin/newsletters/${n.id}>Back to edit</a>` : `<a href=/admin/newsletters/${n.id}>Back</a>`}</p></div>
@@ -220,11 +221,11 @@ ${n.status === 'draft' ? `<p class=mini>Tip: did you send yourself a test first?
     const r = await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,newsletter_id,preheader,status)
       SELECT id,'broadcast',CASE WHEN rn > $11 AND rn <= 2 * $11 THEN $12::text ELSE $6::text END,$7::text,
         CASE WHEN $11 > 0 AND rn > 2 * $11 THEN start + make_interval(hours => $14) ELSE start END,$1,nullif($13::text,''),CASE WHEN $11 > 0 AND rn > 2 * $11 THEN 'held' ELSE 'queued' END
-      FROM (SELECT y.id, row_number() OVER (ORDER BY random()) rn, COALESCE($9::timestamp AT TIME ZONE $10::text, now()) start FROM (SELECT s.id FROM subscribers s WHERE ${AUDIENCE} ORDER BY s.id LIMIT $8) y) x`,
-      [...params(n.id, f), n.subject, n.body, lim, at, E.TIMEZONE || 'Africa/Lagos', arm, n.subject_b || '', n.preheader || '', HOURS]);
+      FROM (SELECT y.id, row_number() OVER (ORDER BY random()) rn, GREATEST(now(), COALESCE($9::timestamp AT TIME ZONE y.zone, now())) start FROM (SELECT s.id, coalesce(nullif(s.tz,''), $15::jsonb->>lower(trim(s.country)), $10::text) zone FROM subscribers s WHERE ${AUDIENCE} ORDER BY s.id LIMIT $8) y) x`,
+      [...params(n.id, f), n.subject, n.body, lim, at, E.TIMEZONE || 'Africa/Lagos', arm, n.subject_b || '', n.preheader || '', HOURS, JSON.stringify(BY_NAME)]);
     if (r.rowCount && split) await q(`UPDATE newsletters SET ab=jsonb_build_object('a',$2::text,'b',$3::text,'arm',$4::int,'decide_at',(SELECT max(scheduled_at) FROM email_queue WHERE newsletter_id=$1 AND status='held')) WHERE id=$1`, [n.id, n.subject, n.subject_b, arm]);
     if (r.rowCount) await q(`UPDATE newsletters SET status='sent', filters=$2, first_send_at=coalesce(first_send_at, now()) WHERE id=$1`, [n.id, JSON.stringify(f)]);
-    back(res, n.id, r.rowCount ? `${r.rowCount} ${r.rowCount === 1 ? 'email' : 'emails'} queued${at ? ' for ' + at.replace('T', ' ') : ''}${split ? `, with a subject test: ${arm} get each subject first, the other ${r.rowCount - 2 * arm} get the winner 4 hours later` : ''}. The text is now locked. To send something similar, use "Copy into a new draft".` : 'Nobody new matched, so nothing was queued.');
+    back(res, n.id, r.rowCount ? `${r.rowCount} ${r.rowCount === 1 ? 'email' : 'emails'} queued${at ? ' for ' + at.replace('T', ' ') + ' in each reader\'s own time zone' : ''}${split ? `, with a subject test: ${arm} get each subject first, the other ${r.rowCount - 2 * arm} get the winner 4 hours later` : ''}. The text is now locked. To send something similar, use "Copy into a new draft".` : 'Nobody new matched, so nothing was queued.');
   });
 
   post('/:id/cancel', async (req, res) => {

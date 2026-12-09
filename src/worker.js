@@ -33,9 +33,9 @@ async function tick() {
   // Someone who already bought gets the buyer version of a sales email when there is one, otherwise it is skipped.
   for (const j of rows) if (j.bought && j.kind === 'drip' && String(j.buyer_body || '').trim()) { j.bought = false; j.subject = j.buyer_subject || j.subject; j.html = j.buyer_body; }
   const hold = new Set();
-  // Follow-ups and reminders go out only in daytime where the person lives (sendtime.js). At night they wait until morning.
+  // Follow-ups, reminders and newsletters go out only in daytime where the person lives (sendtime.js). At night they wait until morning.
   const win = sendWindow(), now = new Date();
-  for (const j of rows) if (j.kind === 'drip' || j.kind === 'reminder') {
+  for (const j of rows) if (j.kind === 'drip' || j.kind === 'reminder' || j.kind === 'broadcast') {
     const later = nextDaytime(now, zoneFor(j), win, (j.subscriber_id * 7) % 45);
     if (later) { hold.add(j.id); await q(`UPDATE email_queue SET status='queued', scheduled_at=$2 WHERE id=$1`, [j.id, later]); }
   }

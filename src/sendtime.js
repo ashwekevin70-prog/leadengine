@@ -14,7 +14,7 @@ const ZONES = { NG: 'Africa/Lagos', GH: 'Africa/Accra', KE: 'Africa/Nairobi', ZA
   SG: 'Asia/Singapore', CN: 'Asia/Shanghai', HK: 'Asia/Hong_Kong', KR: 'Asia/Seoul', JP: 'Asia/Tokyo', AE: 'Asia/Dubai', SA: 'Asia/Riyadh', QA: 'Asia/Qatar', KW: 'Asia/Kuwait',
   IL: 'Asia/Jerusalem', TR: 'Europe/Istanbul', AU: 'Australia/Sydney', NZ: 'Pacific/Auckland', FJ: 'Pacific/Fiji', PG: 'Pacific/Port_Moresby' };
 const names = new Intl.DisplayNames(['en'], { type: 'region' });
-const BY_NAME = Object.fromEntries(Object.entries(ZONES).map(([c, z]) => [names.of(c).toLowerCase(), z]));
+export const BY_NAME = Object.fromEntries(Object.entries(ZONES).map(([c, z]) => [names.of(c).toLowerCase(), z]));
 Object.assign(BY_NAME, { usa: ZONES.US, 'united states of america': ZONES.US, america: ZONES.US, uk: ZONES.GB, england: ZONES.GB, scotland: ZONES.GB, wales: ZONES.GB, 'great britain': ZONES.GB, 'south korea': ZONES.KR, drc: ZONES.CD });
 
 export const validZone = z => { if (!z || typeof z !== 'string' || z.length > 60) return false; try { new Intl.DateTimeFormat('en', { timeZone: z }); return true; } catch { return false; } };
