@@ -35,3 +35,24 @@ export async function refreshLibrary(pool) {
   }
   return n;
 }
+
+// One-time review fixes (src/sequence-fixes.js). Matches each email by subject, day and exact text, so an email
+// changed in the admin since the review is never touched. Emails waiting in the queue for it get the new
+// subject, text and day too. Returns how many emails were fixed.
+import { FIXES_2026_12 } from './sequence-fixes.js';
+const norm = t => String(t).replace(/\r/g, '').split('\n').map(l => l.trimEnd()).join('\n').trim();
+export async function applyReviewFixes(pool) {
+  let n = 0;
+  const { rows } = await pool.query('SELECT id, day_offset, subject, body FROM sequence_steps');
+  for (const f of FIXES_2026_12) {
+    const hit = rows.filter(r => r.day_offset === f.day && r.subject.trim() === f.subject && norm(r.body) === norm(f.before));
+    for (const r of hit) {
+      const t = f.to;
+      await pool.query('UPDATE sequence_steps SET day_offset=$2, subject=$3, body=$4, skip_tag=$5 WHERE id=$1', [r.id, t.day, t.subject, t.body, t.skip_tag]);
+      await pool.query(`UPDATE email_queue e SET subject=$2, html=$3, scheduled_at=s.confirmed_at+make_interval(days=>$4)
+        FROM subscribers s WHERE e.subscriber_id=s.id AND e.step_id=$1 AND e.status='queued'`, [r.id, t.subject, t.body, t.day]);
+      n++;
+    }
+  }
+  return n;
+}
