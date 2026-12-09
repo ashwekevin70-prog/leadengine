@@ -21,13 +21,13 @@ Always tell a new buyer to read this first.
 | Folder | Items |
 |---|---|
 | Annual Planning & Evaluation Forms | 3 |
-| Church Structure and Systems | 23 |
+| Church Structure and Systems | 24 |
 | Event and Service Forms | 4 |
 | Finance & Treasury Forms | 7 |
 | Membership Assimilation Forms | 7 |
 | Templates and Forms | 32 |
 
-## Church Structure and Systems folder (23 files)
+## Church Structure and Systems folder (24 files)
 
 1. 23 Signs Your Church Structure or System Is Broken (the free manual, also in the bundle)
 2. 24 Non-Negotiables for a Healthy and Well-Structured Church System
@@ -49,14 +49,10 @@ Always tell a new buyer to read this first.
 18. How Weak Church Systems Drain and Kill Pastors
 19. Standard Operating Procedures (SOP) Manual
 20. The Complete Church Organogram
-21. The Marriage & Family System Manual
-22. The Church Board: Governance, Accountability and Pastoral Freedom (title cut off on screen, ends "Ma...", probably "Manual")
-23. What to Put in Place Before You Pray for Church Growth
-
-## Also in the bundle
-
-- **The Local Church Finance**: a book on Church finance. (Folder not confirmed. It is not in Church
-  Structure and Systems; possibly Finance & Treasury Forms.)
+21. The Local Church Finance Manual (added December 2026)
+22. The Marriage & Family System Manual
+23. The Church Board: Governance, Accountability and Pastoral Freedom (title cut off on screen, ends "Ma...", probably "Manual")
+24. What to Put in Place Before You Pray for Church Growth
 
 ## What the sales copy calls things, and which files they are
 
@@ -69,7 +65,7 @@ Always tell a new buyer to read this first.
 | Follow-up and discipleship manual | Follow Up System for New Converts Discipleship, plus the Membership Assimilation Forms folder |
 | Checklists for every department | Full Church Department Checklist Package |
 | Templates (the sales copy says "over 28") | Templates and Forms folder (32 items), plus the other forms folders |
-| Finance | The Local Church Finance, Finance & Treasury Forms folder |
+| Finance | The Local Church Finance Manual (Church Structure and Systems folder), Finance & Treasury Forms folder |
 | Job descriptions | Church Worker Job Description Manual |
 | Annual ministry calendar | How to Prepare a Yearly Calendar for Your Church, Annual Planning & Evaluation Forms folder |
 | Marriage and family | The Marriage & Family System Manual |
