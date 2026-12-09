@@ -95,3 +95,14 @@ export async function addBuyerVersions(pool) {
     WHERE lower(trim(subject))=lower(trim($1)) AND coalesce(trim(buyer_body),'')=''`, [s.subject, s.buyer_subject || null, s.buyer_body])).rowCount;
   return n;
 }
+
+// Bring unedited buyer versions up to the current wording (BUYER_OLD holds fingerprints of earlier wording).
+import { BUYER_OLD } from './sequence-v2.js';
+export async function refreshBuyerVersions(pool) {
+  let n = 0;
+  for (const s of STEPS_V2) {
+    const old = BUYER_OLD[s.day]; if (!old || !s.buyer_body) continue;
+    n += (await pool.query('UPDATE sequence_steps SET buyer_body=$1 WHERE md5(buyer_body)=ANY($2) AND lower(trim(subject))=lower(trim($3))', [s.buyer_body, old, s.subject])).rowCount;
+  }
+  return n;
+}
