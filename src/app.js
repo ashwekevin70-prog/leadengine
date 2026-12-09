@@ -305,7 +305,7 @@ ${isNew ? '<div class=c><input type=checkbox name=backfill style="width:auto"><s
   const days = rows.map(s => s.day_offset).join(', ');
   const library = lib.length ? `<h3>Ready-made emails you can add</h3><p style="font:14px Arial">Written for this sequence and signed as Kevin Ashwe, The School of the Local Church. Tap a title to read it, then "Add this email". You can change its day and text afterwards, like any other email. Your emails now go out on days: <b>${esc(days || 'none yet')}</b>.</p>
 ${lib.map(s => `<form method=post action="/admin/sequence/library/${s.i}" style="margin:10px 0"><details><summary style="font:600 15px Arial;cursor:pointer">Day ${s.day}: ${esc(s.subject)}</summary><div style="white-space:pre-wrap;font:15px/1.5 Arial;margin:10px 0;padding:10px;background:#f6f3ec;border-radius:8px">${esc(s.body)}</div></details>${rows.some(r => r.day_offset === s.day) ? `<p style="font:14px Arial;color:#8a5a00;margin:6px 0">You already have an email on day ${s.day} ("${esc(rows.find(r => r.day_offset === s.day).subject)}"). After adding this one, change the day of one of them so they do not arrive together.${s.day === 15 ? ' In the new plan, your day 15 email moves to day 18.' : ''}</p>` : ''}<button style="margin-top:8px">Add this email (day ${s.day})</button></form>`).join('')}<hr>` : '';
-  r.send(page(`${NAV}<h2>Drip sequence</h2>${note('page')}${reminderBox}<h3>Follow-up emails after confirmation</h3><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr><div id=library style="scroll-margin-top:12px">${note('top')}</div>${library}${form({}, true)}`, 'Sequence'));
+  r.send(page(`${NAV}<h2>Drip sequence</h2>${note('page')}${reminderBox}<h3>Follow-up emails after confirmation</h3><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr><div id=library style="scroll-margin-top:12px">${note('top')}</div>${library}${form({}, true)}<script>document.addEventListener('click',async e=>{const b=e.target.closest('button[formaction$="/test"]');if(!b)return;e.preventDefault();const f=b.form;let o=b.nextElementSibling;if(!o||!o.classList.contains('tmsg')){o=document.createElement('p');o.className='tmsg';o.setAttribute('role','status');o.style.cssText='font:600 15px Arial;border-radius:8px;padding:10px 12px;margin:8px 0';b.after(o);}const t=b.textContent;b.disabled=true;b.textContent='Sending test...';o.style.display='none';try{const r=await fetch(b.formAction,{method:'POST',headers:{'x-test':'1'},body:new URLSearchParams(new FormData(f))});const j=await r.json();o.textContent=j.m;o.style.background=/could not/.test(j.m)?'#fbe9e7':'#e6f2e6';o.style.color=/could not/.test(j.m)?'#8a1c12':'#1d4d1d';}catch{o.textContent='The test could not be sent. Check your connection and try again.';o.style.background='#fbe9e7';o.style.color='#8a1c12';}o.style.display='block';b.disabled=false;b.textContent=t;});</script>`, 'Sequence'));
 });
 app.post('/admin/reminder', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
   const v = await saveReminder(req.body);
@@ -314,12 +314,12 @@ app.post('/admin/reminder', admin, express.urlencoded({ extended: false, limit: 
 app.post('/admin/reminder/test', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
   const fake = { name: 'Test Friend', country: 'Nigeria' }, magnet = E.LEAD_MAGNET_NAME;
   try { await send(E.REPLY_TO, '[TEST] ' + merge(reminderSubject(req.body.subject || '', magnet), fake), merge(reminderHtml({ body: req.body.body || '', token: '00000000-0000-0000-0000-000000000000', site: SITE, magnet }), fake), '00000000-0000-0000-0000-000000000000'); }
-  catch (e) { return back(res, 'The test could not be sent: ' + e.message + ' Check your Amazon SES settings in .env.', 'reminder'); }
-  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text in the form, saved or not. (The confirm button in a test goes to an "Invalid link" page.)', 'reminder');
+  catch (e) { return back(res, 'The test could not be sent: ' + String(e.message).replace(/\.?$/, '.') + ' Check your Amazon SES settings in .env.', 'reminder'); }
+  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text in the form. Your changes are still there; tap Save reminder to keep them. (The confirm button in a test goes to an "Invalid link" page.)', 'reminder');
 });
 // After a save, go back to the same place on the sequence page and show the message there.
 // A redirect (not a new page) also means refreshing never saves or sends twice.
-const back = (res, m, at = 'page') => res.redirect(303, `/admin/sequence?m=${encodeURIComponent(m)}&at=${encodeURIComponent(at)}#${encodeURIComponent(at === 'page' || at === 'top' ? (at === 'top' ? 'library' : 'reminder') : at)}`);
+const back = (res, m, at = 'page') => res.req.get('x-test') ? res.json({ m }) : res.redirect(303, `/admin/sequence?m=${encodeURIComponent(m)}&at=${encodeURIComponent(at)}#${encodeURIComponent(at === 'page' || at === 'top' ? (at === 'top' ? 'library' : 'reminder') : at)}`);
 // Add one ready-made email from the library. People already subscribed get it only if its day is still ahead of them.
 app.post('/admin/sequence/library/:i', admin, urlenc, async (req, res) => {
   const s = STEPS_V2[+req.params.i]; if (!s || !s.isNew) return back(res, 'That email was not found.', 'top');
@@ -351,8 +351,9 @@ app.post('/admin/sequence/:id/delete', admin, urlenc, async (req, res) => {
 });
 app.post('/admin/sequence/:id/test', admin, urlenc, async (req, res) => {
   const { subject, body } = req.body, fake = { name: 'Test Friend', country: 'Nigeria' };
-  await send(E.REPLY_TO, '[TEST] ' + merge(subject, fake), merge(toHtml(body), fake), '00000000-0000-0000-0000-000000000000');
-  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text currently in the form, saved or not.', 'step-' + req.params.id);
+  try { await send(E.REPLY_TO, '[TEST] ' + merge(subject, fake), merge(toHtml(body), fake), '00000000-0000-0000-0000-000000000000'); }
+  catch (e) { return back(res, 'The test could not be sent: ' + String(e.message).replace(/\.?$/, '.') + ' Check your Amazon SES settings in .env.', 'step-' + req.params.id); }
+  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text in the form. Your changes are still there; tap Save changes to keep them.', 'step-' + req.params.id);
 });
 app.get('/admin/export.:f', admin, async (req, res) => {
   const { rows } = await q('SELECT name,email,country,status,created_at,confirmed_at FROM subscribers ORDER BY id');
