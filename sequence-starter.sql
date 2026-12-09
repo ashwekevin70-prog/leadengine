@@ -1,10 +1,26 @@
--- Follow-up emails for the "23 Signs Your Church Structure or System Is Broken" manual.
--- Review and edit before launch (also editable in Admin > Drip sequence).
+-- Follow-up emails for the "23 Signs Your Church Structure or System Is Broken" manual (version 2: 11 emails over 30 days).
+-- Edit them in Admin > Drip sequence. The same emails are in src/sequence-v2.js.
 -- Run BEFORE you have subscribers waiting, because it replaces the existing steps:  psql $DATABASE_URL -f sequence-starter.sql
--- Plain text is fine. Web addresses become links by themselves.
+-- Emails with a skip tag sell the bundle, so people who already bought it (tag bought-church-structure-bundle) do not get them.
 DELETE FROM sequence_steps;
-INSERT INTO sequence_steps(day_offset,subject,body) VALUES
-(2,'{{FirstName}}, start with sign number 1',$$Beloved {{FirstName}},
+INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES
+(1,'{{FirstName}}, one quick thing',$$Beloved {{FirstName}},
+
+Your copy of 23 Signs Your Church Structure or System Is Broken is in the email I sent yesterday.
+
+One quick favour. Please hit reply and type one word: "Received".
+
+That helps us know you got the manual and we can progress on other ways we can help you fix your structure and system.
+
+I'll be waiting for your response.
+
+If you cannot find yesterday's email, look in Promotions or Spam. If it is there, move it to your main inbox.
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,NULL),
+
+(3,'{{FirstName}}, start with sign number 1',$$Beloved {{FirstName}},
 
 Have you opened your copy of 23 Signs Your Church Structure or System Is Broken?
 
@@ -19,7 +35,8 @@ As I say in the introduction, use the manual as a mirror. Not to judge yourself 
 Reply and tell me what you found. I read every reply.
 
 Blessings,
-Kevin Ashwe$$),
+Kevin Ashwe
+The School of the Local Church$$,NULL),
 
 (5,'What Bishop Felix found in his church',$$Beloved {{FirstName}},
 
@@ -34,7 +51,8 @@ That is exactly what the 23 signs are for. They are not there to discourage you.
 Go through the list this week and tick every sign you see in your church. You may find more than you expected. That is fine. Every pastor I know has found some.
 
 Blessings,
-Kevin$$),
+Kevin Ashwe
+The School of the Local Church$$,NULL),
 
 (8,'Fix three signs, not twenty-three',$$Beloved {{FirstName}},
 
@@ -53,7 +71,30 @@ A church grows when its work is shared by a trained team, not carried by one per
 Which three did you choose? Hit reply and tell me.
 
 Blessings,
-Kevin$$),
+Kevin Ashwe
+The School of the Local Church$$,NULL),
+
+(10,'Why "Ask Pastor" is a warning sign',$$Beloved {{FirstName}},
+
+In many churches, every question ends the same way: "Ask Pastor."
+
+Who leads the ushers on Sunday? Ask Pastor. Where do we keep the visitor cards? Ask Pastor. Can we buy new chairs? Ask Pastor.
+
+It feels like faithfulness. But it is a warning sign. When everything passes through one person, the church can only grow as far as that person can stretch. And that person gets tired.
+
+The answer is not to work harder. The answer is structure:
+
+- Clear roles, so people know what is theirs to carry.
+- Written processes, so the work does not live only in your head.
+- Trained workers, so you can trust them with it.
+
+That is what sets a church free to grow, and it sets you free to pray, study and lead.
+
+In my next email I will show you the tools I use to put this structure in place, so you do not have to build it from nothing.
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,NULL),
 
 (12,'The tools to fix what you found',$$Beloved {{FirstName}},
 
@@ -77,9 +118,33 @@ https://kevinashwe.selar.com/016120o510
 If the materials do not add value to your ministry after you apply them, you can ask for a refund.
 
 Blessings,
-Kevin$$),
+Kevin Ashwe
+The School of the Local Church$$,'bought-church-structure-bundle'),
 
-(15,'Can I ask you something, {{FirstName}}?',$$Beloved {{FirstName}},
+(15,'Questions pastors ask me about the bundle',$$Beloved {{FirstName}},
+
+When I share the Efficient Church Structure and System Bundle, pastors often ask me the same questions. Here are my honest answers.
+
+"My church is small. Is this for me?"
+Yes. The best time to put structure in place is before the church grows, not after. Take what fits your church now and add the rest as you grow.
+
+"I am not in Nigeria. Will it work for us?"
+Ministries in many countries use it. Pst Caleb wrote to me from Ireland. Apostle Thabo wrote from South Africa. Church structure problems look the same everywhere.
+
+"What if it does not help us?"
+If the materials do not add value to your ministry after you apply them, you can ask for a refund.
+
+"I have another question."
+Message us on WhatsApp: +2348062226124. A real person will answer.
+
+You can see everything inside the bundle here:
+https://kevinashwe.selar.com/016120o510
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,'bought-church-structure-bundle'),
+
+(18,'I''ve been looking for these for years',$$Beloved {{FirstName}},
 
 Apostle Thabo Tukela from South Africa wrote to me:
 
@@ -90,11 +155,62 @@ Maybe you have been searching too. If so, you do not need to keep building every
 The Efficient Church Structure and System Bundle gives you the roles, systems and training materials in one place, ready to use with your team:
 https://kevinashwe.selar.com/016120o510
 
-Questions about the bundle? Message us on WhatsApp: +2348062226124.
-
-And if now is not the right time, that is fine. Just reply and tell me your biggest church challenge right now. I will point you to the most helpful thing I have.
+This is the last time I will write about the bundle for a while. From here on, my emails are about helping you build.
 
 Blessings,
-Kevin$$);
--- The last two emails sell the bundle, so people who already bought THE BUNDLE do not get them (they still get everything else).
-UPDATE sequence_steps SET skip_tag='bought-church-structure-bundle' WHERE body ILIKE '%selar.com/016120o510%';
+Kevin Ashwe
+The School of the Local Church$$,'bought-church-structure-bundle'),
+
+(22,'{{FirstName}}, what is your biggest challenge?',$$Beloved {{FirstName}},
+
+I would like to know you better.
+
+What is the biggest challenge in your church right now? Not the polite answer. The real one.
+
+Is it workers who do not stay? Visitors who do not come back? Money? Leaders who do not agree? Doing everything yourself?
+
+Hit reply and tell me in a sentence or two. I read every reply, and I will point you to the most helpful thing I have for it.
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,NULL),
+
+(26,'Write it down this week',$$Beloved {{FirstName}},
+
+Remember sign 14 in the manual: "Nothing in the Church Is Documented."
+
+Here is one small step you can take this week.
+
+Choose one task that happens every Sunday. It might be welcoming visitors, counting the offering or preparing the altar.
+
+Then write down:
+
+1. What the task is for.
+2. Who does it.
+3. The steps, in order.
+4. What "done well" looks like.
+
+Keep it to one page. Then give it to the person who does that task and ask: "Is anything missing?"
+
+You have just written your first standard operating procedure. Do one each week, and in a few months your church will run on paper, not on memory.
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,NULL),
+
+(30,'What comes next from me',$$Beloved {{FirstName}},
+
+It has been a month since you downloaded the 23 signs. Thank you for reading my emails.
+
+From now on, I will write to you from time to time with practical help on church structure, systems and leadership. Short letters you can use the same week.
+
+Two small requests:
+
+1. If my letters are helping you, forward this one to a pastor or leader who needs it. They can get their own free copy of the manual here: https://join.kevinashwe.com
+2. If you ever want to stop receiving my emails, the unsubscribe link is at the bottom of every one. No hard feelings.
+
+Keep building. Your church is worth it.
+
+Blessings,
+Kevin Ashwe
+The School of the Local Church$$,NULL);

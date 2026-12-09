@@ -1,0 +1,24 @@
+// Runs with every database update (src/migrate.js). Replaces the original 5 follow-up emails with version 2,
+// but only if the server still has exactly the original 5, unedited. Anything you changed in Admin > Drip sequence is left alone.
+import crypto from 'node:crypto';
+import { ORIGINAL_FINGERPRINTS, STEPS_V2 } from './sequence-v2.js';
+const md5 = s => crypto.createHash('md5').update(s).digest('hex');
+export const isOriginal = rows => rows.length >= 3 && rows.length <= 6 && rows.every(r => ORIGINAL_FINGERPRINTS.includes(md5(r.body)));
+export async function upgradeSequence(pool) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rows } = await c.query('SELECT id, day_offset, subject, body FROM sequence_steps ORDER BY id FOR UPDATE');
+    if (!isOriginal(rows)) { await c.query('ROLLBACK'); return 0; }
+    const oldIds = rows.map(r => r.id);
+    // Emails still waiting from the old steps are replaced. Emails already sent stay as they are.
+    await c.query(`DELETE FROM email_queue WHERE status='queued' AND kind='drip' AND step_id = ANY($1)`, [oldIds]);
+    await c.query('DELETE FROM sequence_steps WHERE id = ANY($1)', [oldIds]);
+    for (const s of STEPS_V2) await c.query('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES($1,$2,$3,$4)', [s.day, s.subject, s.body, s.skip_tag]);
+    // People in the middle of the old sequence get the new emails whose day has not come yet. Nothing is sent twice or late.
+    await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id)
+      SELECT sb.id,'drip',st.subject,st.body,sb.confirmed_at+make_interval(days=>st.day_offset),st.id FROM subscribers sb CROSS JOIN sequence_steps st
+      WHERE sb.status='subscribed' AND sb.confirmed_at IS NOT NULL AND sb.confirmed_at+make_interval(days=>st.day_offset) > now()`);
+    await c.query('COMMIT'); return STEPS_V2.length;
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}

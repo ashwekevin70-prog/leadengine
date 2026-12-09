@@ -48,5 +48,14 @@ test('rewrite mode keeps the points and asks for Kevin\'s voice', async () => {
 test('every built-in email greets with Beloved', async () => {
   const fs = await import('node:fs');
   for (const f of ['sequence-starter.sql', 'schema.sql', 'src/reminder.js', 'src/app.js']) assert.ok(!/Hi \{\{FirstName|<p>Hi \$\{/.test(fs.readFileSync(f, 'utf8')), f);
-  assert.equal((fs.readFileSync('sequence-starter.sql', 'utf8').match(/\$\$Beloved \{\{FirstName\}\},/g) || []).length, 5);
+  assert.equal((fs.readFileSync('sequence-starter.sql', 'utf8').match(/\$\$Beloved \{\{FirstName\}\},/g) || []).length, 11);
+});
+test('follow-up emails v2: signed, no dashes, bundle emails skip buyers, upgrade only replaces unedited originals', async () => {
+  const { STEPS_V2, ORIGINAL_FINGERPRINTS } = await import('../src/sequence-v2.js'), { isOriginal } = await import('../src/sequence-upgrade.js');
+  assert.equal(STEPS_V2.length, 11);
+  for (const s of STEPS_V2) { assert.match(s.body, /^Beloved \{\{FirstName\}\},/); assert.match(s.body, /Blessings,\nKevin Ashwe\nThe School of the Local Church$/); assert.doesNotMatch(s.body + s.subject, /[–—]/); }
+  assert.deepEqual(STEPS_V2.filter(s => /selar\.com/.test(s.body)).map(s => s.day), STEPS_V2.filter(s => s.skip_tag === 'bought-church-structure-bundle').map(s => s.day));
+  assert.ok(ORIGINAL_FINGERPRINTS.length >= 5);
+  assert.equal(isOriginal([{ body: 'my own edited email' }, { body: 'x' }, { body: 'y' }]), false);
+  assert.equal(isOriginal(STEPS_V2.map(s => ({ body: s.body }))), false); // version 2 itself is never replaced again
 });

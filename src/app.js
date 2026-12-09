@@ -24,6 +24,7 @@ import { blockedSet, trackingBlocked } from './ads/util.js';
 import path from 'node:path';
 import fs from 'node:fs';
 import { listBackups, backupStatus, backupPath, backupText } from './backups.js';
+import { STEPS_V2 } from './sequence-v2.js';
 import { startWatchdog } from './ads/watchdog.js';
 import { makeBlog, seedBlogPosts } from './blog.js';
 const app = express(), E = process.env, validator = new SnsValidator();
@@ -288,16 +289,21 @@ app.get('/admin/sequence', admin, async (_, r) => {
 <div class=c><input type=checkbox name=on value=1 ${R.on ? 'checked' : ''} style="width:auto"><span>Send the reminder</span></div>
 <label>Send it this many hours after signup (${REMIND.minHours} to ${REMIND.maxHours})</label><input name=hours type=number min=${REMIND.minHours} max=${REMIND.maxHours} value="${R.hours}" required>
 <label>Subject</label><input name=subject value="${esc(R.subject)}" maxlength=200 required>
-<label>Text (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Magnet}}). The confirm button and a "did not sign up? ignore this" line are always added below it.</label><textarea name=body rows=7 style="width:100%" required>${esc(R.body)}</textarea>
+<label>Text (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Magnet}}). The confirm button and a "did not sign up? ignore this" line are always added below it.</label><textarea name=body rows=18 style="width:100%;font:16px/1.5 Arial,sans-serif;padding:10px;box-sizing:border-box" required>${esc(R.body)}</textarea>
 <button>Save reminder</button><button formaction=/admin/reminder/test style="background:#666;margin-top:8px">Send test to ${esc(E.REPLY_TO)}</button></form>`;
   const { rows } = await q(`SELECT s.*, (SELECT count(*) FROM email_queue e WHERE e.step_id=s.id AND e.status='queued') pending FROM sequence_steps s ORDER BY day_offset, id`);
   const form = (s, isNew) => `<form method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0"><b>${isNew ? 'Add a new email' : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>
 <label>Send this many days after confirmation</label><input name=day_offset type=number min=0 value="${isNew ? 7 : s.day_offset}" required><label>Subject</label><input name=subject value="${esc(isNew ? '' : s.subject)}" required>
-<label>Body (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea name=body rows=7 style="width:100%" required>${esc(isNew ? '' : s.body)}</textarea>
+<label>Body (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea name=body rows=18 style="width:100%;font:16px/1.5 Arial,sans-serif;padding:10px;box-sizing:border-box" required>${esc(isNew ? '' : s.body)}</textarea>
 <label>If this email sells a product: skip people who already bought it (their tag, e.g. bought-church-structure-bundle). Leave empty to send to everyone.</label><input name=skip_tag value="${esc(s.skip_tag || '')}" maxlength=80>
 ${isNew ? '<div class=c><input type=checkbox name=backfill style="width:auto"><span>Also schedule it for people already subscribed</span></div><button>Add email</button>'
   : '<button>Save changes</button><button formaction="/admin/sequence/' + s.id + '/test" style="background:#666;margin-top:8px">Send test to ' + esc(E.REPLY_TO) + '</button><button formaction="/admin/sequence/' + s.id + '/delete" style="background:#a33;margin-top:8px" onclick="return confirm(\'Delete this email and cancel its pending sends?\')">Delete</button>'}</form>`;
-  r.send(page(`${NAV}<h2>Drip sequence</h2>${reminderBox}<h3>Follow-up emails after confirmation</h3><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr>${form({}, true)}`, 'Sequence'));
+  const have = new Set(rows.map(s => s.subject.trim().toLowerCase()));
+  const lib = STEPS_V2.map((s, i) => ({ ...s, i })).filter(s => s.isNew && !have.has(s.subject.trim().toLowerCase()));
+  const days = rows.map(s => s.day_offset).join(', ');
+  const library = lib.length ? `<h3>Ready-made emails you can add</h3><p style="font:14px Arial">Written for this sequence and signed as Kevin Ashwe, The School of the Local Church. Tap a title to read it, then "Add this email". You can change its day and text afterwards, like any other email. Your emails now go out on days: <b>${esc(days || 'none yet')}</b>.</p>
+${lib.map(s => `<form method=post action="/admin/sequence/library/${s.i}" style="margin:10px 0"><details><summary style="font:600 15px Arial;cursor:pointer">Day ${s.day}: ${esc(s.subject)}</summary><div style="white-space:pre-wrap;font:15px/1.5 Arial;margin:10px 0;padding:10px;background:#f6f3ec;border-radius:8px">${esc(s.body)}</div></details>${rows.some(r => r.day_offset === s.day) ? `<p style="font:14px Arial;color:#8a5a00;margin:6px 0">You already have an email on day ${s.day} ("${esc(rows.find(r => r.day_offset === s.day).subject)}"). After adding this one, change the day of one of them so they do not arrive together.${s.day === 15 ? ' In the new plan, your day 15 email moves to day 18.' : ''}</p>` : ''}<button style="margin-top:8px">Add this email (day ${s.day})</button></form>`).join('')}<hr>` : '';
+  r.send(page(`${NAV}<h2>Drip sequence</h2>${reminderBox}<h3>Follow-up emails after confirmation</h3><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr>${library}${form({}, true)}`, 'Sequence'));
 });
 app.post('/admin/reminder', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
   const v = await saveReminder(req.body);
@@ -310,6 +316,16 @@ app.post('/admin/reminder/test', admin, express.urlencoded({ extended: false, li
   back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text in the form, saved or not. (The confirm button in a test goes to an "Invalid link" page.)');
 });
 const back = (res, m) => res.send(page(`${NAV}<p>${esc(m)}</p><p><a href=/admin/sequence>Back to sequence</a></p>`, 'Sequence'));
+// Add one ready-made email from the library. People already subscribed get it only if its day is still ahead of them.
+app.post('/admin/sequence/library/:i', admin, urlenc, async (req, res) => {
+  const s = STEPS_V2[+req.params.i]; if (!s || !s.isNew) return back(res, 'That email was not found.');
+  const { rows: [dup] } = await q('SELECT id FROM sequence_steps WHERE lower(trim(subject))=lower(trim($1))', [s.subject]);
+  if (dup) return back(res, `"${s.subject}" is already in your sequence.`);
+  const { rows: [st] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES($1,$2,$3,$4) RETURNING id', [s.day, s.subject, s.body, s.skip_tag]);
+  const n = (await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT id,'drip',$2,$3,confirmed_at+make_interval(days=>$4),$1 FROM subscribers
+    WHERE status='subscribed' AND confirmed_at IS NOT NULL AND confirmed_at+make_interval(days=>$4) > now()`, [st.id, s.subject, s.body, s.day])).rowCount;
+  back(res, `Added "${s.subject}" on day ${s.day}.${n ? ` ${n} people already in the sequence will get it when they reach that day.` : ''} You can change its day or text on the sequence page.`);
+});
 app.post('/admin/sequence/new', admin, urlenc, async (req, res) => {
   const { day_offset, subject, body, backfill } = req.body, d = Math.max(0, parseInt(day_offset) || 0);
   const { rows: [s] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES($1,$2,$3,$4) RETURNING id', [d, subject, body, String(req.body.skip_tag || '').trim().toLowerCase().slice(0, 80) || null]);

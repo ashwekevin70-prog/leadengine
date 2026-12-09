@@ -1,0 +1,111 @@
+// The follow-up emails sent after someone confirms (version 2, December 2026: 11 emails over 30 days).
+// Used to set up a new server, and to replace the original 5 emails on a server where they were never edited.
+// After that, edit them in Admin > Drip sequence. Changing this file does not change emails you have edited there.
+export const BUNDLE_TAG = 'bought-church-structure-bundle';
+export const STEPS_V2 = [
+ {
+  "day": 1,
+  "subject": "{{FirstName}}, one quick thing",
+  "isNew": true,
+  "body": "Beloved {{FirstName}},\n\nYour copy of 23 Signs Your Church Structure or System Is Broken is in the email I sent yesterday.\n\nOne quick favour. Please hit reply and type one word: \"Received\".\n\nThat helps us know you got the manual and we can progress on other ways we can help you fix your structure and system.\n\nI'll be waiting for your response.\n\nIf you cannot find yesterday's email, look in Promotions or Spam. If it is there, move it to your main inbox.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": null
+ },
+ {
+  "day": 3,
+  "subject": "{{FirstName}}, start with sign number 1",
+  "body": "Beloved {{FirstName}},\n\nHave you opened your copy of 23 Signs Your Church Structure or System Is Broken?\n\nIf not, do not try to read it all at once. Start with sign number 1:\n\n\"The church cannot function without you for more than two weeks.\"\n\nBe honest with yourself. If you travelled or fell sick for two weeks, what would stop? Would follow-up stop? Would the leaders still make decisions?\n\nAs I say in the introduction, use the manual as a mirror. Not to judge yourself harshly, but to see clearly. Because what you cannot see, you cannot fix.\n\nReply and tell me what you found. I read every reply.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": null
+ },
+ {
+  "day": 5,
+  "subject": "What Bishop Felix found in his church",
+  "body": "Beloved {{FirstName}},\n\nBishop Felix Young is the General Overseer of Greenfield Ministry in Nigeria. This is what he wrote to me:\n\n\"Your teachings have encouraged me to examine my church structure and identify the skills I lack. With the materials provided, I have been able to improve myself and train my ministers effectively.\"\n\nNotice what he did first. He examined his structure. Then he found what was missing. Then he trained his people.\n\nThat is exactly what the 23 signs are for. They are not there to discourage you. They show you where to start.\n\nGo through the list this week and tick every sign you see in your church. You may find more than you expected. That is fine. Every pastor I know has found some.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": null
+ },
+ {
+  "day": 8,
+  "subject": "Fix three signs, not twenty-three",
+  "body": "Beloved {{FirstName}},\n\nBy now you may have ticked several of the 23 signs. Please do not try to fix them all at once.\n\nHere is a simple way to begin:\n\n1. Choose the three signs that hurt your church the most.\n2. For each one, ask: who, apart from me, could carry this with some training?\n3. Write down how the task should be done, step by step, so it does not live only in your head.\n\nThat third step matters more than it looks. Remember sign 14: \"Nothing in the Church Is Documented.\" When everything lives in the pastor's head, every question ends with \"Ask Pastor.\" \n\nA church grows when its work is shared by a trained team, not carried by one person. Structure is simply how you make that happen.\n\nWhich three did you choose? Hit reply and tell me.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": null
+ },
+ {
+  "day": 10,
+  "subject": "Why \"Ask Pastor\" is a warning sign",
+  "isNew": true,
+  "body": "Beloved {{FirstName}},\n\nIn many churches, every question ends the same way: \"Ask Pastor.\"\n\nWho leads the ushers on Sunday? Ask Pastor. Where do we keep the visitor cards? Ask Pastor. Can we buy new chairs? Ask Pastor.\n\nIt feels like faithfulness. But it is a warning sign. When everything passes through one person, the church can only grow as far as that person can stretch. And that person gets tired.\n\nThe answer is not to work harder. The answer is structure:\n\n- Clear roles, so people know what is theirs to carry.\n- Written processes, so the work does not live only in your head.\n- Trained workers, so you can trust them with it.\n\nThat is what sets a church free to grow, and it sets you free to pray, study and lead.\n\nIn my next email I will show you the tools I use to put this structure in place, so you do not have to build it from nothing.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": null
+ },
+ {
+  "day": 12,
+  "subject": "The tools to fix what you found",
+  "body": "Beloved {{FirstName}},\n\nThe manual shows you what is broken. Fixing it means putting real structure in place: clear roles, job descriptions, written processes and policies, and a way to train your workers.\n\nBuilding all of that from scratch takes years. I know, because I did it.\n\nSo I put everything I use into one bundle: the Efficient Church Structure and System Bundle. It has helped hundreds of ministries, and it is now updated. Inside you get:\n\n- A done-for-you church structure for all departments, from organogram to department functions\n- Standard operating procedures for every department: ushers, choir, media, children, follow-up, finance and more\n- A training manual for your workers and a code of conduct for your leaders\n- A follow-up and discipleship manual to keep the visitors who come\n- Checklists for every department and over 28 ready-to-use templates\n\nPst Caleb from Ireland said it well: \"Some materials can only be fully valued when you have personally experienced the problems they were designed to solve.\"\n\nIf the 23 signs showed you some of those problems, you can get the bundle here:\nhttps://kevinashwe.selar.com/016120o510\n\nIf the materials do not add value to your ministry after you apply them, you can ask for a refund.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": BUNDLE_TAG
+ },
+ {
+  "day": 15,
+  "subject": "Questions pastors ask me about the bundle",
+  "isNew": true,
+  "body": "Beloved {{FirstName}},\n\nWhen I share the Efficient Church Structure and System Bundle, pastors often ask me the same questions. Here are my honest answers.\n\n\"My church is small. Is this for me?\"\nYes. The best time to put structure in place is before the church grows, not after. Take what fits your church now and add the rest as you grow.\n\n\"I am not in Nigeria. Will it work for us?\"\nMinistries in many countries use it. Pst Caleb wrote to me from Ireland. Apostle Thabo wrote from South Africa. Church structure problems look the same everywhere.\n\n\"What if it does not help us?\"\nIf the materials do not add value to your ministry after you apply them, you can ask for a refund.\n\n\"I have another question.\"\nMessage us on WhatsApp: +2348062226124. A real person will answer.\n\nYou can see everything inside the bundle here:\nhttps://kevinashwe.selar.com/016120o510\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": BUNDLE_TAG
+ },
+ {
+  "day": 18,
+  "subject": "I've been looking for these for years",
+  "body": "Beloved {{FirstName}},\n\nApostle Thabo Tukela from South Africa wrote to me:\n\n\"I've been looking for these materials for many years and I never found them until I met you.\"\n\nMaybe you have been searching too. If so, you do not need to keep building everything alone.\n\nThe Efficient Church Structure and System Bundle gives you the roles, systems and training materials in one place, ready to use with your team:\nhttps://kevinashwe.selar.com/016120o510\n\nThis is the last time I will write about the bundle for a while. From here on, my emails are about helping you build.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": BUNDLE_TAG
+ },
+ {
+  "day": 22,
+  "subject": "{{FirstName}}, what is your biggest challenge?",
+  "isNew": true,
+  "body": "Beloved {{FirstName}},\n\nI would like to know you better.\n\nWhat is the biggest challenge in your church right now? Not the polite answer. The real one.\n\nIs it workers who do not stay? Visitors who do not come back? Money? Leaders who do not agree? Doing everything yourself?\n\nHit reply and tell me in a sentence or two. I read every reply, and I will point you to the most helpful thing I have for it.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": null
+ },
+ {
+  "day": 26,
+  "subject": "Write it down this week",
+  "isNew": true,
+  "body": "Beloved {{FirstName}},\n\nRemember sign 14 in the manual: \"Nothing in the Church Is Documented.\"\n\nHere is one small step you can take this week.\n\nChoose one task that happens every Sunday. It might be welcoming visitors, counting the offering or preparing the altar.\n\nThen write down:\n\n1. What the task is for.\n2. Who does it.\n3. The steps, in order.\n4. What \"done well\" looks like.\n\nKeep it to one page. Then give it to the person who does that task and ask: \"Is anything missing?\"\n\nYou have just written your first standard operating procedure. Do one each week, and in a few months your church will run on paper, not on memory.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": null
+ },
+ {
+  "day": 30,
+  "subject": "What comes next from me",
+  "isNew": true,
+  "body": "Beloved {{FirstName}},\n\nIt has been a month since you downloaded the 23 signs. Thank you for reading my emails.\n\nFrom now on, I will write to you from time to time with practical help on church structure, systems and leadership. Short letters you can use the same week.\n\nTwo small requests:\n\n1. If my letters are helping you, forward this one to a pastor or leader who needs it. They can get their own free copy of the manual here: https://join.kevinashwe.com\n2. If you ever want to stop receiving my emails, the unsubscribe link is at the bottom of every one. No hard feelings.\n\nKeep building. Your church is worth it.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "skip_tag": null
+ }
+];
+// Fingerprints of every earlier version of the original follow-up emails (with the old "Hi" greeting and with "Beloved").
+// If every follow-up email on the server matches one of these, none were edited, so they are replaced by version 2.
+// If you changed any of them in the admin, nothing is replaced.
+export const ORIGINAL_FINGERPRINTS = [
+ "072e7d7f2b11201c86813ce3002a3298",
+ "09ca49940c04993ae569cb9c711b8aaf",
+ "0dbbc4f08f7956d558de540d025fc7e5",
+ "1bbaae0ae65ecc4c9525e1d9e0466076",
+ "1c9071e4cd895e825e2e7f71adc8029c",
+ "1f2cada32ee8df95e3888665eff25d39",
+ "209efdae5d8513b9a568b16079d3eb45",
+ "2cb0677e9b38ef8f28a4a074e7315e00",
+ "2e49d89fd156182f67bd722896b3d417",
+ "3f5769cf9ae4cae383d03e4b17deac36",
+ "425b74ae0ccc023746d16dba31dade51",
+ "4ad4880fd083a2eb5d483926a1c6cb5b",
+ "4b93999525d501d84d76d462ab2a3db7",
+ "525ae5de04cecf2791068560771b7c93",
+ "56b299c0b531d7356545b0dd74fb0623",
+ "5bda6157f3d581fa1143b9a5e0bdf1df",
+ "6fb1fb93b24c96a7fea80f4d72452e7d",
+ "75d7fc1c6215cdccb519feffae18a238",
+ "8ee8b333fb64119022678546b6ff7742",
+ "9148802426dd631a131fc354fe610dcb",
+ "9ccc589978eb2d084859530cf617cd61",
+ "a3fe961b9030965f56e6b618eee80921",
+ "b55cd16b9601644894d8dd3a6ac2717d",
+ "b83faee7620d452af777cde079228b69",
+ "c7534d4720aa00ddd00853d51bcc3b2d",
+ "e098465551a9c606369a489bb1e2e457",
+ "eda337d149643077781c155a64ed88e2",
+ "fdb6b0962df5f29c6c59cb42d3e783e5"
+];
