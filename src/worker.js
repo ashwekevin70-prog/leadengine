@@ -3,6 +3,7 @@ import { send, merge, toHtml, getQuota, alertAdmin, sesConfigured } from './mail
 import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
 import { queueReminders, LIMITS as REMIND } from './reminder.js';
+import { planSpacing } from './spacing.js';
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 const RATE = +process.env.SES_RATE || 10;
 let lastAlert = 0, lastFail = 0, br = { t: 0, paused: false };
@@ -22,12 +23,20 @@ async function tick() {
   if (qt) { n = Math.min(RATE, Math.floor(qt.rate), Math.floor(qt.max - qt.sent)); if (n <= 0) return; }
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
-     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader)
+     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader, scheduled_at)
    SELECT j.*, s.email, s.name, s.country, s.token, s.status AS sub_status, s.created_at AS signed_up,
      EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '6 hours')) AS confirm_pending,
-     coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought
+     coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought,
+     (SELECT max(r.sent_at) FROM email_queue r WHERE r.subscriber_id=j.subscriber_id AND r.kind IN ('welcome','drip','broadcast') AND r.sent_at > now()-interval '1 day') AS last_sent
    FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id`, [n]);
-  await Promise.all(rows.map(async j => {
+  // Space out follow-ups: at most one welcome, follow-up or newsletter per person per day (see spacing.js).
+  const hold = new Set();
+  for (const h of planSpacing(rows.filter(j => j.sub_status === 'subscribed' && !j.bought && ['welcome', 'drip', 'broadcast'].includes(j.kind)))) {
+    h.ids.forEach(id => hold.add(id));
+    await q(`UPDATE email_queue SET status='queued', scheduled_at=scheduled_at+($3::timestamptz-$2::timestamptz)
+      WHERE subscriber_id=$1 AND kind='drip' AND scheduled_at>=$2 AND (status='queued' OR id=ANY($4::bigint[]))`, [h.subscriber_id, h.from, h.to, h.ids]);
+  }
+  await Promise.all(rows.filter(j => !hold.has(j.id)).map(async j => {
     // Reminders go only to people still unconfirmed (and not if the signup is very old, e.g. after a long pause).
     // Everything else goes only to confirmed subscribers.
     // A delayed confirmation email (sending was down when they signed up) goes to anyone still unconfirmed within 30 days,

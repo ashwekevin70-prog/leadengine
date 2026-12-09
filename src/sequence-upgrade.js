@@ -1,7 +1,7 @@
 // Runs with every database update (src/migrate.js). Replaces the original 5 follow-up emails with version 2,
 // but only if the server still has exactly the original 5, unedited. Anything you changed in Admin > Drip sequence is left alone.
 import crypto from 'node:crypto';
-import { ORIGINAL_FINGERPRINTS, STEPS_V2 } from './sequence-v2.js';
+import { ORIGINAL_FINGERPRINTS, STEPS_V2, LIBRARY_OLD } from './sequence-v2.js';
 const md5 = s => crypto.createHash('md5').update(s).digest('hex');
 export const isOriginal = rows => rows.length >= 3 && rows.length <= 6 && rows.every(r => ORIGINAL_FINGERPRINTS.includes(md5(r.body)));
 export async function upgradeSequence(pool) {
@@ -21,4 +21,17 @@ export async function upgradeSequence(pool) {
       WHERE sb.status='subscribed' AND sb.confirmed_at IS NOT NULL AND sb.confirmed_at+make_interval(days=>st.day_offset) > now()`);
     await c.query('COMMIT'); return STEPS_V2.length;
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
+
+// Refresh ready-made emails that were added from the library and never edited (body still matches an older wording).
+// Emails waiting in the queue for those steps get the new text too. Returns how many emails were refreshed.
+export async function refreshLibrary(pool) {
+  let n = 0;
+  for (const s of STEPS_V2) {
+    const old = LIBRARY_OLD[s.day]; if (!s.isNew || !old) continue;
+    const { rows } = await pool.query('UPDATE sequence_steps SET body=$1 WHERE md5(body)=ANY($2) AND lower(trim(subject))=lower(trim($3)) RETURNING id', [s.body, old, s.subject]);
+    if (!rows.length) continue; n += rows.length;
+    await pool.query(`UPDATE email_queue SET html=$1 WHERE status='queued' AND kind='drip' AND step_id=ANY($2) AND md5(html)=ANY($3)`, [s.body, rows.map(r => r.id), old]);
+  }
+  return n;
 }

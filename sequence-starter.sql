@@ -6,7 +6,7 @@ DELETE FROM sequence_steps;
 INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES
 (1,'{{FirstName}}, one quick thing',$$Beloved {{FirstName}},
 
-Your copy of 23 Signs Your Church Structure or System Is Broken is in the email I sent yesterday.
+Your copy of 23 Signs Your Church Structure or System Is Broken is in my first email to you, the one with the download button.
 
 One quick favour. Please hit reply and type one word: "Received".
 
@@ -14,12 +14,13 @@ That helps us know you got the manual and we can progress on other ways we can h
 
 I'll be waiting for your response.
 
-If you cannot find yesterday's email, look in Promotions or Spam. If it is there, move it to your main inbox.
+If you cannot find that email, look in Promotions or Spam. If it is there, move it to your main inbox.
+
+If you have already replied, thank you. You do not need to do it again.
 
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,NULL),
-
 (3,'{{FirstName}}, start with sign number 1',$$Beloved {{FirstName}},
 
 Have you opened your copy of 23 Signs Your Church Structure or System Is Broken?
@@ -37,7 +38,6 @@ Reply and tell me what you found. I read every reply.
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,NULL),
-
 (5,'What Bishop Felix found in his church',$$Beloved {{FirstName}},
 
 Bishop Felix Young is the General Overseer of Greenfield Ministry in Nigeria. This is what he wrote to me:
@@ -53,7 +53,6 @@ Go through the list this week and tick every sign you see in your church. You ma
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,NULL),
-
 (8,'Fix three signs, not twenty-three',$$Beloved {{FirstName}},
 
 By now you may have ticked several of the 23 signs. Please do not try to fix them all at once.
@@ -73,10 +72,9 @@ Which three did you choose? Hit reply and tell me.
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,NULL),
-
 (10,'Why "Ask Pastor" is a warning sign',$$Beloved {{FirstName}},
 
-In many churches, every question ends the same way: "Ask Pastor."
+Let me come back to a phrase you hear in many churches: "Ask Pastor."
 
 Who leads the ushers on Sunday? Ask Pastor. Where do we keep the visitor cards? Ask Pastor. Can we buy new chairs? Ask Pastor.
 
@@ -95,7 +93,6 @@ In my next email I will show you the tools I use to put this structure in place,
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,NULL),
-
 (12,'The tools to fix what you found',$$Beloved {{FirstName}},
 
 The manual shows you what is broken. Fixing it means putting real structure in place: clear roles, job descriptions, written processes and policies, and a way to train your workers.
@@ -120,7 +117,6 @@ If the materials do not add value to your ministry after you apply them, you can
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,'bought-church-structure-bundle'),
-
 (15,'Questions pastors ask me about the bundle',$$Beloved {{FirstName}},
 
 When I share the Efficient Church Structure and System Bundle, pastors often ask me the same questions. Here are my honest answers.
@@ -129,7 +125,7 @@ When I share the Efficient Church Structure and System Bundle, pastors often ask
 Yes. The best time to put structure in place is before the church grows, not after. Take what fits your church now and add the rest as you grow.
 
 "I am not in Nigeria. Will it work for us?"
-Ministries in many countries use it. Pst Caleb wrote to me from Ireland. Apostle Thabo wrote from South Africa. Church structure problems look the same everywhere.
+Ministries in many countries use it. Pastors have written to me from Ireland, South Africa and beyond. Church structure problems look the same everywhere.
 
 "What if it does not help us?"
 If the materials do not add value to your ministry after you apply them, you can ask for a refund.
@@ -143,7 +139,6 @@ https://kevinashwe.selar.com/016120o510
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,'bought-church-structure-bundle'),
-
 (18,'I''ve been looking for these for years',$$Beloved {{FirstName}},
 
 Apostle Thabo Tukela from South Africa wrote to me:
@@ -160,7 +155,6 @@ This is the last time I will write about the bundle for a while. From here on, m
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,'bought-church-structure-bundle'),
-
 (22,'{{FirstName}}, what is your biggest challenge?',$$Beloved {{FirstName}},
 
 I would like to know you better.
@@ -174,10 +168,9 @@ Hit reply and tell me in a sentence or two. I read every reply, and I will point
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,NULL),
-
 (26,'Write it down this week',$$Beloved {{FirstName}},
 
-Remember sign 14 in the manual: "Nothing in the Church Is Documented."
+I have mentioned sign 14 more than once: "Nothing in the Church Is Documented." That is because it is the easiest sign to start fixing.
 
 Here is one small step you can take this week.
 
@@ -197,7 +190,6 @@ You have just written your first standard operating procedure. Do one each week,
 Blessings,
 Kevin Ashwe
 The School of the Local Church$$,NULL),
-
 (30,'What comes next from me',$$Beloved {{FirstName}},
 
 It has been a month since you downloaded the 23 signs. Thank you for reading my emails.

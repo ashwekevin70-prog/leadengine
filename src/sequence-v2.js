@@ -7,7 +7,7 @@ export const STEPS_V2 = [
   "day": 1,
   "subject": "{{FirstName}}, one quick thing",
   "isNew": true,
-  "body": "Beloved {{FirstName}},\n\nYour copy of 23 Signs Your Church Structure or System Is Broken is in the email I sent yesterday.\n\nOne quick favour. Please hit reply and type one word: \"Received\".\n\nThat helps us know you got the manual and we can progress on other ways we can help you fix your structure and system.\n\nI'll be waiting for your response.\n\nIf you cannot find yesterday's email, look in Promotions or Spam. If it is there, move it to your main inbox.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "body": "Beloved {{FirstName}},\n\nYour copy of 23 Signs Your Church Structure or System Is Broken is in my first email to you, the one with the download button.\n\nOne quick favour. Please hit reply and type one word: \"Received\".\n\nThat helps us know you got the manual and we can progress on other ways we can help you fix your structure and system.\n\nI'll be waiting for your response.\n\nIf you cannot find that email, look in Promotions or Spam. If it is there, move it to your main inbox.\n\nIf you have already replied, thank you. You do not need to do it again.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
   "skip_tag": null
  },
  {
@@ -32,7 +32,7 @@ export const STEPS_V2 = [
   "day": 10,
   "subject": "Why \"Ask Pastor\" is a warning sign",
   "isNew": true,
-  "body": "Beloved {{FirstName}},\n\nIn many churches, every question ends the same way: \"Ask Pastor.\"\n\nWho leads the ushers on Sunday? Ask Pastor. Where do we keep the visitor cards? Ask Pastor. Can we buy new chairs? Ask Pastor.\n\nIt feels like faithfulness. But it is a warning sign. When everything passes through one person, the church can only grow as far as that person can stretch. And that person gets tired.\n\nThe answer is not to work harder. The answer is structure:\n\n- Clear roles, so people know what is theirs to carry.\n- Written processes, so the work does not live only in your head.\n- Trained workers, so you can trust them with it.\n\nThat is what sets a church free to grow, and it sets you free to pray, study and lead.\n\nIn my next email I will show you the tools I use to put this structure in place, so you do not have to build it from nothing.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "body": "Beloved {{FirstName}},\n\nLet me come back to a phrase you hear in many churches: \"Ask Pastor.\"\n\nWho leads the ushers on Sunday? Ask Pastor. Where do we keep the visitor cards? Ask Pastor. Can we buy new chairs? Ask Pastor.\n\nIt feels like faithfulness. But it is a warning sign. When everything passes through one person, the church can only grow as far as that person can stretch. And that person gets tired.\n\nThe answer is not to work harder. The answer is structure:\n\n- Clear roles, so people know what is theirs to carry.\n- Written processes, so the work does not live only in your head.\n- Trained workers, so you can trust them with it.\n\nThat is what sets a church free to grow, and it sets you free to pray, study and lead.\n\nIn my next email I will show you the tools I use to put this structure in place, so you do not have to build it from nothing.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
   "skip_tag": null
  },
  {
@@ -45,7 +45,7 @@ export const STEPS_V2 = [
   "day": 15,
   "subject": "Questions pastors ask me about the bundle",
   "isNew": true,
-  "body": "Beloved {{FirstName}},\n\nWhen I share the Efficient Church Structure and System Bundle, pastors often ask me the same questions. Here are my honest answers.\n\n\"My church is small. Is this for me?\"\nYes. The best time to put structure in place is before the church grows, not after. Take what fits your church now and add the rest as you grow.\n\n\"I am not in Nigeria. Will it work for us?\"\nMinistries in many countries use it. Pst Caleb wrote to me from Ireland. Apostle Thabo wrote from South Africa. Church structure problems look the same everywhere.\n\n\"What if it does not help us?\"\nIf the materials do not add value to your ministry after you apply them, you can ask for a refund.\n\n\"I have another question.\"\nMessage us on WhatsApp: +2348062226124. A real person will answer.\n\nYou can see everything inside the bundle here:\nhttps://kevinashwe.selar.com/016120o510\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "body": "Beloved {{FirstName}},\n\nWhen I share the Efficient Church Structure and System Bundle, pastors often ask me the same questions. Here are my honest answers.\n\n\"My church is small. Is this for me?\"\nYes. The best time to put structure in place is before the church grows, not after. Take what fits your church now and add the rest as you grow.\n\n\"I am not in Nigeria. Will it work for us?\"\nMinistries in many countries use it. Pastors have written to me from Ireland, South Africa and beyond. Church structure problems look the same everywhere.\n\n\"What if it does not help us?\"\nIf the materials do not add value to your ministry after you apply them, you can ask for a refund.\n\n\"I have another question.\"\nMessage us on WhatsApp: +2348062226124. A real person will answer.\n\nYou can see everything inside the bundle here:\nhttps://kevinashwe.selar.com/016120o510\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
   "skip_tag": BUNDLE_TAG
  },
  {
@@ -65,7 +65,7 @@ export const STEPS_V2 = [
   "day": 26,
   "subject": "Write it down this week",
   "isNew": true,
-  "body": "Beloved {{FirstName}},\n\nRemember sign 14 in the manual: \"Nothing in the Church Is Documented.\"\n\nHere is one small step you can take this week.\n\nChoose one task that happens every Sunday. It might be welcoming visitors, counting the offering or preparing the altar.\n\nThen write down:\n\n1. What the task is for.\n2. Who does it.\n3. The steps, in order.\n4. What \"done well\" looks like.\n\nKeep it to one page. Then give it to the person who does that task and ask: \"Is anything missing?\"\n\nYou have just written your first standard operating procedure. Do one each week, and in a few months your church will run on paper, not on memory.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "body": "Beloved {{FirstName}},\n\nI have mentioned sign 14 more than once: \"Nothing in the Church Is Documented.\" That is because it is the easiest sign to start fixing.\n\nHere is one small step you can take this week.\n\nChoose one task that happens every Sunday. It might be welcoming visitors, counting the offering or preparing the altar.\n\nThen write down:\n\n1. What the task is for.\n2. Who does it.\n3. The steps, in order.\n4. What \"done well\" looks like.\n\nKeep it to one page. Then give it to the person who does that task and ask: \"Is anything missing?\"\n\nYou have just written your first standard operating procedure. Do one each week, and in a few months your church will run on paper, not on memory.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
   "skip_tag": null
  },
  {
@@ -109,3 +109,7 @@ export const ORIGINAL_FINGERPRINTS = [
  "eda337d149643077781c155a64ed88e2",
  "fdb6b0962df5f29c6c59cb42d3e783e5"
 ];
+
+// Earlier wording of the ready-made emails (fingerprints). If one was added from the library and never edited,
+// the database update swaps in the current wording. Edited copies are left alone.
+export const LIBRARY_OLD = { 1: ['95771af724bace7af530518af27c2a11'], 10: ['b9d584883c71dd95796c570bf2230e66'], 15: ['d4c7d7c3f9d6bf3b36b9c219a4b87225'], 26: ['35bce4b2b94d55ccf8c33d057f832f19'] };
