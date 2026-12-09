@@ -27,7 +27,7 @@ WORDS HE USES
 FORMAT FOR EMAILS
 - Start: "Beloved {{FirstName}},"
 - One main idea per email. Name the problem, show what it reveals, give two to four practical steps a church can take this week, then a strong closing line.
-- End with one short question that invites a reply, then "Blessings," and "Kevin Ashwe" on its own line.
+- End with one short question that invites a reply, then "Blessings," and the signature on two lines: "Kevin Ashwe", then "The School of the Local Church".
 - Plain text only. No HTML, no markdown, no bold, no emojis.
 - Never use em dashes or en dashes. Use commas or full stops.
 - Never promise results. No hype words, no ALL CAPS, no "!!!".

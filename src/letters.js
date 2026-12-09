@@ -75,7 +75,7 @@ export function checkLetter({ subject = '', preheader = '', body = '', purpose =
   if (L.length && !/\bP\.?\s?S\.?/.test(b) && (purpose === 'resource' || purpose === 'offer')) add('warn', 'Add a P.S. that repeats the link. Many people read the P.S. first.');
   const beforeSign = b.split(/\n\s*Blessings,/)[0];
   if (!/\?\s*(\n|$)/m.test(beforeSign.split(/\n\s*\n/).slice(-3).join('\n'))) add('warn', 'End with one short question that invites a reply.');
-  if (!/Blessings,\s*\n+\s*Kevin Ashwe/.test(b)) add('warn', 'Sign off with "Blessings," and "Kevin Ashwe" on its own line.');
+  if (!/Blessings,\s*\n+\s*Kevin Ashwe\s*\n+\s*The School of the Local Church/.test(b)) add('warn', 'Sign off with "Blessings," then "Kevin Ashwe" and "The School of the Local Church" on their own lines.');
   const tags = [...b.matchAll(/\{\{\s*([^}]*)\s*\}\}/g)].map(m => m[1].trim()).filter(t => !['FirstName', 'Name', 'Country'].includes(t));
   if (tags.length) add('bad', `Unknown merge tag ${[...new Set(tags)].map(t => `{{${t}}}`).join(', ')}. Use {{FirstName}}, {{Name}} or {{Country}}.`);
   if (/\[[^\]]{3,}\]/.test(b)) add('bad', 'There is still a [bracketed] part to fill in.');

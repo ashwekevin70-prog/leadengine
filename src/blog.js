@@ -201,7 +201,7 @@ ${(await authors()).map(a => `<form method=post action=/admin/blog/authors class
   });
   post('/:id/newsletter', async (req, res) => {
     const p = await load(req.params.id); if (!p) return back(res);
-    const link = `${SITE}/blog/${p.slug}`, body = `Beloved {{FirstName}},\n\n${summary(p)}\n\nI wrote about it this week. Read it here:\n${link}\n\nIt takes about ${readMinutes(p.body)} minutes.\n\nBlessings,\nKevin Ashwe`;
+    const link = `${SITE}/blog/${p.slug}`, body = `Beloved {{FirstName}},\n\n${summary(p)}\n\nI wrote about it this week. Read it here:\n${link}\n\nIt takes about ${readMinutes(p.body)} minutes.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church`;
     const { rows: [n] } = await q(`INSERT INTO newsletters(subject,body) VALUES($1,$2) RETURNING id`, [p.title.slice(0, 120), body]);
     res.redirect(`/admin/newsletters/${n.id}?m=` + encodeURIComponent(`Newsletter draft made from "${p.title}". Change anything, send yourself a test, then send.${p.status !== 'published' ? ' Publish the article before you send, so the link works.' : ''}`));
   });

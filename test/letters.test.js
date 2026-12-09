@@ -5,7 +5,7 @@ import { merge } from '../src/util.js';
 import { preheaderHtml } from '../src/mail.js';
 
 const good = { subject: 'The meeting that quietly drains your workers', preheader: 'One small change on Tuesday fixes most of it.', purpose: 'resource',
-  body: 'Beloved {{FirstName}},\n\nYour workers meeting runs long.\nNobody leaves with a task.\n\n' + 'Word word word word word word.\n\n'.repeat(25) + '\n\nRead the short article here:\nhttps://join.example.com/blog/meetings\n\nWhat is the longest meeting in your Church?\n\nBlessings,\nKevin Ashwe\n\nP.S. The article takes five minutes: https://join.example.com/blog/meetings' };
+  body: 'Beloved {{FirstName}},\n\nYour workers meeting runs long.\nNobody leaves with a task.\n\n' + 'Word word word word word word.\n\n'.repeat(25) + '\n\nRead the short article here:\nhttps://join.example.com/blog/meetings\n\nWhat is the longest meeting in your Church?\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church\n\nP.S. The article takes five minutes: https://join.example.com/blog/meetings' };
 let seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 test('checklist: a well made email passes, common mistakes are caught', () => {
@@ -38,8 +38,8 @@ test('purposes, craft and plain-text merging', () => {
 test('writing helper: writes with the craft and past results, then an editor pass improves it', async () => {
   process.env.ANTHROPIC_API_KEY = 'k'; const calls = [];
   globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); calls.push(b);
-    const text = calls.length === 1 ? JSON.stringify({ subjects: ['First idea!', 'Second idea', 'Third idea'], preheader: 'p', body: 'Beloved {{FirstName}},\n\nDraft — text.\n\nBlessings,\nKevin Ashwe' })
-      : JSON.stringify({ subjects: ['Edited subject', 'Edited B', 'Edited C'], preheader: 'A reason to open that is long enough here', body: 'Beloved {{FirstName}},\n\nBetter text.\n\nWhat do you think?\n\nBlessings,\nKevin Ashwe', notes: ['Sharpened the opening.'] });
+    const text = calls.length === 1 ? JSON.stringify({ subjects: ['First idea!', 'Second idea', 'Third idea'], preheader: 'p', body: 'Beloved {{FirstName}},\n\nDraft — text.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church' })
+      : JSON.stringify({ subjects: ['Edited subject', 'Edited B', 'Edited C'], preheader: 'A reason to open that is long enough here', body: 'Beloved {{FirstName}},\n\nBetter text.\n\nWhat do you think?\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church', notes: ['Sharpened the opening.'] });
     return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text }] }) }; };
   const { writeNewsletter } = await import('../src/ads/brain.js');
   const d = await writeNewsletter({ topic: 'meetings', purpose: 'reply', results: 'RESULTS OF KEVIN\'S PAST NEWSLETTERS\n- "High": 6% clicked', link: 'https://x.org/a' });
