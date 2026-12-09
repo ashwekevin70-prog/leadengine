@@ -4,6 +4,7 @@ import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
 import { queueReminders, LIMITS as REMIND } from './reminder.js';
 import { planSpacing } from './spacing.js';
+import { zoneFor, nextDaytime, sendWindow } from './sendtime.js';
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 const RATE = +process.env.SES_RATE || 10;
 let lastAlert = 0, lastFail = 0, br = { t: 0, paused: false };
@@ -24,14 +25,22 @@ async function tick() {
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
      AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader, scheduled_at)
-   SELECT j.*, s.email, s.name, s.country, s.token, s.status AS sub_status, s.created_at AS signed_up,
+   SELECT j.*, s.email, s.name, s.country, s.token, s.tz, st.buyer_subject, st.buyer_body, s.status AS sub_status, s.created_at AS signed_up,
      EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '6 hours')) AS confirm_pending,
      coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought,
      (SELECT max(r.sent_at) FROM email_queue r WHERE r.subscriber_id=j.subscriber_id AND r.kind IN ('welcome','drip','broadcast') AND r.sent_at > now()-interval '1 day') AS last_sent
-   FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id`, [n]);
-  // Space out follow-ups: at most one welcome, follow-up or newsletter per person per day (see spacing.js).
+   FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id LEFT JOIN sequence_steps st ON st.id=j.step_id`, [n]);
+  // Someone who already bought gets the buyer version of a sales email when there is one, otherwise it is skipped.
+  for (const j of rows) if (j.bought && j.kind === 'drip' && String(j.buyer_body || '').trim()) { j.bought = false; j.subject = j.buyer_subject || j.subject; j.html = j.buyer_body; }
   const hold = new Set();
-  for (const h of planSpacing(rows.filter(j => j.sub_status === 'subscribed' && !j.bought && ['welcome', 'drip', 'broadcast'].includes(j.kind)))) {
+  // Follow-ups and reminders go out only in daytime where the person lives (sendtime.js). At night they wait until morning.
+  const win = sendWindow(), now = new Date();
+  for (const j of rows) if (j.kind === 'drip' || j.kind === 'reminder') {
+    const later = nextDaytime(now, zoneFor(j), win, (j.subscriber_id * 7) % 45);
+    if (later) { hold.add(j.id); await q(`UPDATE email_queue SET status='queued', scheduled_at=$2 WHERE id=$1`, [j.id, later]); }
+  }
+  // Space out follow-ups: at most one welcome, follow-up or newsletter per person per day (see spacing.js).
+  for (const h of planSpacing(rows.filter(j => !hold.has(j.id) && j.sub_status === 'subscribed' && !j.bought && ['welcome', 'drip', 'broadcast'].includes(j.kind)))) {
     h.ids.forEach(id => hold.add(id));
     await q(`UPDATE email_queue SET status='queued', scheduled_at=scheduled_at+($3::timestamptz-$2::timestamptz)
       WHERE subscriber_id=$1 AND kind='drip' AND scheduled_at>=$2 AND (status='queued' OR id=ANY($4::bigint[]))`, [h.subscriber_id, h.from, h.to, h.ids]);

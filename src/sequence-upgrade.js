@@ -14,7 +14,7 @@ export async function upgradeSequence(pool) {
     // Emails still waiting from the old steps are replaced. Emails already sent stay as they are.
     await c.query(`DELETE FROM email_queue WHERE status='queued' AND kind='drip' AND step_id = ANY($1)`, [oldIds]);
     await c.query('DELETE FROM sequence_steps WHERE id = ANY($1)', [oldIds]);
-    for (const s of STEPS_V2) await c.query('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES($1,$2,$3,$4)', [s.day, s.subject, s.body, s.skip_tag]);
+    for (const s of STEPS_V2) await c.query('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag,buyer_subject,buyer_body) VALUES($1,$2,$3,$4,$5,$6)', [s.day, s.subject, s.body, s.skip_tag, s.buyer_subject || null, s.buyer_body || null]);
     // People in the middle of the old sequence get the new emails whose day has not come yet. Nothing is sent twice or late.
     await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id)
       SELECT sb.id,'drip',st.subject,st.body,sb.confirmed_at+make_interval(days=>st.day_offset),st.id FROM subscribers sb CROSS JOIN sequence_steps st
@@ -70,7 +70,7 @@ export async function addBundleWeek(pool) {
       const have = new Set(rows.map(r => r.s));
       for (const s of STEPS_V2.filter(x => x.day >= 13 && x.day <= 17)) {
         if (have.has(s.subject.trim().toLowerCase())) continue;
-        const { rows: [st] } = await c.query('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES($1,$2,$3,$4) RETURNING id', [s.day, s.subject, s.body, s.skip_tag]);
+        const { rows: [st] } = await c.query('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag,buyer_subject,buyer_body) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', [s.day, s.subject, s.body, s.skip_tag, s.buyer_subject || null, s.buyer_body || null]);
         await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT id,'drip',$2,$3,confirmed_at+make_interval(days=>$4),$1 FROM subscribers
           WHERE status='subscribed' AND confirmed_at IS NOT NULL AND confirmed_at+make_interval(days=>$4) > now()`, [st.id, s.subject, s.body, s.day]);
         n++;
@@ -83,4 +83,15 @@ export async function addBundleWeek(pool) {
     }
     await c.query('COMMIT'); return n;
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
+
+// One-time (Dec 2026): give the bundle emails a version for people who already bought, so buyers get a lesson
+// that fits them on those days instead of nothing. Matched by subject; only fills an empty buyer version.
+export async function addBuyerVersions(pool) {
+  const { rowCount: first } = await pool.query(`INSERT INTO app_flags(name) VALUES('buyer-versions-2026-12') ON CONFLICT DO NOTHING`);
+  if (!first) return 0;
+  let n = 0;
+  for (const s of STEPS_V2.filter(x => x.buyer_body)) n += (await pool.query(`UPDATE sequence_steps SET buyer_subject=$2, buyer_body=$3
+    WHERE lower(trim(subject))=lower(trim($1)) AND coalesce(trim(buyer_body),'')=''`, [s.subject, s.buyer_subject || null, s.buyer_body])).rowCount;
+  return n;
 }

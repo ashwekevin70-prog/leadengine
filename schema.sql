@@ -76,3 +76,6 @@ ALTER TABLE newsletters ADD COLUMN IF NOT EXISTS ab JSONB;
 ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS preheader TEXT;
 CREATE INDEX IF NOT EXISTS eq_held ON email_queue(newsletter_id) WHERE status='held';
 CREATE TABLE IF NOT EXISTS app_flags(name TEXT PRIMARY KEY, at TIMESTAMPTZ DEFAULT now()); -- one-time changes that already ran
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS tz TEXT; -- time zone from their browser at signup, so follow-ups arrive in daytime
+ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS buyer_subject TEXT; -- optional version of a sales email for people who already bought
+ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS buyer_body TEXT;

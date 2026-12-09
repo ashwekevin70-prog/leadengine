@@ -78,7 +78,7 @@ ${meta.preload === false ? '' : '<link rel=preload as=image href="/static/cover.
 
 // Checks each field when the visitor leaves it (never while typing), suggests a fix for common email typos,
 // clears the message as soon as they correct it, and shows "Sending..." so nobody presses twice on slow data.
-export const FORM_JS = `(function(){var f=document.getElementById('signup');if(!f)return;
+export const FORM_JS = `(function(){var f=document.getElementById('signup');if(!f)return;try{var z=document.getElementById('tz');if(z)z.value=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
 var T={'gmial.com':'gmail.com','gmai.com':'gmail.com','gamil.com':'gmail.com','gmail.co':'gmail.com','gmail.con':'gmail.com','gmal.com':'gmail.com','yaho.com':'yahoo.com','yahooo.com':'yahoo.com','yahoo.con':'yahoo.com','hotmial.com':'hotmail.com','outlok.com':'outlook.com'};
 function say(i,m,fix){var h=document.getElementById(i.id+'-h');if(!h)return;h.textContent='';i.removeAttribute('aria-invalid');if(!m)return;
  if(fix){h.textContent='Did you mean ';var b=document.createElement('button');b.type='button';b.textContent=fix;b.onclick=function(){i.value=fix;say(i);i.focus()};h.appendChild(b);h.appendChild(document.createTextNode('?'));}
@@ -120,6 +120,7 @@ ${v.error ? `<div class=err role=alert>${esc(v.error)}</div>` : ''}
 <div class=f><label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h value="${esc(val.name || '')}"><span class=hint id=name-h aria-live=polite></span></div>
 <div class=f><label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 aria-describedby=email-h value="${esc(val.email || '')}"><span class=hint id=email-h aria-live=polite></span></div>
 ${countryField}
+<input type=hidden name=tz id=tz>
 <input class=hp name=website tabindex=-1 autocomplete=off aria-hidden=true>${v.tracking?.fields || ''}<input type=hidden name=lpv value="${lp.forced ? '' : lp.id ?? ''}"><input type=hidden name=lpf value="${lp.forced ? lp.id : ''}">
 ${v.turnstileSite ? `<div class=cf-turnstile data-sitekey="${esc(v.turnstileSite)}" style="margin-bottom:12px"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : ''}
 ${consent}<button class=btn type=submit>${esc(lp.button)}</button>
