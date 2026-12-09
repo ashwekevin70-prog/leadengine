@@ -81,10 +81,59 @@ Always tell a new buyer to read this first.
 
 ## Kevin's other products (introduce later)
 
-The bundle is the main product. Kevin has many other products in his store:
-https://kevinashwe.selar.com/
+The Efficient Church Structure and System Bundle is the main product. Do not promote the products below
+in emails, ads or sales copy until Kevin says it is time. When he does, add each product's price and
+link here (the store has no direct links in this list yet).
 
-Do not promote the other products in emails, ads or sales copy until Kevin says it is time.
-When he does, read the store (or ask him for the list) and add each product here with its exact
-title, price and link. Known titles so far: Church Treasurer's Handbook, plus several of the files in
-the bundle that are also sold one by one.
+Store: The School of the Local Church, https://kevinashwe.selar.com/ (about 58 products across pages).
+Everything is about local Church health and Church workforce training and development.
+Titles below are as Kevin listed them in December 2026 (32 main titles, including the bundle), grouped by topic.
+
+**Church workers and workforce**
+- The Faithful Church Worker
+- Basic Church Workers Bible Course
+- How to Serve in the Local Church
+- The Ministry of Helps
+- The Kind of Workforce that Guarantees Church Growth
+- Commitment and Dedication to God's Work
+- Managing Problematic Church Workers and Leaders
+
+**Department training manuals**
+- Music Team Training Manual
+- Greeters Team Training Manual
+- Soul Winning Training Manual
+
+**Leadership**
+- Pastor and Leaders Training Manual
+- Leadership Training Course Curriculum
+- How to Select Leaders in the Local Church
+- Delegation in the Local Church
+- How to Detect and Deal with Disloyalty
+
+**Church order and health**
+- Orderliness in the Local Church
+- Attitudes that Destroy a Local Church
+- People Who Trouble the Church
+
+**Members, attendance and giving**
+- You and Your Pastor
+- You and Your Local Church
+- Is Church Attendance Compulsory?
+- 55 Shocking Reasons Every Christian Should be Consistent and Punctual with Church Attendance
+- Church Membership Training Manual
+- New Testament Tithing
+
+**Visitors, evangelism and growth**
+- Targeted Church Invitation
+- Welcoming and Retaining New Timers in the Local Church
+- Soul Winning Curriculum
+- How to Raise a Soul Winning Church
+
+**Discipleship and teaching**
+- New Believers/Foundation Class Training Manuals
+- Adult Sunday School - Building Stronger Lives and Churches
+
+**Marriage**
+- Marriage Counseling Bundle
+
+Also mentioned before: Church Treasurer's Handbook. Several files in the bundle are also sold one by one.
