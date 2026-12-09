@@ -282,9 +282,11 @@ app.use('/admin/newsletters', admin, makeNewsletterRouter({ page, NAV })); // ne
 const blog = makeBlog({ page, NAV, detectCode, regionName: c => { try { return regionNames.of(c); } catch { return ''; } }, needsTick, CONTENT });
 app.use('/admin/blog', admin, blog.adm); // the blog editor
 app.use(blog.pub); // the public blog, sitemap, robots.txt and llms.txt
-app.get('/admin/sequence', admin, async (_, r) => {
+app.get('/admin/sequence', admin, async (req, r) => {
+  const msg = String(req.query.m || '').slice(0, 400), at = String(req.query.at || '');
+  const note = where => msg && at === where ? `<p role=status style="font:600 15px Arial;background:#e6f2e6;color:#1d4d1d;border-radius:8px;padding:10px 12px;margin:0 0 12px">${esc(msg)}</p>` : '';
   const R = await getReminder(), st = await reminderStats();
-  const reminderBox = `<form method=post action=/admin/reminder style="margin:14px 0;border:2px solid #1a3a5c"><b>Reminder for people who did not confirm</b>
+  const reminderBox = `<form id=reminder method=post action=/admin/reminder style="margin:14px 0;border:2px solid #1a3a5c;scroll-margin-top:12px">${note('reminder')}<b>Reminder for people who did not confirm</b>
 <p style="font:14px Arial;margin:6px 0 12px">Many people miss the confirmation email (spam, promotions, or just busy). This sends ONE reminder with the confirm button to anyone still unconfirmed. Nobody gets it twice, and nobody who has confirmed gets it. Last 30 days: <b>${st.reminded}</b> reminded, <b>${st.confirmed_after}</b> confirmed after it${st.reminded ? ` (${Math.round(100 * st.confirmed_after / st.reminded)}%)` : ''}.</p>
 <div class=c><input type=checkbox name=on value=1 ${R.on ? 'checked' : ''} style="width:auto"><span>Send the reminder</span></div>
 <label>Send it this many hours after signup (${REMIND.minHours} to ${REMIND.maxHours})</label><input name=hours type=number min=${REMIND.minHours} max=${REMIND.maxHours} value="${R.hours}" required>
@@ -292,7 +294,7 @@ app.get('/admin/sequence', admin, async (_, r) => {
 <label>Text (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Magnet}}). The confirm button and a "did not sign up? ignore this" line are always added below it.</label><textarea name=body rows=18 style="width:100%;font:16px/1.5 Arial,sans-serif;padding:10px;box-sizing:border-box" required>${esc(R.body)}</textarea>
 <button>Save reminder</button><button formaction=/admin/reminder/test style="background:#666;margin-top:8px">Send test to ${esc(E.REPLY_TO)}</button></form>`;
   const { rows } = await q(`SELECT s.*, (SELECT count(*) FROM email_queue e WHERE e.step_id=s.id AND e.status='queued') pending FROM sequence_steps s ORDER BY day_offset, id`);
-  const form = (s, isNew) => `<form method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0"><b>${isNew ? 'Add a new email' : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>
+  const form = (s, isNew) => `<form id="${isNew ? 'new' : 'step-' + s.id}" method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0;scroll-margin-top:12px">${note(isNew ? 'new' : 'step-' + s.id)}<b>${isNew ? 'Add a new email' : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>
 <label>Send this many days after confirmation</label><input name=day_offset type=number min=0 value="${isNew ? 7 : s.day_offset}" required><label>Subject</label><input name=subject value="${esc(isNew ? '' : s.subject)}" required>
 <label>Body (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea name=body rows=18 style="width:100%;font:16px/1.5 Arial,sans-serif;padding:10px;box-sizing:border-box" required>${esc(isNew ? '' : s.body)}</textarea>
 <label>If this email sells a product: skip people who already bought it (their tag, e.g. bought-church-structure-bundle). Leave empty to send to everyone.</label><input name=skip_tag value="${esc(s.skip_tag || '')}" maxlength=80>
@@ -303,52 +305,54 @@ ${isNew ? '<div class=c><input type=checkbox name=backfill style="width:auto"><s
   const days = rows.map(s => s.day_offset).join(', ');
   const library = lib.length ? `<h3>Ready-made emails you can add</h3><p style="font:14px Arial">Written for this sequence and signed as Kevin Ashwe, The School of the Local Church. Tap a title to read it, then "Add this email". You can change its day and text afterwards, like any other email. Your emails now go out on days: <b>${esc(days || 'none yet')}</b>.</p>
 ${lib.map(s => `<form method=post action="/admin/sequence/library/${s.i}" style="margin:10px 0"><details><summary style="font:600 15px Arial;cursor:pointer">Day ${s.day}: ${esc(s.subject)}</summary><div style="white-space:pre-wrap;font:15px/1.5 Arial;margin:10px 0;padding:10px;background:#f6f3ec;border-radius:8px">${esc(s.body)}</div></details>${rows.some(r => r.day_offset === s.day) ? `<p style="font:14px Arial;color:#8a5a00;margin:6px 0">You already have an email on day ${s.day} ("${esc(rows.find(r => r.day_offset === s.day).subject)}"). After adding this one, change the day of one of them so they do not arrive together.${s.day === 15 ? ' In the new plan, your day 15 email moves to day 18.' : ''}</p>` : ''}<button style="margin-top:8px">Add this email (day ${s.day})</button></form>`).join('')}<hr>` : '';
-  r.send(page(`${NAV}<h2>Drip sequence</h2>${reminderBox}<h3>Follow-up emails after confirmation</h3><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr>${library}${form({}, true)}`, 'Sequence'));
+  r.send(page(`${NAV}<h2>Drip sequence</h2>${note('page')}${reminderBox}<h3>Follow-up emails after confirmation</h3><p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p>${rows.map(s => form(s)).join('')}<hr><div id=library style="scroll-margin-top:12px">${note('top')}</div>${library}${form({}, true)}`, 'Sequence'));
 });
 app.post('/admin/reminder', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
   const v = await saveReminder(req.body);
-  back(res, v.on === '1' ? `Saved. People still unconfirmed ${v.hours} hours after signing up get one reminder.` : 'Saved. The reminder is switched off.');
+  back(res, v.on === '1' ? `Saved. People still unconfirmed ${v.hours} hours after signing up get one reminder.` : 'Saved. The reminder is switched off.', 'reminder');
 });
 app.post('/admin/reminder/test', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
   const fake = { name: 'Test Friend', country: 'Nigeria' }, magnet = E.LEAD_MAGNET_NAME;
   try { await send(E.REPLY_TO, '[TEST] ' + merge(reminderSubject(req.body.subject || '', magnet), fake), merge(reminderHtml({ body: req.body.body || '', token: '00000000-0000-0000-0000-000000000000', site: SITE, magnet }), fake), '00000000-0000-0000-0000-000000000000'); }
-  catch (e) { return back(res, 'The test could not be sent: ' + e.message + ' Check your Amazon SES settings in .env.'); }
-  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text in the form, saved or not. (The confirm button in a test goes to an "Invalid link" page.)');
+  catch (e) { return back(res, 'The test could not be sent: ' + e.message + ' Check your Amazon SES settings in .env.', 'reminder'); }
+  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text in the form, saved or not. (The confirm button in a test goes to an "Invalid link" page.)', 'reminder');
 });
-const back = (res, m) => res.send(page(`${NAV}<p>${esc(m)}</p><p><a href=/admin/sequence>Back to sequence</a></p>`, 'Sequence'));
+// After a save, go back to the same place on the sequence page and show the message there.
+// A redirect (not a new page) also means refreshing never saves or sends twice.
+const back = (res, m, at = 'page') => res.redirect(303, `/admin/sequence?m=${encodeURIComponent(m)}&at=${encodeURIComponent(at)}#${encodeURIComponent(at === 'page' || at === 'top' ? (at === 'top' ? 'library' : 'reminder') : at)}`);
 // Add one ready-made email from the library. People already subscribed get it only if its day is still ahead of them.
 app.post('/admin/sequence/library/:i', admin, urlenc, async (req, res) => {
-  const s = STEPS_V2[+req.params.i]; if (!s || !s.isNew) return back(res, 'That email was not found.');
+  const s = STEPS_V2[+req.params.i]; if (!s || !s.isNew) return back(res, 'That email was not found.', 'top');
   const { rows: [dup] } = await q('SELECT id FROM sequence_steps WHERE lower(trim(subject))=lower(trim($1))', [s.subject]);
-  if (dup) return back(res, `"${s.subject}" is already in your sequence.`);
+  if (dup) return back(res, `"${s.subject}" is already in your sequence.`, 'top');
   const { rows: [st] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES($1,$2,$3,$4) RETURNING id', [s.day, s.subject, s.body, s.skip_tag]);
   const n = (await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT id,'drip',$2,$3,confirmed_at+make_interval(days=>$4),$1 FROM subscribers
     WHERE status='subscribed' AND confirmed_at IS NOT NULL AND confirmed_at+make_interval(days=>$4) > now()`, [st.id, s.subject, s.body, s.day])).rowCount;
-  back(res, `Added "${s.subject}" on day ${s.day}.${n ? ` ${n} people already in the sequence will get it when they reach that day.` : ''} You can change its day or text on the sequence page.`);
+  back(res, `Added "${s.subject}" on day ${s.day}.${n ? ` ${n} people already in the sequence will get it when they reach that day.` : ''} You can change its day or text right here.`, 'step-' + st.id);
 });
 app.post('/admin/sequence/new', admin, urlenc, async (req, res) => {
   const { day_offset, subject, body, backfill } = req.body, d = Math.max(0, parseInt(day_offset) || 0);
   const { rows: [s] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag) VALUES($1,$2,$3,$4) RETURNING id', [d, subject, body, String(req.body.skip_tag || '').trim().toLowerCase().slice(0, 80) || null]);
   let n = 0;
   if (backfill) n = (await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT id,'drip',$2,$3,GREATEST(now(),confirmed_at+make_interval(days=>$4)),$1 FROM subscribers WHERE status='subscribed'`, [s.id, subject, body, d])).rowCount;
-  back(res, `Added. ${n} existing subscribers scheduled.`);
+  back(res, `Added. ${n} existing subscribers scheduled.`, 'step-' + s.id);
 });
 app.post('/admin/sequence/:id', admin, urlenc, async (req, res) => {
   const { day_offset, subject, body } = req.body, id = +req.params.id, d = Math.max(0, parseInt(day_offset) || 0);
   await q('UPDATE sequence_steps SET day_offset=$2,subject=$3,body=$4,skip_tag=$5 WHERE id=$1', [id, d, subject, body, String(req.body.skip_tag || '').trim().toLowerCase().slice(0, 80) || null]);
   const r = await q(`UPDATE email_queue e SET subject=$2, html=$3, scheduled_at=s.confirmed_at+make_interval(days=>$4) FROM subscribers s WHERE e.subscriber_id=s.id AND e.step_id=$1 AND e.status='queued'`, [id, subject, body, d]);
-  back(res, `Saved. Updated ${r.rowCount} waiting emails.`);
+  back(res, `Saved. Updated ${r.rowCount} waiting emails.`, 'step-' + id);
 });
 app.post('/admin/sequence/:id/delete', admin, urlenc, async (req, res) => {
   const id = +req.params.id;
   const r = await q(`UPDATE email_queue SET status='skipped' WHERE step_id=$1 AND status='queued'`, [id]);
   await q('DELETE FROM sequence_steps WHERE id=$1', [id]);
-  back(res, `Deleted. Cancelled ${r.rowCount} waiting emails.`);
+  back(res, `Deleted. Cancelled ${r.rowCount} waiting emails.`, 'top');
 });
 app.post('/admin/sequence/:id/test', admin, urlenc, async (req, res) => {
   const { subject, body } = req.body, fake = { name: 'Test Friend', country: 'Nigeria' };
   await send(E.REPLY_TO, '[TEST] ' + merge(subject, fake), merge(toHtml(body), fake), '00000000-0000-0000-0000-000000000000');
-  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text currently in the form, saved or not.');
+  back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text currently in the form, saved or not.', 'step-' + req.params.id);
 });
 app.get('/admin/export.:f', admin, async (req, res) => {
   const { rows } = await q('SELECT name,email,country,status,created_at,confirmed_at FROM subscribers ORDER BY id');
