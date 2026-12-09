@@ -22,6 +22,8 @@ import { renderLanding, renderThanks } from './landing-page.js';
 import { CONTENT } from './landing-content.js';
 import { blockedSet, trackingBlocked } from './ads/util.js';
 import path from 'node:path';
+import fs from 'node:fs';
+import { listBackups, backupStatus, backupPath, backupText } from './backups.js';
 import { startWatchdog } from './ads/watchdog.js';
 import { makeBlog, seedBlogPosts } from './blog.js';
 const app = express(), E = process.env, validator = new SnsValidator();
@@ -38,7 +40,7 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
-const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/ads>Ads agent</a></p>';
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
@@ -220,6 +222,7 @@ app.get('/admin', admin, async (_, r) => {
   if (br.paused) warn.push(`<b>Sending is PAUSED by the circuit breaker.</b> Since ${esc(new Date(br.since).toLocaleString('en-GB'))}: ${br.sent} sent, ${br.b} bounces, ${br.c} complaints (limits: 2% bounces, 0.05% complaints). Fix the cause first (usually a bad imported list), then resume. Resuming starts the count again from now.<form method=post action=/admin/breaker/resume onsubmit="return confirm('Resume sending? Only do this after fixing the cause of the bounces or complaints.')"><button style="background:#a33;margin-top:8px">Resume sending</button></form>`);
   const { rows: [dl] } = await q(`SELECT count(*) FILTER (WHERE confirmed_at > now()-interval '30 days') conf, count(*) FILTER (WHERE confirmed_at > now()-interval '30 days' AND downloaded_at IS NOT NULL) dl FROM subscribers`);
   const quota = await getQuota(), sesReady = !!quota || !!SNS_TOPICS.length; // before Amazon is set up, one plain note instead of technical warnings
+  const bk = backupStatus(); if (bk.visible && !bk.ok) warn.push(`<b>Backups need attention.</b> ${esc(backupText(bk))} See <a href=/admin/backups>Backups</a>.`);
   if (!sesReady) warn.unshift('<b>Email sending is not connected yet.</b> It starts once Amazon (AWS) is set up. Until then nothing is sent, and new signups wait safely in the queue.');
   else if (!SNS_TOPICS.length) warn.push('<b>SNS_TOPIC_ARN is not set.</b> Put your bounce topic ARN in .env so bounce messages from other Amazon accounts are refused.');
   const { rows: [cl] } = await q(`SELECT count(*) clicks, count(DISTINCT subscriber_id) people FROM clicks WHERE at>now()-interval '7 days'`); const { rows } = await q(`SELECT status, count(*) FROM subscribers GROUP BY 1`), { rows: [qq] } = await q(`SELECT count(*) FILTER (WHERE status='queued') queued, count(*) FILTER (WHERE status='sent') sent, count(*) FILTER (WHERE status='failed') failed FROM email_queue`);
@@ -261,6 +264,18 @@ app.post('/admin/import/undo', admin, express.urlencoded({ extended: false }), a
 
 // ---- Drip sequence editor ----
 const urlenc = express.urlencoded({ extended: false, limit: '1mb' });
+// Backups: the daily copies of the whole list, made by the backup container. Download one now and then and keep it off the server.
+app.get('/admin/backups', admin, (req, res) => {
+  const list = listBackups(), st = backupStatus();
+  const body = !list ? '<p>The backups folder is not visible here. On the VPS, backups are made by the "backup" part of Lead Engine and appear here once it has run.</p>'
+    : `<p>${esc(backupText(st))}</p><p>A copy of your whole database (subscribers, emails, results) is saved every day on the server and kept for 14 days. If the server is ever lost, these copies are lost with it, so <b>download one about once a week</b> and keep it in Google Drive or on a laptop. The files hold personal data: keep them private.</p>
+${list.length ? `<table style="border-collapse:collapse;font:14px Arial">${list.map(b => `<tr><td style="padding:6px 12px 6px 0">${esc(b.name)}</td><td style="padding:6px 12px">${Math.max(1, Math.round(b.size / 1024))} KB</td><td><a href="/admin/backups/${encodeURIComponent(b.name)}">Download</a></td></tr>`).join('')}</table>` : ''}`;
+  res.send(page(`${NAV}<h2>Backups</h2>${st.failed ? '<p style="color:#a33"><b>The last backup attempt failed.</b> Check with: docker compose logs backup</p>' : ''}${body}`, 'Backups'));
+});
+app.get('/admin/backups/:name', admin, (req, res) => {
+  const f = backupPath(req.params.name); if (!f || !fs.existsSync(f)) return res.status(404).send('Not found');
+  res.set('Cache-Control', 'no-store'); res.download(f, req.params.name);
+});
 app.use('/admin/ads', admin, makeAdsRouter({ page, NAV })); // the ads agent
 app.use('/admin/newsletters', admin, makeNewsletterRouter({ page, NAV })); // newsletters: write, test, send, results
 const blog = makeBlog({ page, NAV, detectCode, regionName: c => { try { return regionNames.of(c); } catch { return ''; } }, needsTick, CONTENT });

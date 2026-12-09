@@ -156,7 +156,8 @@ The files `Dockerfile` and `docker-compose.yml` run everything: the database, th
 6. Check: `docker compose ps` shows everything Up, and https://join.kevinashwe.com/health says ok.
 
 Updating later: `git pull && docker compose up -d --build`. Logs: `docker compose logs -f web worker ads`.
-Backups: `docker compose exec -T db pg_dump -U leads leads > backup.sql` (copy it off the server regularly).
+**Backups (automatic).** The "backup" part saves the whole database every day to `/var/backups/leadengine` on the VPS and keeps 14 days. It starts with everything else. Download a copy about once a week from Admin > Backups and keep it in Google Drive or on a laptop (it holds personal data, keep it private). The dashboard and the self test warn you if backups stop.
+To restore a backup (only if the database is lost): `gunzip -c leads-YYYY-MM-DD.sql.gz | docker compose exec -T db psql -U leads -d leads` into an empty database.
 
 **Automatic updates.** Run once on the VPS: `bash /opt/leadengine/scripts/install-auto-update.sh`. After that the server checks GitHub every 5 minutes and installs any new version by itself (your .env and data are kept; if a new version fails to build, the old one keeps running). The dashboard shows the running version. What it did: `tail -n 20 /var/log/leadengine-update.log`.
 

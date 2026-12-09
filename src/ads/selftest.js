@@ -11,6 +11,7 @@ import { forecastBudget } from './forecast.js';
 import { seasons } from './calendar.js';
 import { aiConfigured } from './brain.js';
 import { formsConfigured } from './meta.js';
+import { backupStatus, backupText } from '../backups.js';
 import { sesConfigured, SITE } from '../mail.js';
 import { money, num } from './util.js';
 
@@ -63,6 +64,12 @@ export async function selfTest({ unit = true } = {}) {
     if (num(t.sales)) add(num(t.sales_matched) / num(t.sales) < 0.5 ? 'warn' : 'ok', 'Sales matched to subscribers', `${t.sales_matched} of ${t.sales} sales (90 days) belong to someone on the list, so sales count toward the ads that brought them.`);
   });
 
+  await time('Backups', async () => { const b = backupStatus(); if (b.visible) add(b.ok ? 'ok' : 'problem', 'Backups', backupText(b)); });
+  await time('Follow-up emails', async () => {
+    const { rows: [d] } = await q(`SELECT count(*) n, count(*) FILTER (WHERE body LIKE '%Edit this follow-up%') placeholder FROM sequence_steps`);
+    add(!num(d.n) || num(d.placeholder) ? 'problem' : 'ok', 'Follow-up emails', !num(d.n) ? 'There are no follow-up emails. New subscribers get the welcome email and nothing more. Add them in Admin > Drip sequence.'
+      : num(d.placeholder) ? `${d.placeholder} follow-up email(s) still have placeholder text. Edit them in Admin > Drip sequence.` : `${d.n} follow-up emails are set up.`);
+  });
   await time('Lead forms', async () => {
     if (!formsConfigured()) return;
     const ready = st.lead_page_subscribed === '1' && st.leadform_id && process.env.META_APP_SECRET && process.env.META_VERIFY_TOKEN;
