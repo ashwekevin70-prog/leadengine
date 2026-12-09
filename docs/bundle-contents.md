@@ -78,3 +78,13 @@ Always tell a new buyer to read this first.
 - Bishop Felix Young, General Overseer, Greenfield Ministry, Nigeria: "Your teachings have encouraged me to examine my church structure and identify the skills I lack. With the materials provided, I have been able to improve myself and train my ministers effectively."
 - Pst Caleb, Ireland: "Some materials can only be fully valued when you have personally experienced the problems they were designed to solve."
 - Apostle Thabo Tukela, South Africa: "I've been looking for these materials for many years and I never found them until I met you."
+
+## Kevin's other products (introduce later)
+
+The bundle is the main product. Kevin has many other products in his store:
+https://kevinashwe.selar.com/
+
+Do not promote the other products in emails, ads or sales copy until Kevin says it is time.
+When he does, read the store (or ask him for the list) and add each product here with its exact
+title, price and link. Known titles so far: Church Treasurer's Handbook, plus several of the files in
+the bundle that are also sold one by one.

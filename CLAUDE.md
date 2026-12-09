@@ -2,6 +2,8 @@
 
 - Before writing any email, newsletter, blog article, ad or sales copy that mentions Kevin's
   Efficient Church Structure and System Bundle, read docs/bundle-contents.md. Name files exactly as listed there.
+- The bundle is Kevin's main product. His other products (https://kevinashwe.selar.com/) are introduced
+  later: do not promote them until he says so. See the end of docs/bundle-contents.md.
 - Kevin's writing style: src/writing-style.js. Start "Beloved {{FirstName}},". Sign off:
   "Blessings," then "Kevin Ashwe" then "The School of the Local Church". Plain, short sentences.
   "Church" with a capital C. Never use em dashes or en dashes.
