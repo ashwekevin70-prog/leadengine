@@ -217,3 +217,10 @@ People sign up inside Facebook or Instagram without leaving the app. It is usual
 7. When you plan a leads campaign, pick "Instant form" as where people sign up. Start small (about $5 a day) next to a page campaign and compare on the Intelligence page.
 
 If the webhook misses a lead, the ads worker collects any missed leads every 15 minutes. Have your lawyer check the privacy policy at /privacy.
+
+## Conferences and seminars
+
+Admin > Events: global conferences, seminars and meeting rooms on our own video server, with registration (name, email,
+country, Church), personal join links, reminders, chat and questions, attendance, recording and replays.
+Pre-recorded events work now. Live video is switched on later with `bash scripts/video-setup.sh video.kevinashwe.com`
+on a bigger server. Full guide: [docs/video-server.md](docs/video-server.md).

@@ -1,0 +1,11 @@
+# Lets you stream into a room from OBS or another studio app (Admin > Events > Studio > Create a stream key).
+api_key: __KEY__
+api_secret: __SECRET__
+ws_url: ws://leadengine-livekit:7880
+redis:
+  address: leadengine-video-redis:6379
+rtmp_port: 1935
+http_relay_port: 9090
+health_port: 8081
+logging:
+  level: info

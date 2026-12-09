@@ -9,3 +9,5 @@
   "Church" with a capital C. Never use em dashes or en dashes.
 - The follow-up emails live in src/sequence-v2.js. Kevin edits the live copies in Admin > Drip sequence:
   never overwrite an email he edited (changes go through fingerprint-checked updates in src/sequence-upgrade.js).
+- Conferences and seminars (Admin > Events) are explained in docs/video-server.md. Live video runs on our own
+  LiveKit server (not YouTube or Zoom); it is switched on with scripts/video-setup.sh once the bigger server exists.

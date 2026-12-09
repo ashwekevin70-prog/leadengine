@@ -79,3 +79,24 @@ CREATE TABLE IF NOT EXISTS app_flags(name TEXT PRIMARY KEY, at TIMESTAMPTZ DEFAU
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS tz TEXT; -- time zone from their browser at signup, so follow-ups arrive in daytime
 ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS buyer_subject TEXT; -- optional version of a sales email for people who already bought
 ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS buyer_body TEXT;
+-- Conferences and seminars (src/events.js)
+CREATE TABLE IF NOT EXISTS events(id SERIAL PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'broadcast', starts_at TIMESTAMPTZ NOT NULL, duration_min INT NOT NULL DEFAULT 90,
+  video_url TEXT, replay_url TEXT, replay_on BOOLEAN DEFAULT true, open BOOLEAN DEFAULT true, capacity INT,
+  speakers TEXT DEFAULT '', room TEXT UNIQUE NOT NULL DEFAULT ('ev-' || replace(gen_random_uuid()::text, '-', '')),
+  recording_id TEXT, ingress JSONB, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS event_registrations(id SERIAL PRIMARY KEY, event_id INT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, email TEXT NOT NULL, country TEXT DEFAULT '', church TEXT DEFAULT '', tz TEXT,
+  token UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(), consent BOOLEAN DEFAULT false, ip TEXT,
+  reminded_24h TIMESTAMPTZ, reminded_1h TIMESTAMPTZ, replay_sent TIMESTAMPTZ, emails_off BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT now(), UNIQUE(event_id, email));
+CREATE TABLE IF NOT EXISTS event_attendance(registration_id INT NOT NULL REFERENCES event_registrations(id) ON DELETE CASCADE, mode TEXT NOT NULL,
+  first_at TIMESTAMPTZ DEFAULT now(), last_at TIMESTAMPTZ DEFAULT now(), seconds INT DEFAULT 0, PRIMARY KEY(registration_id, mode));
+CREATE TABLE IF NOT EXISTS event_chat(id BIGSERIAL PRIMARY KEY, event_id INT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  registration_id INT REFERENCES event_registrations(id) ON DELETE CASCADE, name TEXT NOT NULL, country TEXT DEFAULT '',
+  body TEXT NOT NULL, question BOOLEAN DEFAULT false, host BOOLEAN DEFAULT false, hidden BOOLEAN DEFAULT false, answered BOOLEAN DEFAULT false, at TIMESTAMPTZ DEFAULT now());
+CREATE INDEX IF NOT EXISTS event_chat_ev ON event_chat(event_id, id);
+ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS registration_id INT REFERENCES event_registrations(id) ON DELETE CASCADE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS speaker_key UUID NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE events ADD COLUMN IF NOT EXISTS tz TEXT DEFAULT 'Africa/Lagos';
+CREATE INDEX IF NOT EXISTS eq_registration ON email_queue(registration_id) WHERE registration_id IS NOT NULL;

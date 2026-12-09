@@ -1,0 +1,4 @@
+# The live video server's address. scripts/video-setup.sh replaces __DOMAIN__ and copies this file to /opt/caddy-sites.
+__DOMAIN__ {
+	reverse_proxy leadengine-livekit:7880
+}

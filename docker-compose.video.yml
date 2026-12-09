@@ -1,0 +1,56 @@
+# Our own live video server for conferences, seminars and meeting rooms (Admin > Events).
+# Not started until you run:  bash scripts/video-setup.sh video.kevinashwe.com   (see docs/video-server.md)
+# Needs a bigger server: plan on 8 CPU cores and 16 GB of memory for large global sessions with recording.
+name: leadengine-video
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: leadengine-video-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+  # The video server itself. Browsers connect to it through Caddy (wss://video...), and send video on ports 7881/7882.
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: leadengine-livekit
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ./video/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+    depends_on: [redis]
+    networks: [default, front]
+
+  # The recorder (Start recording in the studio).
+  egress:
+    image: livekit/egress:latest
+    container_name: leadengine-egress
+    restart: unless-stopped
+    cap_add: [SYS_ADMIN]
+    environment:
+      EGRESS_CONFIG_FILE: /etc/egress.yaml
+    volumes:
+      - ./video/egress.yaml:/etc/egress.yaml:ro
+      - /var/lib/leadengine/media:/out
+    depends_on: [livekit]
+
+  # Streaming in from OBS (optional).
+  ingress:
+    image: livekit/ingress:latest
+    container_name: leadengine-ingress
+    restart: unless-stopped
+    environment:
+      INGRESS_CONFIG_FILE: /etc/ingress.yaml
+    volumes:
+      - ./video/ingress.yaml:/etc/ingress.yaml:ro
+    ports:
+      - "1935:1935/tcp"
+    depends_on: [livekit]
+
+networks:
+  front:
+    external: true
+    name: church-workers-academy_default

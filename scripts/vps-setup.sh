@@ -30,9 +30,14 @@ if docker network inspect "$FRONT_NET" >/dev/null 2>&1; then setkv COMPOSE_FILE 
 # The leads page moved from kevinashwe.com to join.kevinashwe.com.
 grep -q '^SITE_URL=https://kevinashwe.com$' .env && setkv SITE_URL https://join.kevinashwe.com && echo "Web address updated to https://join.kevinashwe.com"
 
+# Folder for event videos and live recordings (the app runs as user 1000; the recorder writes into recordings/).
+mkdir -p /var/lib/leadengine/media/recordings && chown 1000:1000 /var/lib/leadengine/media && chmod 777 /var/lib/leadengine/media/recordings
+
 echo "Building and starting Lead Engine. The first time takes a few minutes..."
 export GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 docker compose up -d --build || { echo "Start failed. Send a screenshot of the lines above."; exit 1; }
+# The live video server, once it has been set up with scripts/video-setup.sh, is updated with the app.
+if [ -f video/.ready ]; then docker compose -p leadengine-video -f docker-compose.video.yml up -d || echo "The video server did not start. Run: bash scripts/video-setup.sh"; fi
 
 # Load the follow-up emails the first time only (while the placeholder emails are still there).
 n=$(docker compose exec -T db psql -U leads -d leads -Atc "SELECT count(*) FROM sequence_steps WHERE body LIKE '%Edit this follow-up%'" 2>/dev/null || echo 0)

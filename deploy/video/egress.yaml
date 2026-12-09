@@ -1,0 +1,8 @@
+# The recorder. It joins the room like a viewer and saves what everyone sees and hears as an MP4 in /var/lib/leadengine/media/recordings.
+api_key: __KEY__
+api_secret: __SECRET__
+ws_url: ws://leadengine-livekit:7880
+redis:
+  address: leadengine-video-redis:6379
+health_port: 8080
+log_level: info

@@ -28,6 +28,7 @@ import { STEPS_V2 } from './sequence-v2.js';
 import { validZone } from './sendtime.js';
 import { startWatchdog } from './ads/watchdog.js';
 import { makeBlog, seedBlogPosts } from './blog.js';
+import { makeEvents } from './events.js';
 const app = express(), E = process.env, validator = new SnsValidator();
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 app.set('trust proxy', 1);
@@ -42,7 +43,7 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
-const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
@@ -191,7 +192,9 @@ app.get('/download/:t', async (req, res) => { // permanent email link, short-liv
   if (!E.S3_BUCKET) return res.download(LOCAL_FILE, E.S3_FILENAME || 'download.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>'))); // the manual kept on this server
   res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
 });
-const unsub = async (req, res) => { if (isUuid(req.params.t)) await q(`UPDATE subscribers SET status='unsubscribed', unsubscribed_at=now() WHERE token=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {}); res.send(page('<h2>You are unsubscribed.</h2><p>You will not receive further emails.</p>')); };
+const unsub = async (req, res) => { if (isUuid(req.params.t)) { await q(`UPDATE subscribers SET status='unsubscribed', unsubscribed_at=now() WHERE token=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {});
+    await q('UPDATE event_registrations SET emails_off=true WHERE token=$1', [req.params.t]).catch(() => {}); } // event reminders use the registration's own link
+  res.send(page('<h2>You are unsubscribed.</h2><p>You will not receive further emails.</p>')); };
 app.get('/u/:t', (req, res) => res.send(page(`<h2>Unsubscribe?</h2><p>Click the button to stop receiving emails.</p><form method=post action="/u/${esc(req.params.t)}"><button>Yes, unsubscribe me</button></form>`)));
 app.post('/u/:t', express.urlencoded({ extended: false }), unsub); // also serves RFC 8058 one-click // POST supports RFC 8058 one-click
 
@@ -422,7 +425,7 @@ app.get('/data/:t/export', async (req, res) => { const s = await subByToken(req.
   const { rows: em } = await q('SELECT kind,subject,status,sent_at FROM email_queue WHERE subscriber_id=$1 ORDER BY id', [s.id]); const { token, ...mine } = s;
   res.attachment('my-data.json').type('json').send(JSON.stringify({ subscriber: mine, emails: em }, null, 2)); });
 app.post('/data/:t/delete', async (req, res) => { const s = await subByToken(req.params.t);
-  if (s) { await q('INSERT INTO erased(hash) VALUES($1) ON CONFLICT DO NOTHING', [hash(s.email)]); await q('DELETE FROM email_queue WHERE subscriber_id=$1', [s.id]); await q('DELETE FROM subscribers WHERE id=$1', [s.id]); }
+  if (s) { await q('INSERT INTO erased(hash) VALUES($1) ON CONFLICT DO NOTHING', [hash(s.email)]); await q('DELETE FROM email_queue WHERE subscriber_id=$1', [s.id]); await q('DELETE FROM subscribers WHERE id=$1', [s.id]); await q('DELETE FROM event_registrations WHERE email=$1', [s.email]); }
   res.send(page('<h2>Done</h2><p>Your data has been deleted and you will not receive further emails.</p>')); });
 app.get('/admin/tags', admin, async (_, r) => { const { rows } = await q('SELECT t, count(*) FROM subscribers, unnest(tags) t GROUP BY t ORDER BY 2 DESC');
   r.send(page(`${NAV}<h2>Tags</h2><pre>${rows.map(x => esc(x.t) + ': ' + x.count).join('\n') || 'No tags yet'}</pre><form method=post action=/admin/tags><label>Emails (one per line)</label><textarea name=emails rows=8 style="width:100%"></textarea><label>Tag</label><input name=tag placeholder="e.g. customer" required><label>Action</label><select name=mode style="width:100%;padding:12px;margin:6px 0 12px"><option value=add>Add tag</option><option value=remove>Remove tag</option></select><button>Apply</button></form>`, 'Tags')); });
@@ -434,6 +437,13 @@ const SUN = `s.status='subscribed' AND coalesce(s.last_engaged_at, s.confirmed_a
 app.get('/admin/sunset', admin, async (req, res) => { const d = Math.max(30, parseInt(req.query.days) || 120), { rows: [c] } = await q(`SELECT count(*) FROM subscribers s WHERE ${SUN}`, [d]);
   res.send(page(`${NAV}<h2>Sunset inactive subscribers</h2><p>People who received at least 3 emails from this system and clicked nothing for ${d} days: <b>${c.count}</b>. Marking them inactive stops sending to them. They return automatically if they click a link later.</p><form method=get><label>Days without a click</label><input name=days type=number value=${d}><button>Recount</button></form><form method=post action=/admin/sunset><input type=hidden name=days value=${d}><button style="background:#a33;margin-top:10px">Mark ${c.count} inactive</button></form>`, 'Sunset')); });
 app.post('/admin/sunset', admin, express.urlencoded({ extended: false }), async (req, res) => { const r = await q(`UPDATE subscribers s SET status='inactive' WHERE ${SUN}`, [Math.max(30, parseInt(req.body.days) || 120)]); res.send(page(`${NAV}<p>${r.rowCount} marked inactive.</p>`)); });
+// Conferences and seminars (events.js). Someone who ticks "also send me the manual" joins the list, pending until they confirm.
+async function joinList({ name, email, country, tz, ip }) {
+  const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,tz) VALUES($1,$2,$3,$4,$5,'event',$6) ON CONFLICT(email) DO NOTHING RETURNING *`,
+    [email, name, country, 'Ticked on an event registration form: also send me the free manual and emails on Church structure.', ip, validZone(tz) ? tz : null]);
+  if (s) { await q('UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=1 WHERE id=$1', [s.id]); await sendConfirm(s, firstName(name)); }
+}
+{ const ev = makeEvents({ page, NAV, detectCountry, limited, joinList }); app.use(ev.pub); app.use('/admin/events', admin, ev.adm); }
 app.use((err, req, res, next) => { console.error(err); if (res.headersSent) return next(err); res.status(500).send(page('<p>Something went wrong. Please try again in a moment.</p>')); });
 process.on('unhandledRejection', e => console.error('Unhandled', e));
 
