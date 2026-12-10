@@ -5,7 +5,7 @@ import SnsValidator from 'sns-validator';
 import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, confirmSubject, confirmHtml } from './mail.js';
+import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
 import { tidyName, firstName, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems, makeLimiter } from './util.js';
 import { readPurchase } from './purchase.js';
@@ -150,10 +150,10 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
     await q(`UPDATE subscribers SET status='pending', source='landing', name=$2, country=$3, consent_text=$4, consent_ip=$5, suppressed_reason=NULL, suppressed_at=NULL, confirm_sends=0, confirm_sent_at=NULL WHERE id=$1`, [s.id, name, country, consentText, ip]);
     s.status = 'pending';
   } else if (s.status === 'suppressed') return fail(`We cannot send email to this address. Please use a different email address, or write to ${E.REPLY_TO}.`);
-  if (s.status === 'pending' || s.status === 'subscribed') {
+  if (s.status === 'pending') {
     await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
     await sendConfirm(s, name.split(' ')[0]).catch(console.error);
-  }
+  } else if (s.status === 'subscribed' || s.status === 'inactive') await queueAlready(q, s, firstName(s.name) || name.split(' ')[0]).catch(console.error);
   res.send(thanks(email));
 });
 // "Send the email again" on the check-your-inbox page: signed, only for people still unconfirmed, at most 3 extra times, 2 minutes apart.

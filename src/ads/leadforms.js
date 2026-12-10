@@ -12,7 +12,7 @@ import { q } from '../db.js';
 import * as meta from './meta.js';
 import { TYPOS, DISPOSABLE, tidyName } from '../util.js';
 import { isoFromName, nameFromIso, trackingBlocked } from './util.js';
-import { confirmSubject, confirmHtml } from '../mail.js';
+import { confirmSubject, confirmHtml, queueAlready } from '../mail.js';
 import { getSettings, setSetting } from './settings.js';
 
 const E = () => process.env;
@@ -117,7 +117,7 @@ export async function ingestLead(id, { lead = null, mx = hasMail } = {}) {
         suppressed_reason=CASE WHEN $11 THEN NULL ELSE suppressed_reason END, suppressed_at=CASE WHEN $11 THEN NULL ELSE suppressed_at END,
         confirm_sends=CASE WHEN $11 THEN 0 ELSE confirm_sends END
       WHERE id=$1 RETURNING *`, [old.id, p.name, fresh, attr.utm_source, attr.utm_medium, attr.utm_campaign, attr.utm_content, attr.utm_term, p.created, id, rejoin, consent]));
-    outcome = s.status === 'subscribed' ? 'already subscribed' : rejoin ? 'rejoined' : 'already waiting to confirm';
+    outcome = ['subscribed', 'inactive'].includes(s.status) ? 'already subscribed' : rejoin ? 'rejoined' : 'already waiting to confirm';
   }
   // The confirmation email. Queued, so it works from the website and from the ads worker alike; the email worker sends it within seconds.
   if (s.status === 'pending' && +(s.confirm_sends || 0) < 4) {
@@ -125,6 +125,7 @@ export async function ingestLead(id, { lead = null, mx = hasMail } = {}) {
       WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(), confirmHtml(s, (s.name || '').split(' ')[0])]);
     if (qd.rowCount) await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
   }
+  if (outcome === 'already subscribed') await queueAlready(q, s, (s.name || '').split(' ')[0]).catch(e => console.error('already email', e.message));
   if (outcome === 'added' || outcome === 'rejoined') await crmStage(s.id, 'lead', p.created).catch(e => console.error('Meta lead stage failed:', e.message));
   return done(outcome, p.fixed ? `email typo corrected to ${p.email}` : '', s.id, p);
 }

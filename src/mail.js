@@ -44,6 +44,15 @@ export async function emailAdmin(subject, html, text, to) { // plain report emai
 }
 
 // The confirmation email (double opt-in). Shared by the signup page and the Meta lead form intake.
+// For people already confirmed who sign up again (landing page or Facebook form): no confirming needed, just the manual again.
+export const alreadySubject = () => `You are already with us. Here is your ${process.env.LEAD_MAGNET_NAME} again`;
+export const alreadyHtml = (s, first) => `<p>${first ? 'Beloved ' + esc(first) : 'Dearly Beloved'},</p><p>You asked for <b>${esc(process.env.LEAD_MAGNET_NAME)}</b> again. Good news: you are already on our list, so there is nothing to confirm.</p><p>Here is your copy:</p><p><a href="${SITE}/download/${s.token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a></p><p>You will keep getting my emails as before. If you did not ask for this, you can ignore this email. Nothing changes.</p><p>Blessings,<br>Kevin Ashwe<br>The School of the Local Church</p>`;
+// Queue it at most once every 6 hours per person, so nobody can flood someone's inbox by typing their address again and again.
+export async function queueAlready(q, s, first) {
+  const r = await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT $1,'already',$2,$3,now()
+    WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='already' AND (status IN ('queued','sending') OR sent_at > now()-interval '6 hours'))`, [s.id, alreadySubject(), alreadyHtml(s, first)]);
+  return r.rowCount > 0;
+}
 export const confirmSubject = () => `Confirm your email to get your free ${process.env.LEAD_MAGNET_NAME}`;
 export const confirmHtml = (s, first) => { const link = `${SITE}/confirm/${s.token}`;
   return `<p>${first ? 'Beloved ' + esc(first) : 'Dearly Beloved'},</p><p>Please confirm your email to receive your free <b>${esc(process.env.LEAD_MAGNET_NAME)}</b>.</p><p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and Download</a></p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`; };
