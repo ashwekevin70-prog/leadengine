@@ -7,7 +7,7 @@ import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, confirmSubject, confirmHtml } from './mail.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
-import { tidyName, firstName, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems } from './util.js';
+import { tidyName, firstName, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems, makeLimiter } from './util.js';
 import { readPurchase } from './purchase.js';
 import { breakerState, resumeBreaker } from './breaker.js';
 import { getReminder, saveReminder, reminderStats, reminderHtml, reminderSubject, LIMITS as REMIND } from './reminder.js';
@@ -84,9 +84,8 @@ async function sendConfirm(s, first) {
 }
 // Tokens are compared as uuid (uses the index); anything that is not a uuid is simply not found.
 const subByToken = t => isUuid(t) ? q('SELECT * FROM subscribers WHERE token=$1', [t]).then(r => r.rows[0]).catch(() => null) : Promise.resolve(null);
-const hits = new Map();
-const limited = ip => { const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > 8; };
-setInterval(() => hits.clear(), 3600e3);
+const limited = makeLimiter({ perIp: +E.SIGNUP_LIMIT_PER_IP || 120 });
+setInterval(() => limited.reset(), 3600e3);
 
 app.use('/static', express.static(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public'), { maxAge: '30d', immutable: true }));
 async function landing(req, res, { lp, values, error, status = 200 } = {}) {
@@ -122,7 +121,7 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   const values = () => ({ name, email, country, consent: !!b.consent });
   const fail = async (m, status = 400) => landing(req, res, { lp: await variantById(b.lpf || b.lpv, !!b.lpf), values: values(), error: m, status });
   if (b.website) return res.send(thanks(email || 'your address')); // honeypot: bots see the normal page and nothing happens
-  if (limited(ip)) return fail('Too many attempts from your connection. Please try again in an hour.', 429);
+  if (limited(ip, email)) return fail('Too many attempts from your connection. Please try again in an hour.', 429);
   if (!name) return fail('Please enter your first name.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please enter a valid email address, for example name@gmail.com.');
   if (!country) return fail('Please enter your country.');
@@ -155,7 +154,7 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
 app.post('/resend', express.urlencoded({ extended: false }), async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase(), ts = String(req.body.ts || '');
   if (!/^\d{13}$/.test(ts) || Date.now() - +ts > 864e5 || !safeEqual(resendSig(email, ts), req.body.sig)) return res.status(400).send(thanks(email, { err: 'This page has expired. Please sign up again on the main page.' }));
-  if (limited(clientIp(req))) return res.status(429).send(thanks(email, { err: 'Too many attempts. Please try again in an hour.' }));
+  if (limited(clientIp(req), email)) return res.status(429).send(thanks(email, { err: 'Too many attempts. Please try again in an hour.' }));
   const { rows: [s] } = await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE email=$1 AND status='pending'
     AND coalesce(confirm_sends,0) < 4 AND (confirm_sent_at IS NULL OR confirm_sent_at < now() - interval '2 minutes') RETURNING *`, [email]);
   if (s) { let sent = false; try { sent = await sendConfirm(s, firstName(s.name)); } catch (e) { console.error(e); return res.send(thanks(email, { err: 'We could not send it just now. Please try again in a few minutes.' })); } return res.send(thanks(email, { ok: sent ? 'Sent again. Please check your inbox, Promotions and Spam.' : 'Your email is in the queue and will arrive shortly. Please check your inbox, Promotions and Spam.' })); }
@@ -414,8 +413,9 @@ app.post('/webhook/purchase', express.raw({ type: '*/*', limit: '1mb' }), async 
 app.get('/health', async (_, r) => { await q('SELECT 1'); r.send('ok'); });
 app.get('/data', (_, r) => r.send(page(`<h2>Your data</h2><p>Enter your email and we will send you a link to download or delete the data we hold about you.</p><form method=post action=/data><input name=email type=email required><button>Send me the link</button></form>`)));
 app.post('/data', express.urlencoded({ extended: false }), async (req, res) => {
-  if (limited(clientIp(req))) return res.status(429).send('Too many attempts');
-  const email = String(req.body.email || '').trim().toLowerCase(), { rows: [s] } = await q('SELECT token FROM subscribers WHERE email=$1', [email]);
+  const email = String(req.body.email || '').trim().toLowerCase();
+  if (limited(clientIp(req), email)) return res.status(429).send('Too many attempts');
+  const { rows: [s] } = await q('SELECT token FROM subscribers WHERE email=$1', [email]);
   if (s) await send(email, 'Your data request', `<p>Use this link to download or delete the data we hold about you:</p><p><a href="${SITE}/data/${s.token}">Manage my data</a></p><p>If you did not ask for this, ignore this email.</p>`, s.token).catch(console.error);
   res.send(page('<p>If that email is on our list, we have sent you a link.</p>'));
 });

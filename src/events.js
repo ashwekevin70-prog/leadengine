@@ -169,7 +169,7 @@ export function makeEvents({ page, NAV, detectCountry, limited, joinList }) {
     const values = { name, email, country, church, consent: !!b.consent }, fail = m => regPage(req, res, ev, { values, error: m, status: 400 });
     if (b.website) return res.send(shell(ev.title, '<h1>Thank you</h1><p>Please check your email.</p>'));
     if (!ev.open) return regPage(req, res, ev);
-    if (limited(ip)) return fail('Too many attempts from your connection. Please try again in an hour.');
+    if (limited(ip, email)) return fail('Too many attempts from your connection. Please try again in an hour.');
     if (!name) return fail('Please enter your name.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please enter a valid email address, for example name@gmail.com.');
     const [lp, dom] = email.split('@');

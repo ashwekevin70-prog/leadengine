@@ -30,6 +30,14 @@ export function parseCsv(t, sep = ',') {
 // ---- Request and security helpers (pure, so they can be tested) ----
 // The visitor's real IP. Behind Cloudflare, req.ip is Cloudflare's edge server, shared by thousands of visitors.
 // Set TRUST_CF_HEADER=0 if the server is NOT behind Cloudflare (then the header could be faked).
+// Signup limits. Mobile networks (MTN, Airtel, Glo...) put thousands of phones behind one internet address, so the
+// limit per address is generous. The tight limit is per email address: it stops anyone flooding one inbox.
+export function makeLimiter({ perIp = 60, perEmail = 4 } = {}) {
+  const hits = new Map(), bump = (k, max) => { const n = (hits.get(k) || 0) + 1; hits.set(k, n); return n > max; };
+  const limited = (ip, email) => { const a = bump('ip:' + ip, perIp), b = !!email && bump('em:' + String(email).trim().toLowerCase(), perEmail); return a || b; };
+  limited.reset = () => hits.clear();
+  return limited;
+}
 export const clientIp = (req, env = process.env) => {
   const cf = String(req.headers?.['cf-connecting-ip'] || '').trim();
   return env.TRUST_CF_HEADER !== '0' && /^[0-9a-fA-F:.]{3,45}$/.test(cf) ? cf : req.ip;
