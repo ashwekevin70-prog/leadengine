@@ -380,9 +380,11 @@ app.post('/admin/sequence/:id/test', admin, urlenc, async (req, res) => {
   back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text in the form. Your changes are still there; tap Save changes to keep them.', 'step-' + req.params.id);
 });
 app.get('/admin/export.:f', admin, async (req, res) => {
-  const { rows } = await q('SELECT name,email,country,status,created_at,confirmed_at FROM subscribers ORDER BY id');
-  if (req.params.f === 'xml') return res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<leads count="${rows.length}">\n${rows.map(r => `  <lead><name>${esc(r.name)}</name><email>${esc(r.email)}</email><country>${esc(r.country)}</country><status>${r.status}</status><date>${r.created_at.toISOString()}</date></lead>`).join('\n')}\n</leads>`);
-  res.type('text/csv').attachment('leads.csv').send('Name,Email,Country,Status,Signup\n' + rows.map(r => [r.name, r.email, r.country, r.status, r.created_at.toISOString()].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'));
+  const { rows } = await q('SELECT name,email,country,status,created_at,confirmed_at,source,utm_source,utm_medium FROM subscribers ORDER BY id');
+  // Where each person came from, in plain words (Facebook form, landing page, blog...)
+  const from = r => r.source === 'leadform' ? 'Facebook/Instagram form' : ['landing', 'website'].includes(r.source) ? (/^(meta|facebook|fb|ig|instagram)$/i.test(r.utm_source || '') ? 'Landing page (from Meta ads)' : r.utm_source ? `Landing page (from ${r.utm_source})` : 'Landing page') : r.source || 'Imported or other';
+  if (req.params.f === 'xml') return res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<leads count="${rows.length}">\n${rows.map(r => `  <lead><name>${esc(r.name)}</name><email>${esc(r.email)}</email><country>${esc(r.country)}</country><status>${r.status}</status><from>${esc(from(r))}</from><date>${r.created_at.toISOString()}</date></lead>`).join('\n')}\n</leads>`);
+  res.type('text/csv').attachment('leads.csv').send('Name,Email,Country,Status,Came from,Signup\n' + rows.map(r => [r.name, r.email, r.country, r.status, from(r), r.created_at.toISOString()].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'));
 });
 
 // ---- Click tracking, purchases, data rights, health, tags, sunset ----
