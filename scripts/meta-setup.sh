@@ -26,6 +26,10 @@ docker compose up -d --force-recreate web worker ads >/dev/null 2>&1
 for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3100/health >/dev/null 2>&1 && break; sleep 2; done
 echo; echo "===== Please send Claude a screenshot from here down ====="; echo
 docker compose exec -T web node scripts/meta-check.js
+# Show budgets in the ad account's own money (naira or dollars).
+CUR=$(docker compose exec -T web node scripts/meta-check.js --currency 2>/dev/null | tr -d '[:space:]')
+case "$CUR" in NGN) SYM='₦' ;; USD) SYM='$' ;; GBP) SYM='£' ;; EUR) SYM='€' ;; *) SYM='' ;; esac
+if [ -n "$SYM" ]; then sed -i '/^ADS_CURRENCY_SYMBOL=/d' .env; echo "ADS_CURRENCY_SYMBOL=$SYM" >> .env; docker compose up -d --force-recreate web worker ads >/dev/null 2>&1; echo; echo "Ad money shown as $SYM ($CUR)."; fi
 SITE=$(grep -m1 '^SITE_URL=' .env | cut -d= -f2-)
 echo; echo "For lead forms, in your Meta app > Webhooks > Page:"
 echo "  Callback URL:  ${SITE:-https://join.kevinashwe.com}/webhook/meta-leads"

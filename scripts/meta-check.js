@@ -13,6 +13,10 @@ async function get(path, params = {}, token = E.META_ACCESS_TOKEN) {
   catch (e) { return { err: 'Could not reach Meta (' + e.message + ')' }; }
 }
 const digits = v => String(v || '').replace(/^act_/, '');
+if (process.argv.includes('--currency')) { // prints only the ad account's currency, for scripts/meta-setup.sh
+  const a = E.META_AD_ACCOUNT_ID ? await get('act_' + digits(E.META_AD_ACCOUNT_ID), { fields: 'currency' }) : {};
+  console.log(a.currency || ''); process.exit(0);
+}
 if (!E.META_ACCESS_TOKEN) { bad('Token', 'META_ACCESS_TOKEN is empty.'); process.exit(1); }
 const me = await get('me', { fields: 'id,name' });
 if (me.err) { bad('Token', `Meta refused it: ${me.err}`); process.exit(1); }
