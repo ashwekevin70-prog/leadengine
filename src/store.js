@@ -15,6 +15,8 @@ import { parseTiers, DEFAULT_TIERS, tierLine, currencyFor, priceIn, compareIn, m
 const E = process.env;
 export const MEDIA = () => E.MEDIA_DIR || '/media';
 export const PRODUCTS_DIR = () => E.PRODUCTS_DIR || '/products'; // the paid files: never served directly, only through a paid order's link
+// The store's own address. It lives on the main site (STORE_URL=https://kevinashwe.com) while admin and webhooks stay on SITE.
+export const STORE = () => String(E.STORE_URL || SITE).replace(/\/+$/, '');
 const PS_API = () => E.PAYSTACK_API || 'https://api.paystack.co';
 export const payOn = () => !!E.PAYSTACK_SECRET;
 const h = f => (req, res, next) => Promise.resolve(f(req, res, next)).catch(next);
@@ -115,13 +117,13 @@ input[type=text],input[type=email],input:not([type]){width:100%;padding:13px;bor
 .err{background:#fff3f3;border:1px solid #e0b4b4;padding:10px 12px;border-radius:9px;font-size:14px}.ok{background:#eef8f1;border:1px solid #b5dcc1;padding:10px 12px;border-radius:9px;font-size:14px}`;
 
 function shell(req, { title, desc = '', body, image = '', jsonld = null, count = 0, extra = '', cart = true }) {
-  const url = SITE + req.originalUrl.split('?')[0], img = image ? (image.startsWith('http') ? image : SITE + image) : SITE + '/static/og.jpg';
+  const url = STORE() + req.originalUrl.split('?')[0], img = image ? (image.startsWith('http') ? image : STORE() + image) : STORE() + '/static/og.jpg';
   return `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <meta name=description content="${esc(desc)}"><link rel=canonical href="${esc(url)}"><meta property=og:type content=website><meta property=og:title content="${esc(title)}"><meta property=og:description content="${esc(desc)}"><meta property=og:image content="${esc(img)}"><meta property=og:url content="${esc(url)}"><meta name=twitter:card content=summary_large_image>
 <link rel=icon href=/static/icon.png><style>${CSS}</style>${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}${extra}</head><body>
 <div class=top><div class=wrap><a class=brand href=/store>The School of the Local Church<small>Training resources by Kevin Ashwe</small></a>${cart ? `<a class=cartbtn href=/store/cart data-open-cart>Cart <b data-count>${count}</b></a>` : ''}</div></div>
 ${body}
-<div class=foot><div class=wrap>${esc(E.BRAND || 'The School of the Local Church')}${E.ADDRESS ? ', ' + esc(E.ADDRESS) : ''}. Questions? Write to ${esc(E.REPLY_TO || '')}. <a href=/privacy>Privacy</a> &middot; <a href=/>Free manual</a> &middot; <a href=/blog>Articles</a></div></div>
+<div class=foot><div class=wrap>${esc(E.BRAND || 'The School of the Local Church')}${E.ADDRESS ? ', ' + esc(E.ADDRESS) : ''}. Questions? Write to ${esc(E.REPLY_TO || '')}. <a href="${SITE}/privacy">Privacy</a> &middot; <a href="${SITE}/">Free manual</a> &middot; <a href="${SITE}/blog">Articles</a></div></div>
 <div class=drawer id=drawer hidden><div class=panel id=dpanel></div></div><script src="/store-assets/store.js?v=${esc(E.APP_VERSION || '1')}" defer></script></body></html>`;
 }
 const priceHtml = (p, cur) => { const now = priceIn(p, cur), was = compareIn(p, cur);
@@ -165,6 +167,13 @@ export function makeStore({ page, NAV, detectCode, needsTick, limited, joinList 
   const visitorCur = async req => { const s = await settings(), on = s.usd === '1', c = cookies(req).cur;
     return on && (c === 'USD' || c === 'NGN') ? c : currencyFor(await detectCode(req), on); };
 
+  // Store pages opened on another address (e.g. join.kevinashwe.com/store) move to the store's own address.
+  pub.use((req, res, next) => {
+    if (req.method !== 'GET' || !/^\/(store(\/|$)|thank-?you\/?$)/.test(req.path) || !E.STORE_URL) return next();
+    let host = ''; try { host = new URL(STORE()).host; } catch {}
+    if (!host || req.get('host') === host) return next();
+    res.redirect(301, STORE() + req.originalUrl);
+  });
   pub.use('/store-assets', express.static(new URL('../public/store', import.meta.url).pathname, { maxAge: '1h' }));
 
   // ----- catalog -----
@@ -176,12 +185,12 @@ export function makeStore({ page, NAV, detectCode, needsTick, limited, joinList 
 <section class=hero><div class=wrap><h1>${esc(s.headline)}</h1><p>${esc(s.intro)}</p><div class=chips><span class=chip>Instant download</span><span class=chip>Pay by card, transfer or USSD</span><span class=chip>Trusted by pastors in Nigeria, South Africa, Ireland and beyond</span></div></div></section>
 <div class=wrap>${feat ? `<div class=feat>${coverHtml(feat)}<div><span class=tag>${feat.bestseller ? 'Our most complete resource' : esc(feat.category)}</span><h2><a href="/store/${esc(feat.slug)}" style="color:inherit;text-decoration:none">${esc(feat.title)}</a></h2><p>${esc(feat.subtitle || feat.short)}</p>${lines(feat.includes).length ? `<ul>${lines(feat.includes).slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<p>${priceHtml(feat, cur)}</p><div style="display:flex;gap:10px;flex-wrap:wrap">${addForm(feat, cart.includes(feat.id), { cls: 'buy' })}<a class="btn ghost" href="/store/${esc(feat.slug)}">See everything inside</a></div></div></div>` : ''}
 ${rest.length ? `<div class=section id=all><h2>All resources</h2><div class=filters><button class=on data-cat-btn="">All</button>${cats.map(c => `<button data-cat-btn="${esc(c)}">${esc(c)}</button>`).join('')}<input type=search placeholder="Search by title or topic" data-search aria-label=Search></div>
-<div class=grid id=grid>${rest.map(p => card(p, cur, cart)).join('')}</div><p data-none hidden>Nothing matches that search.</p></div>` : `<div class=box><p>The store opens soon. <a href=/>Get the free manual</a> meanwhile.</p></div>`}
+<div class=grid id=grid>${rest.map(p => card(p, cur, cart)).join('')}</div><p data-none hidden>Nothing matches that search.</p></div>` : `<div class=box><p>The store opens soon. <a href="${SITE}/">Get the free manual</a> meanwhile.</p></div>`}
 <div class=section><h2>What pastors say</h2>${quotesHtml()}</div>
 <div class=section><div class=about><img src=/static/kevin.webp alt="Kevin Ashwe" loading=lazy><div><h2 style="margin:0 0 6px">About Kevin Ashwe</h2><p style="margin:0">Kevin Ashwe is a senior pastor in Abuja, Nigeria. Through The School of the Local Church he helps pastors build Church structures and systems that work, and train every worker to serve well.</p></div></div></div>
 ${s.guarantee ? `<div class="box"><b>Our promise</b><p style="margin:6px 0 0">${esc(s.guarantee)}</p></div>` : ''}<div class=section><h2>Questions</h2>${faqHtml(s)}</div></div>${await stickyHtml(req, cur)}`;
     res.set('Cache-Control', 'private, no-store').send(shell(req, { title: `Store: training resources for pastors and Church workers | ${E.BRAND || 'The School of the Local Church'}`, desc: s.intro, body, count: cart.length,
-      jsonld: { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: all.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/store/${p.slug}`, name: p.title })) } }));
+      jsonld: { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: all.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${STORE()}/store/${p.slug}`, name: p.title })) } }));
   }));
   async function stickyHtml(req, cur) {
     const ids = cartIds(req); if (!ids.length) return '<div class=sticky data-sticky hidden><span class=s data-sticky-text></span><a class="btn buy" href=/store/cart>Checkout</a></div>';
@@ -266,8 +275,8 @@ ${sumHtml(priced)}
     const { rows: [o] } = await q(`INSERT INTO orders(ref,email,name,country,tz,currency,items,subtotal,discount,total,coupon,consent,eu,ip) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [ref, email, name, country, validZone(b.tz) ? b.tz : null, priced.currency, JSON.stringify(items), priced.subtotal, priced.discount, priced.total, priced.coupon, !!b.consent, needsTick(code, country), ip]);
     let r; try {
-      r = await ps('/transaction/initialize', { email, amount: subunits(priced.total), currency: priced.currency, reference: ref, callback_url: `${SITE}/store/paid`,
-        metadata: { order_ref: ref, product: 'store-order', cancel_action: `${SITE}/store/cart?o=${o.token}`, custom_fields: [{ display_name: 'Order', variable_name: 'items', value: items.map(i => i.title).join(', ').slice(0, 250) }] } });
+      r = await ps('/transaction/initialize', { email, amount: subunits(priced.total), currency: priced.currency, reference: ref, callback_url: `${STORE()}/store/paid`,
+        metadata: { order_ref: ref, product: 'store-order', cancel_action: `${STORE()}/store/cart?o=${o.token}`, custom_fields: [{ display_name: 'Order', variable_name: 'items', value: items.map(i => i.title).join(', ').slice(0, 250) }] } });
     } catch (e) { console.error('Paystack initialize', e.message); }
     if (!r?.status || !r.data?.authorization_url) { console.error('Paystack refused', r?.message); await q(`UPDATE orders SET note=$2 WHERE id=$1`, [o.id, String(r?.message || 'no answer').slice(0, 200)]); return fail('We could not reach the payment page just now. Please press Pay again in a moment.'); }
     res.redirect(303, r.data.authorization_url);
@@ -331,7 +340,7 @@ ${bundle ? '<li style="margin:10px 0"><b>Start with the guide.</b> Open "The Eff
 <li style="margin:10px 0"><b>Save your files</b> on your phone or computer, and share them with your leaders as you put them to use.</li>
 <li style="margin:10px 0"><b>Need help?</b> ${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent('Hello, I just bought from Kevin Ashwe and I need help.')}">Message us on WhatsApp</a>` : 'Reply to your receipt email'} and we will sort it out quickly.</li></ol></div>
 <div class=box><h2 style="margin-top:0">Know a pastor who needs this?</h2><p>Send them the free manual. It may be the start of a new season for their Church.</p><a class="btn buy" href="https://wa.me/?text=${encodeURIComponent(share)}">Share on WhatsApp</a></div>
-<div class=about style="margin-bottom:28px"><img src=/static/kevin.webp alt="Kevin Ashwe" loading=lazy><div><p style="margin:0">Thank you for standing with this work. Every purchase helps us train more Church workers around the world. <a href=/blog>Read free articles</a></p></div></div></div>`;
+<div class=about style="margin-bottom:28px"><img src=/static/kevin.webp alt="Kevin Ashwe" loading=lazy><div><p style="margin:0">Thank you for standing with this work. Every purchase helps us train more Church workers around the world. <a href="${SITE}/blog">Read free articles</a></p></div></div></div>`;
     res.set('X-Robots-Tag', 'noindex').send(shell(req, { title: 'Thank you for your purchase', desc: 'Thank you for your purchase', body, cart: false }));
   }));
   pub.get('/store/:slug', h(async (req, res, next) => {
@@ -354,7 +363,7 @@ ${related.length ? `<div class=section><h2>Pastors who chose this also chose</h2
 <div class=sticky data-sticky-product><span class=s>${esc(p.title.length > 34 ? p.title.slice(0, 32) + '...' : p.title)}<br>${money(now, cur)}</span>${addForm(p, false, { label: 'Buy now', cls: 'buy', go: 'cart' })}</div>`;
     res.set('Cache-Control', 'private, no-store').send(shell(req, { title: `${p.title} | ${E.BRAND || 'The School of the Local Church'}`, desc: p.short || p.subtitle || p.title, image: p.cover || '', count: cart.length, body,
       jsonld: { '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.short || p.subtitle || p.title, image: p.cover ? SITE + p.cover : undefined, brand: { '@type': 'Brand', name: 'The School of the Local Church' },
-        offers: { '@type': 'Offer', price: String(now), priceCurrency: cur, availability: 'https://schema.org/InStock', url: `${SITE}/store/${p.slug}` } } }));
+        offers: { '@type': 'Offer', price: String(now), priceCurrency: cur, availability: 'https://schema.org/InStock', url: `${STORE()}/store/${p.slug}` } } }));
   }));
 
   attachAdmin(adm, { page, NAV });
@@ -387,7 +396,7 @@ export async function fulfil(ref, paid, { joinList } = {}) {
   await q(`UPDATE subscribers SET tags=(SELECT ARRAY(SELECT DISTINCT unnest(coalesce(tags,'{}')||$2::text[]))) WHERE email=$1`, [done.email, tags]);
   if (done.coupon) await q('UPDATE coupons SET uses=uses+1 WHERE code=$1', [done.coupon]);
   await q(`UPDATE orders SET status='replaced' WHERE lower(email)=lower($1) AND status='pending' AND id<>$2 AND created_at>now()-interval '3 days'`, [done.email, done.id]); // no reminder for carts they then paid
-  const m = receiptEmail(done, `${SITE}/store/order/${done.token}`);
+  const m = receiptEmail(done, `${STORE()}/store/order/${done.token}`);
   await q(`INSERT INTO email_queue(order_id,kind,subject,html) VALUES($1,'order',$2,$3)`, [done.id, m.subject, m.body]);
   const { rows: [sub] } = await q('SELECT id FROM subscribers WHERE email=$1', [done.email]);
   if (sub) onPurchase(sub.id, { amount: +done.total, currency: done.currency, product: 'store', event_id: 'purchase-' + done.ref }).catch(console.error);
@@ -473,13 +482,13 @@ function attachAdmin(adm, { NAV }) {
   }));
   const oById = h(async (req, res, next) => { const { rows: [o] } = /^\d{1,9}$/.test(req.params.oid) ? await q('SELECT * FROM orders WHERE id=$1', [req.params.oid]) : { rows: [] }; if (!o) return res.status(404).send(ash(NAV, 'Not found', '<p>Order not found.</p>')); req.o = o; next(); });
   adm.get('/orders/:oid', oById, h(async (req, res) => {
-    const o = req.o, link = `${SITE}/store/order/${o.token}`;
+    const o = req.o, link = `${STORE()}/store/order/${o.token}`;
     res.send(ash(NAV, 'Order', `<h1>Order ${esc(o.ref.slice(4, 12).toUpperCase())}</h1>${msg(req)}<div class=card><p><b>${esc(o.name)}</b>, ${esc(o.email)}, ${esc(o.country)}</p><p>Status: <b>${o.status === 'pending' ? 'not paid' : o.status}</b>${o.paid_at ? ` on ${new Date(o.paid_at).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}` : ''}${o.channel ? ` (${esc(o.channel)})` : ''}${o.note ? `<br>Note: ${esc(o.note)}` : ''}</p>
 <table>${o.items.map(i => `<tr><td>${esc(i.title)}</td><td>${money(i.price, o.currency)}</td></tr>`).join('')}<tr><td>Discount${o.coupon ? ' (' + esc(o.coupon) + ')' : ''}</td><td>-${money(o.discount, o.currency)}</td></tr><tr><td><b>Total</b></td><td><b>${money(o.total, o.currency)}</b></td></tr></table>
 ${o.status === 'paid' ? `<p>Download page: <a href="${link}" target=_blank style="word-break:break-all">${link}</a> (downloaded ${o.downloads} times)</p><form method=post action=/admin/store/orders/${o.id}/resend><button class=ghost>Email the download link again</button></form>`
   : `<p style="font-size:14px">Paid by bank transfer or another way outside Paystack? Mark it paid: the buyer gets their downloads and receipt at once.</p><form method=post action=/admin/store/orders/${o.id}/mark-paid onsubmit="return confirm('Mark this order as paid? Only do this when you have received the money.')"><button>Mark as paid</button></form>`}</div>`));
   }));
-  adm.post('/orders/:oid/resend', oById, h(async (req, res) => { const m = receiptEmail(req.o, `${SITE}/store/order/${req.o.token}`); await q(`INSERT INTO email_queue(order_id,kind,subject,html) VALUES($1,'order',$2,$3)`, [req.o.id, m.subject, m.body]); res.redirect(`/admin/store/orders/${req.o.id}?m=${encodeURIComponent('The download link is on its way to the buyer.')}`); }));
+  adm.post('/orders/:oid/resend', oById, h(async (req, res) => { const m = receiptEmail(req.o, `${STORE()}/store/order/${req.o.token}`); await q(`INSERT INTO email_queue(order_id,kind,subject,html) VALUES($1,'order',$2,$3)`, [req.o.id, m.subject, m.body]); res.redirect(`/admin/store/orders/${req.o.id}?m=${encodeURIComponent('The download link is on its way to the buyer.')}`); }));
   adm.post('/orders/:oid/mark-paid', oById, h(async (req, res) => {
     if (req.o.status !== 'paid') { await q(`UPDATE orders SET status='pending' WHERE id=$1 AND status IN ('review','replaced')`, [req.o.id]); await fulfil(req.o.ref, { amount: +req.o.total, currency: req.o.currency, channel: 'manual' }, { joinList: joinListRef }); }
     res.redirect(`/admin/store/orders/${req.o.id}?m=${encodeURIComponent('Marked as paid. The buyer gets their download link by email.')}`);
@@ -556,7 +565,7 @@ export async function queueCartReminders() {
   const { rows } = await q(`UPDATE orders o SET reminded_at=now() WHERE o.status='pending' AND o.reminded_at IS NULL AND o.created_at BETWEEN now()-interval '24 hours' AND now()-interval '1 hour'
     AND (NOT o.eu OR o.consent) AND NOT EXISTS (SELECT 1 FROM orders x WHERE lower(x.email)=lower(o.email) AND x.id>o.id)
     AND NOT EXISTS (SELECT 1 FROM subscribers s WHERE s.email=o.email AND s.status IN ('unsubscribed','suppressed')) RETURNING *`);
-  for (const o of rows) { const m = cartReminderEmail(o, `${SITE}/store/resume/${o.token}`); await q(`INSERT INTO email_queue(order_id,kind,subject,html) VALUES($1,'order',$2,$3)`, [o.id, m.subject, m.body]); }
+  for (const o of rows) { const m = cartReminderEmail(o, `${STORE()}/store/resume/${o.token}`); await q(`INSERT INTO email_queue(order_id,kind,subject,html) VALUES($1,'order',$2,$3)`, [o.id, m.subject, m.body]); }
   return rows.length;
 }
 // First run: the titles from docs/bundle-contents.md, as drafts.

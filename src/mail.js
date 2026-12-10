@@ -20,7 +20,7 @@ export const verifyClick = (token, url, s) => sig(token, url) === s;
 const SKIP = ['/u/', '/download/', '/c/', '/confirm/', '/data/', '/e/', '/store/'];
 export const track = (html, token, nid) => html.replace(/href="(https?:\/\/[^"]+)"/g, (m, u) => {
   u = u.replace(/&amp;/g, '&');
-  return SKIP.some(p => u.startsWith(SITE + p)) ? m : `href="${SITE}/c/${token}?s=${sig(token, u)}${nid ? '&amp;n=' + (+nid) : ''}&amp;u=${encodeURIComponent(u)}"`;
+  return SKIP.some(p => u.startsWith(SITE + p)) || (process.env.STORE_URL && u.startsWith(process.env.STORE_URL.replace(/\/+$/, '') + '/store/')) ? m : `href="${SITE}/c/${token}?s=${sig(token, u)}${nid ? '&amp;n=' + (+nid) : ''}&amp;u=${encodeURIComponent(u)}"`;
 });
 const wrap = (h, url) => `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:600px">${h}<hr style="border:none;border-top:1px solid #ddd;margin:28px 0 12px"><p style="font-size:12px;color:#888">${esc(process.env.BRAND)}, ${esc(process.env.ADDRESS)}<br><a href="${url}" style="color:#888">Unsubscribe</a></p></div>`;
 // Preview text: the line inboxes show after the subject. Hidden in the email itself; the padding stops inboxes pulling in body text after it.

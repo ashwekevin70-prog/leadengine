@@ -8,6 +8,12 @@ www.kevinashwe.com {
 
 kevinashwe.com {
 	encode zstd gzip
+	# The store and the thank-you page are served by Lead Engine (src/store.js). Keep this block in the future website's settings.
+	@leadengine path /store /store/* /store-assets/* /thank-you /thank-you/ /thankyou /static/* /media/covers/*
+	handle @leadengine {
+		reverse_proxy leadengine-web:3000
+	}
+	handle {
 	header Content-Type "text/html; charset=utf-8"
 	header Cache-Control "public, max-age=300"
 	respond <<HTML
@@ -37,4 +43,5 @@ kevinashwe.com {
 		<a class="more" href="https://churchworkersacademy.com">Visit Church Workers Academy</a>
 		</main></body></html>
 		HTML 200
+	}
 }

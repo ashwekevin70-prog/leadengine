@@ -1,6 +1,6 @@
 # The store
 
-Your books and training resources at `/store` (for example https://join.kevinashwe.com/store).
+Your books and training resources at `/store` on the main site: https://kevinashwe.com/store (set by STORE_URL; admin and the webhook stay on join.kevinashwe.com).
 Visitors add as many items as they like to a cart, pay on Paystack (card, bank transfer or USSD)
 and download at once. The same download link is emailed to them.
 
@@ -22,7 +22,7 @@ Each sale is also sent to Meta as a purchase.
 2. In Paystack go to Settings, API Keys and Webhooks.
    - Copy your **Live Secret Key** (starts with `sk_live_`).
    - Set **Live Webhook URL** to `https://join.kevinashwe.com/webhook/purchase`
-   - Set **Live Callback URL** to `https://join.kevinashwe.com/store/paid`
+   - Set **Live Callback URL** to `https://kevinashwe.com/store/paid`
 3. Put the secret key on the server (it is never typed into chat). In the VPS terminal:
    ```
    cd /opt/leadengine && read -rsp "Paste the Paystack secret key, then press Enter: " K && echo && sed -i '/^PAYSTACK_SECRET=/d' .env && echo "PAYSTACK_SECRET=$K" >> .env && unset K && docker compose up -d && echo Done
@@ -35,7 +35,9 @@ Each sale is also sent to Meta as a purchase.
   Covers are in `/var/lib/leadengine/media/covers`.
 - Dollar prices: tick it in Admin > Store > Settings, and add a dollar price to each product. Your Paystack
   account must be allowed to accept dollars.
-- Thank-you page: https://join.kevinashwe.com/thank-you (add `?p=bundle` for the bundle). Put it as the
+- Thank-you page: https://kevinashwe.com/thank-you (add `?p=bundle` for the bundle). Put it as the
   "redirect after purchase" link on each Selar product. Change the message in Admin > Store > Settings.
 - Paid by bank transfer outside Paystack? Open the order in Admin > Store > Orders and press "Mark as paid".
 - An order paid with the wrong amount waits as "review" in Orders instead of giving the files.
+- kevinashwe.com shows "Coming soon" except /store and /thank-you, which deploy/caddy/home-placeholder.caddy sends to
+  Lead Engine. When the main website goes live there, keep that `@leadengine` block in its Caddy settings.

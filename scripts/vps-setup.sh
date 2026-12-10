@@ -29,6 +29,8 @@ if docker network inspect "$FRONT_NET" >/dev/null 2>&1; then setkv COMPOSE_FILE 
 
 # The leads page moved from kevinashwe.com to join.kevinashwe.com.
 grep -q '^SITE_URL=https://kevinashwe.com$' .env && setkv SITE_URL https://join.kevinashwe.com && echo "Web address updated to https://join.kevinashwe.com"
+# The store lives on the main site: kevinashwe.com/store (admin and webhooks stay on join.kevinashwe.com).
+grep -q '^SITE_URL=https://join.kevinashwe.com$' .env && ! grep -q '^STORE_URL=' .env && setkv STORE_URL https://kevinashwe.com && echo "Store address set to https://kevinashwe.com/store"
 
 # Folder for event videos and live recordings (the app runs as user 1000; the recorder writes into recordings/).
 mkdir -p /var/lib/leadengine/media/recordings && chown 1000:1000 /var/lib/leadengine/media && chmod 777 /var/lib/leadengine/media/recordings
