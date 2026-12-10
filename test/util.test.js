@@ -25,3 +25,22 @@ test('signup limits allow many pastors behind one mobile network address, but no
   assert.equal(l2('10.0.0.9', 'Victim@gmail.com'), true); // the same inbox from anywhere, 5th time in an hour
   l2.reset(); assert.equal(l2('10.0.0.9', 'victim@gmail.com'), false);
 });
+
+test('robot checks: fast or flooding signups get the human check, real people pass', async () => {
+  const { formStamp, fillSeconds, decide, verifyTurnstile } = await import('../src/botcheck.js');
+  const st = formStamp('k', 1_000_000_000_000);
+  assert.equal(fillSeconds(st, 'k', 1_000_000_009_000), 9);
+  assert.equal(fillSeconds(st, 'other', 1_000_000_009_000), null); // forged
+  assert.equal(fillSeconds('', 'k'), null);
+  const base = { perIp: 120, turnstile: true, human: false };
+  assert.equal(decide({ ...base, fill: 9, ipCount: 3 }), 'ok');
+  assert.equal(decide({ ...base, fill: null, ipCount: 3 }), 'ok'); // old page without a stamp
+  assert.equal(decide({ ...base, fill: 0.4, ipCount: 3 }), 'challenge');
+  assert.equal(decide({ ...base, fill: 9, ipCount: 31 }), 'challenge');
+  assert.equal(decide({ ...base, fill: 0.4, ipCount: 500, human: true }), 'ok');
+  assert.equal(decide({ ...base, turnstile: false, fill: 0.4, ipCount: 3 }), 'ok'); // no human check set up: never lose them
+  assert.equal(decide({ ...base, turnstile: false, fill: 9, ipCount: 121 }), 'refuse');
+  assert.equal(await verifyTurnstile('tok', 's', '1.1.1.1', async () => { throw new Error('down'); }), true); // Cloudflare down: let them in
+  assert.equal(await verifyTurnstile('tok', 's', '1.1.1.1', async () => ({ json: async () => ({ success: false }) })), false);
+  assert.equal(await verifyTurnstile('', 's', '1.1.1.1'), false);
+});

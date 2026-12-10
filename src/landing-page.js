@@ -120,7 +120,7 @@ ${v.error ? `<div class=err role=alert>${esc(v.error)}</div>` : ''}
 <div class=f><label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h value="${esc(val.name || '')}"><span class=hint id=name-h aria-live=polite></span></div>
 <div class=f><label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 aria-describedby=email-h value="${esc(val.email || '')}"><span class=hint id=email-h aria-live=polite></span></div>
 ${countryField}
-<input type=hidden name=tz id=tz>
+<input type=hidden name=tz id=tz><input type=hidden name=ft value="${esc(v.formTime || '')}">
 <input class=hp name=website tabindex=-1 autocomplete=off aria-hidden=true>${v.tracking?.fields || ''}<input type=hidden name=lpv value="${lp.forced ? '' : lp.id ?? ''}"><input type=hidden name=lpf value="${lp.forced ? lp.id : ''}">
 ${v.turnstileSite ? `<div class=cf-turnstile data-sitekey="${esc(v.turnstileSite)}" style="margin-bottom:12px"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : ''}
 ${consent}<button class=btn type=submit>${esc(lp.button)}</button>

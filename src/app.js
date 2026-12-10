@@ -29,6 +29,7 @@ import { validZone } from './sendtime.js';
 import { startWatchdog } from './ads/watchdog.js';
 import { makeBlog, seedBlogPosts } from './blog.js';
 import { makeEvents } from './events.js';
+import { formStamp, fillSeconds, decide, verifyTurnstile } from './botcheck.js';
 const app = express(), E = process.env, validator = new SnsValidator();
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 app.set('trust proxy', 1);
@@ -88,12 +89,12 @@ const limited = makeLimiter({ perIp: +E.SIGNUP_LIMIT_PER_IP || 120 });
 setInterval(() => limited.reset(), 3600e3);
 
 app.use('/static', express.static(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public'), { maxAge: '30d', immutable: true }));
-async function landing(req, res, { lp, values, error, status = 200 } = {}) {
+async function landing(req, res, { lp, values, error, status = 200, challenge = false } = {}) {
   const code = await detectCode(req), country = code ? (() => { try { return regionNames.of(code); } catch { return ''; } })() : '';
   lp = lp || await pickLanding(req, res);
   res.set('Cache-Control', 'private, no-store');
   res.status(status).send(renderLanding({ lp, content: CONTENT, site: SITE, brand: E.BRAND, address: E.ADDRESS, proofCount: await proofCount(), country, eu: needsTick(code, values?.country), values, error,
-    tracking: { fields: trackingFields(req), scripts: trackingScripts(req) }, turnstileSite: E.TURNSTILE_SITE }));
+    tracking: { fields: trackingFields(req), scripts: trackingScripts(req) }, turnstileSite: challenge ? E.TURNSTILE_SITE : '', formTime: formStamp(E.CLICK_SECRET) }));
 }
 app.get('/', (req, res) => landing(req, res));
 // Plain-language privacy policy. It describes what this system really does; have it checked by a lawyer for your countries.
@@ -119,9 +120,9 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   const at = readAttribution(b, req), tick = needsTick(code, country);
   // Any problem: show the same page again with what they typed still filled in, and the problem above the form.
   const values = () => ({ name, email, country, consent: !!b.consent });
-  const fail = async (m, status = 400) => landing(req, res, { lp: await variantById(b.lpf || b.lpv, !!b.lpf), values: values(), error: m, status });
+  const fail = async (m, status = 400, extra = {}) => landing(req, res, { lp: await variantById(b.lpf || b.lpv, !!b.lpf), values: values(), error: m, status, ...extra });
   if (b.website) return res.send(thanks(email || 'your address')); // honeypot: bots see the normal page and nothing happens
-  if (limited(ip, email)) return fail('Too many attempts from your connection. Please try again in an hour.', 429);
+  const hits = limited.hit(ip, email), fill = fillSeconds(b.ft, E.CLICK_SECRET);
   if (!name) return fail('Please enter your first name.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please enter a valid email address, for example name@gmail.com.');
   if (!country) return fail('Please enter your country.');
@@ -129,10 +130,14 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   { const [lp, dom] = email.split('@');
     if (TYPOS[dom]) { email = lp + '@' + TYPOS[dom]; return fail(`Did you mean ${email}? We have corrected it below. Press the button again to continue.`); }
     if (DISPOSABLE.has(dom)) return fail('Please use a permanent email address. Temporary addresses stop working before the manual arrives.'); }
-  if (E.TURNSTILE_SECRET) {
-    const v = await (await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret: E.TURNSTILE_SECRET, response: b['cf-turnstile-response'] || '', remoteip: ip }) })).json().catch(() => ({}));
-    if (!v.success) return fail('The security check did not complete. Please press the button again.');
-  }
+  // Robots and floods (botcheck.js): suspicious signups are asked to tick "I am human"; nobody real is turned away.
+  { const turnstile = !!(E.TURNSTILE_SITE && E.TURNSTILE_SECRET), token = b['cf-turnstile-response'];
+    const human = turnstile && !!token && await verifyTurnstile(token, E.TURNSTILE_SECRET, ip);
+    const d = decide({ fill, ipCount: hits.ip, perIp: limited.perIp, turnstile, human });
+    if (d === 'challenge') return fail(token ? 'The check did not go through. Please tick the box again, then press the button.' : 'One quick check: tick the box to show you are not a robot, then press the button again.', 200, { challenge: true });
+    if (d === 'refuse') return fail('Too many attempts from your connection. Please try again in an hour.', 429);
+    // The same email sent many times in an hour: do not send yet another email, just show the check-your-inbox page.
+    if (hits.email > limited.perEmail) return res.send(thanks(email)); }
   try { if (!(await dns.resolveMx(email.split('@')[1])).length) throw 0; } catch { return fail(`We cannot send email to ${email}. Please check the part after the @ for a typo.`); }
   const consentText = tick ? CONTENT.consent(E.BRAND) : 'Shown under the button: ' + CONTENT.note(E.BRAND);
   const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,${ATTR_COLS.join(',')},lp_variant,attributed_at) VALUES($1,$2,$3,$4,$5,'landing',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
@@ -220,8 +225,14 @@ app.post('/sns', express.text({ type: '*/*', limit: '1mb' }), (req, res) => { //
   });
 });
 
-const admin = (req, res, next) => { const [u, p] = Buffer.from((req.headers.authorization || '').slice(6), 'base64').toString().split(':');
-  if (safeEqual(u, E.ADMIN_USER) && safeEqual(p, E.ADMIN_PASS)) return next(); res.set('WWW-Authenticate', 'Basic').sendStatus(401); };
+// Admin login. After 10 wrong passwords from one address in 15 minutes, that address must wait (stops password guessing).
+const adminFails = new Map(); setInterval(() => adminFails.clear(), 900e3);
+const admin = (req, res, next) => { const ip = clientIp(req), fails = adminFails.get(ip) || 0;
+  if (fails >= 10) return res.status(429).send(page('<p>Too many wrong passwords. Please wait 15 minutes and try again.</p>'));
+  const raw = Buffer.from((req.headers.authorization || '').slice(6), 'base64').toString(), i = raw.indexOf(':'), u = raw.slice(0, i), p = raw.slice(i + 1);
+  if (i > 0 && safeEqual(u, E.ADMIN_USER) && safeEqual(p, E.ADMIN_PASS)) return next();
+  if (req.headers.authorization) { adminFails.set(ip, fails + 1); if (fails + 1 === 10) console.error('Admin login: 10 wrong passwords from', ip); }
+  res.set('WWW-Authenticate', 'Basic').sendStatus(401); };
 app.get('/admin', admin, async (_, r) => {
   const br = await breakerState(), rm = await reminderStats(), warn = [];
   if (br.paused) warn.push(`<b>Sending is PAUSED by the circuit breaker.</b> Since ${esc(new Date(br.since).toLocaleString('en-GB'))}: ${br.sent} sent, ${br.b} bounces, ${br.c} complaints (limits: 2% bounces, 0.05% complaints). Fix the cause first (usually a bad imported list), then resume. Resuming starts the count again from now.<form method=post action=/admin/breaker/resume onsubmit="return confirm('Resume sending? Only do this after fixing the cause of the bounces or complaints.')"><button style="background:#a33;margin-top:8px">Resume sending</button></form>`);

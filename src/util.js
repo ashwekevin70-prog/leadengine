@@ -33,9 +33,10 @@ export function parseCsv(t, sep = ',') {
 // Signup limits. Mobile networks (MTN, Airtel, Glo...) put thousands of phones behind one internet address, so the
 // limit per address is generous. The tight limit is per email address: it stops anyone flooding one inbox.
 export function makeLimiter({ perIp = 60, perEmail = 4 } = {}) {
-  const hits = new Map(), bump = (k, max) => { const n = (hits.get(k) || 0) + 1; hits.set(k, n); return n > max; };
-  const limited = (ip, email) => { const a = bump('ip:' + ip, perIp), b = !!email && bump('em:' + String(email).trim().toLowerCase(), perEmail); return a || b; };
-  limited.reset = () => hits.clear();
+  const hits = new Map(), bump = k => { const n = (hits.get(k) || 0) + 1; hits.set(k, n); return n; };
+  const hit = (ip, email) => ({ ip: bump('ip:' + ip), email: email ? bump('em:' + String(email).trim().toLowerCase()) : 0 });
+  const limited = (ip, email) => { const h = hit(ip, email); return h.ip > perIp || h.email > perEmail; };
+  Object.assign(limited, { hit, perIp, perEmail, reset: () => hits.clear() });
   return limited;
 }
 export const clientIp = (req, env = process.env) => {
