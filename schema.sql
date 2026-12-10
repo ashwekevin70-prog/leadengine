@@ -100,3 +100,20 @@ ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS registration_id INT REFERENCES 
 ALTER TABLE events ADD COLUMN IF NOT EXISTS speaker_key UUID NOT NULL DEFAULT gen_random_uuid();
 ALTER TABLE events ADD COLUMN IF NOT EXISTS tz TEXT DEFAULT 'Africa/Lagos';
 CREATE INDEX IF NOT EXISTS eq_registration ON email_queue(registration_id) WHERE registration_id IS NOT NULL;
+-- Store (src/store.js): books and training resources, paid with Paystack, delivered as downloads.
+CREATE TABLE IF NOT EXISTS products(id SERIAL PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, subtitle TEXT DEFAULT '', category TEXT DEFAULT '',
+  short TEXT DEFAULT '', description TEXT DEFAULT '', includes TEXT DEFAULT '', audience TEXT DEFAULT '', format TEXT DEFAULT '',
+  price_ngn NUMERIC(12,2), compare_ngn NUMERIC(12,2), price_usd NUMERIC(12,2), compare_usd NUMERIC(12,2),
+  cover TEXT, file TEXT, file_name TEXT, tag TEXT, featured BOOLEAN DEFAULT false, bestseller BOOLEAN DEFAULT false, active BOOLEAN DEFAULT false,
+  sort INT DEFAULT 100, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS orders(id SERIAL PRIMARY KEY, ref TEXT UNIQUE NOT NULL, token UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL, name TEXT DEFAULT '', country TEXT DEFAULT '', tz TEXT, currency TEXT NOT NULL, items JSONB NOT NULL,
+  subtotal NUMERIC(12,2) NOT NULL, discount NUMERIC(12,2) DEFAULT 0, total NUMERIC(12,2) NOT NULL, coupon TEXT, status TEXT NOT NULL DEFAULT 'pending',
+  paid_amount NUMERIC(12,2), paid_at TIMESTAMPTZ, channel TEXT, consent BOOLEAN DEFAULT false, eu BOOLEAN DEFAULT false, reminded_at TIMESTAMPTZ,
+  downloads INT DEFAULT 0, ip TEXT, note TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE INDEX IF NOT EXISTS orders_email ON orders(lower(email));
+CREATE INDEX IF NOT EXISTS orders_pending ON orders(created_at) WHERE status='pending';
+CREATE TABLE IF NOT EXISTS coupons(code TEXT PRIMARY KEY, percent INT NOT NULL CHECK (percent BETWEEN 1 AND 90), min_items INT DEFAULT 1,
+  active BOOLEAN DEFAULT true, expires_at TIMESTAMPTZ, uses INT DEFAULT 0, note TEXT DEFAULT '', created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS store_settings(k TEXT PRIMARY KEY, v TEXT);
+ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS order_id INT REFERENCES orders(id) ON DELETE CASCADE;

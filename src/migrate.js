@@ -8,4 +8,5 @@ const rf = await applyReviewFixes(pool); if (rf) console.log(`Applied the review
 const bw = await addBundleWeek(pool); if (bw) console.log(`Added ${bw} bundle week follow-up email(s) (days 13 to 17).`);
 const bv = await addBuyerVersions(pool); if (bv) console.log(`Added a buyer version to ${bv} bundle email(s).`);
 const rb = await refreshBuyerVersions(pool); if (rb) console.log(`Updated the wording of ${rb} buyer version(s) you had not edited.`);
+const { seedStore } = await import('./store.js'); const ss = await seedStore(pool); if (ss) console.log(`Added ${ss} store products as drafts (add prices in Admin > Store).`);
 console.log('Database ready'); await pool.end();

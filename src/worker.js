@@ -6,6 +6,7 @@ import { queueReminders, LIMITS as REMIND } from './reminder.js';
 import { planSpacing } from './spacing.js';
 import { zoneFor, nextDaytime, sendWindow } from './sendtime.js';
 import { queueEventEmails } from './event-mail.js';
+import { queueCartReminders } from './store.js';
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 const RATE = +process.env.SES_RATE || 10;
 let lastAlert = 0, lastFail = 0, br = { t: 0, paused: false };
@@ -25,14 +26,16 @@ async function tick() {
   if (qt) { n = Math.min(RATE, Math.floor(qt.rate), Math.floor(qt.max - qt.sent)); if (n <= 0) return; }
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
-     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader, scheduled_at, registration_id)
+     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader, scheduled_at, registration_id, order_id)
    SELECT j.*, s.email, s.name, s.country, s.token, s.tz, st.buyer_subject, st.buyer_body, s.status AS sub_status, s.created_at AS signed_up,
      EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '6 hours')) AS confirm_pending,
      coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought,
      (SELECT max(r.sent_at) FROM email_queue r WHERE r.subscriber_id=j.subscriber_id AND r.kind IN ('welcome','drip','broadcast') AND r.sent_at > now()-interval '1 day') AS last_sent,
      er.email AS r_email, er.name AS r_name, er.country AS r_country, er.token AS r_token, er.emails_off AS r_off,
-     EXISTS (SELECT 1 FROM subscribers x WHERE x.email=er.email AND x.status='suppressed') AS r_blocked
-   FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id LEFT JOIN sequence_steps st ON st.id=j.step_id LEFT JOIN event_registrations er ON er.id=j.registration_id`, [n]);
+     EXISTS (SELECT 1 FROM subscribers x WHERE x.email=er.email AND x.status='suppressed') AS r_blocked,
+     o.email AS o_email, o.name AS o_name, o.country AS o_country, o.token AS o_token,
+     EXISTS (SELECT 1 FROM subscribers x WHERE x.email=o.email AND x.status='suppressed') AS o_blocked
+   FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id LEFT JOIN sequence_steps st ON st.id=j.step_id LEFT JOIN event_registrations er ON er.id=j.registration_id LEFT JOIN orders o ON o.id=j.order_id`, [n]);
   // Someone who already bought gets the buyer version of a sales email when there is one, otherwise it is skipped.
   for (const j of rows) if (j.bought && j.kind === 'drip' && String(j.buyer_body || '').trim()) { j.bought = false; j.subject = j.buyer_subject || j.subject; j.html = j.buyer_body; }
   const hold = new Set();
@@ -56,6 +59,8 @@ async function tick() {
     const age = Date.now() - new Date(j.signed_up).getTime();
     // Event emails (registration, reminders, replay) go to the person who registered, unless they unsubscribed from them or their address bounced.
     if (j.kind === 'event') { j.sub_status = j.r_email && !j.r_off && !j.r_blocked ? 'subscribed' : 'gone'; Object.assign(j, { email: j.r_email, name: j.r_name, country: j.r_country, token: j.r_token }); }
+    // Store emails (receipts, the one cart reminder) go to the buyer, unless their address bounced.
+    if (j.kind === 'order') { j.sub_status = j.o_email && !j.o_blocked ? 'subscribed' : 'gone'; Object.assign(j, { email: j.o_email, name: j.o_name, country: j.o_country, token: j.o_token }); }
     const ok = j.kind === 'confirm' ? j.sub_status === 'pending' && age < 30 * 864e5
       : j.kind === 'reminder' ? j.sub_status === 'pending' && age < REMIND.maxAgeDays * 864e5 && !j.confirm_pending
       : j.sub_status === 'subscribed';
@@ -76,6 +81,7 @@ console.log('Worker running at', RATE, 'emails/second');
 const remind = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueReminders(); if (n) console.log('Queued', n, 'confirmation reminder(s)'); } catch (e) { console.error('Reminders failed', e.message); } };
 setInterval(remind, 300000); setTimeout(remind, 15000);
 // Every minute: event reminders (day before, one hour before) and replay emails. These wait in the queue while sending is not connected.
+setInterval(async () => { try { const n = await queueCartReminders(); if (n) console.log('Queued', n, 'cart reminder(s)'); } catch (e) { console.error('Cart reminders failed', e.message); } }, 300000);
 setInterval(async () => { try { const n = await queueEventEmails(); if (n) console.log('Queued', n, 'event email(s)'); } catch (e) { console.error('Event emails failed', e.message); } }, 60000);
 // Every minute: finish subject tests whose time is up (the winning subject goes to everyone held back).
 setInterval(async () => { try { const { decideSubjectTests } = await import('./newsletters.js'); const n = await decideSubjectTests(); if (n) console.log('Decided', n, 'subject test(s)'); } catch (e) { console.error('Subject test failed', e.message); } }, 60000);

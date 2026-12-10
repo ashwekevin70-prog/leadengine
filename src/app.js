@@ -29,6 +29,7 @@ import { validZone } from './sendtime.js';
 import { startWatchdog } from './ads/watchdog.js';
 import { makeBlog, seedBlogPosts } from './blog.js';
 import { makeEvents } from './events.js';
+import { makeStore, fulfilFromWebhook } from './store.js';
 import { formStamp, fillSeconds, decide, verifyTurnstile } from './botcheck.js';
 const app = express(), E = process.env, validator = new SnsValidator();
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
@@ -44,7 +45,7 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
-const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/store>Store</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
@@ -197,7 +198,8 @@ app.get('/download/:t', async (req, res) => { // permanent email link, short-liv
   res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
 });
 const unsub = async (req, res) => { if (isUuid(req.params.t)) { await q(`UPDATE subscribers SET status='unsubscribed', unsubscribed_at=now() WHERE token=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {});
-    await q('UPDATE event_registrations SET emails_off=true WHERE token=$1', [req.params.t]).catch(() => {}); } // event reminders use the registration's own link
+    await q('UPDATE event_registrations SET emails_off=true WHERE token=$1', [req.params.t]).catch(() => {}); // event reminders use the registration's own link
+    await q(`UPDATE orders SET reminded_at=coalesce(reminded_at, now()) WHERE lower(email)=(SELECT lower(email) FROM orders WHERE token=$1) AND status='pending'`, [req.params.t]).catch(() => {}); } // store emails use the order's link: no cart reminder after this
   res.send(page('<h2>You are unsubscribed.</h2><p>You will not receive further emails.</p>')); };
 app.get('/u/:t', (req, res) => res.send(page(`<h2>Unsubscribe?</h2><p>Click the button to stop receiving emails.</p><form method=post action="/u/${esc(req.params.t)}"><button>Yes, unsubscribe me</button></form>`)));
 app.post('/u/:t', express.urlencoded({ extended: false }), unsub); // also serves RFC 8058 one-click // POST supports RFC 8058 one-click
@@ -410,6 +412,8 @@ app.post('/webhook/meta-leads', express.raw({ type: '*/*', limit: '1mb' }), asyn
 app.post('/webhook/purchase', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => { // Paystack or any tool that can send JSON {email, product, amount, currency, reference}
   const r = readPurchase(req.body, req.headers); if (!r.purchase) return res.sendStatus(r.status);
   const { product, amount, currency, ref } = r.purchase, email = String(r.purchase.email || '').trim().toLowerCase();
+  // A payment from the store's own checkout: the store fulfils it (downloads, receipt, tags), once, however many times Paystack resends it.
+  if (String(ref || '').startsWith('paystack:ord_')) { await fulfilFromWebhook(ref.slice(9), { amount, currency, channel: r.purchase.channel || '' }); return res.sendStatus(200); }
   if (!email) return res.sendStatus(200);
   // The payment reference is unique, so a resent webhook inserts nothing and sends nothing to Meta a second time.
   // Buyers who are not on the list are still recorded (with their email), so sales are never lost.
@@ -455,6 +459,8 @@ async function joinList({ name, email, country, tz, ip }) {
   if (s) { await q('UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=1 WHERE id=$1', [s.id]); await sendConfirm(s, firstName(name)); }
 }
 { const ev = makeEvents({ page, NAV, detectCountry, limited, joinList }); app.use(ev.pub); app.use('/admin/events', admin, ev.adm); }
+// The store (store.js): books and training resources, Paystack checkout, downloads.
+{ const st = makeStore({ page, NAV, detectCode, needsTick, limited, joinList }); app.use(st.pub); app.use('/admin/store', admin, st.adm); }
 app.use((err, req, res, next) => { console.error(err); if (res.headersSent) return next(err); res.status(500).send(page('<p>Something went wrong. Please try again in a moment.</p>')); });
 process.on('unhandledRejection', e => console.error('Unhandled', e));
 

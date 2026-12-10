@@ -17,7 +17,7 @@ export async function getQuota() { // real SES limits, cached for 60s
 }
 const sig = (token, url) => crypto.createHmac('sha256', process.env.CLICK_SECRET).update(token + '|' + url).digest('hex').slice(0, 24);
 export const verifyClick = (token, url, s) => sig(token, url) === s;
-const SKIP = ['/u/', '/download/', '/c/', '/confirm/', '/data/', '/e/'];
+const SKIP = ['/u/', '/download/', '/c/', '/confirm/', '/data/', '/e/', '/store/'];
 export const track = (html, token, nid) => html.replace(/href="(https?:\/\/[^"]+)"/g, (m, u) => {
   u = u.replace(/&amp;/g, '&');
   return SKIP.some(p => u.startsWith(SITE + p)) ? m : `href="${SITE}/c/${token}?s=${sig(token, u)}${nid ? '&amp;n=' + (+nid) : ''}&amp;u=${encodeURIComponent(u)}"`;

@@ -224,3 +224,6 @@ Admin > Events: global conferences, seminars and meeting rooms on our own video 
 country, Church), personal join links, reminders, chat and questions, attendance, recording and replays.
 Pre-recorded events work now. Live video is switched on later with `bash scripts/video-setup.sh video.kevinashwe.com`
 on a bigger server. Full guide: [docs/video-server.md](docs/video-server.md).
+
+Admin > Store: sell your books and training resources at /store with a cart, volume savings, discount codes,
+Paystack checkout, instant downloads, receipts and one reminder for unfinished carts. Guide: [docs/store.md](docs/store.md).

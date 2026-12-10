@@ -32,6 +32,7 @@ grep -q '^SITE_URL=https://kevinashwe.com$' .env && setkv SITE_URL https://join.
 
 # Folder for event videos and live recordings (the app runs as user 1000; the recorder writes into recordings/).
 mkdir -p /var/lib/leadengine/media/recordings && chown 1000:1000 /var/lib/leadengine/media && chmod 777 /var/lib/leadengine/media/recordings
+mkdir -p /var/lib/leadengine/media/covers /var/lib/leadengine/products && chown 1000:1000 /var/lib/leadengine/media/covers /var/lib/leadengine/products # store covers (public) and paid files (private)
 
 echo "Building and starting Lead Engine. The first time takes a few minutes..."
 export GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"

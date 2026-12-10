@@ -53,6 +53,7 @@ services:
       - /var/backups/leadengine:/backups:ro
       # Event videos you upload and live recordings (Admin > Events). Played to registered people from here.
       - /var/lib/leadengine/media:/media
+      - /var/lib/leadengine/products:/products
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s

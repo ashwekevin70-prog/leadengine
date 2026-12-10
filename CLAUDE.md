@@ -11,3 +11,5 @@
   never overwrite an email he edited (changes go through fingerprint-checked updates in src/sequence-upgrade.js).
 - Conferences and seminars (Admin > Events) are explained in docs/video-server.md. Live video runs on our own
   LiveKit server (not YouTube or Zoom); it is switched on with scripts/video-setup.sh once the bigger server exists.
+- The store (/store, Admin > Store) is in src/store.js and src/store-logic.js, explained in docs/store.md. Paystack
+  checkout; payments for store orders arrive on /webhook/purchase with references starting ord_ and are fulfilled once.
