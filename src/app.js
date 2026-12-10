@@ -45,7 +45,7 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
-const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/store>Store</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/subscribers>Subscribers</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/store>Store</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
@@ -379,12 +379,38 @@ app.post('/admin/sequence/:id/test', admin, urlenc, async (req, res) => {
   catch (e) { return back(res, 'The test could not be sent: ' + String(e.message).replace(/\.?$/, '.') + ' Check your Amazon SES settings in .env.', 'step-' + req.params.id); }
   back(res, 'Test sent to ' + E.REPLY_TO + '. It used the text in the form. Your changes are still there; tap Save changes to keep them.', 'step-' + req.params.id);
 });
+// Where each person came from, in plain words (Facebook form, landing page, blog...)
+const cameFrom = r => r.source === 'leadform' ? 'Facebook/Instagram form' : ['landing', 'website'].includes(r.source) ? (/^(meta|facebook|fb|ig|instagram)$/i.test(r.utm_source || '') ? 'Landing page (from Meta ads)' : r.utm_source ? `Landing page (from ${r.utm_source})` : 'Landing page') : ({ blog: 'Blog', review: 'Review page', owner: 'Added by you', import: 'Imported' })[r.source] || (r.source ? r.source[0].toUpperCase() + r.source.slice(1) : 'Imported or other');
+const FROM_SQL = { form: `source='leadform'`, landing: `source IN ('landing','website')`, other: `coalesce(source,'') NOT IN ('leadform','landing','website')` };
+const STATUS_SQL = { pending: `status='pending'`, subscribed: `status IN ('subscribed','inactive')`, left: `status IN ('unsubscribed','suppressed')` };
+const STATUS_WORD = { pending: 'Not confirmed yet', subscribed: 'Confirmed', inactive: 'Confirmed (quiet lately)', unsubscribed: 'Left', suppressed: 'Blocked (bounced or complained)' };
+app.get('/admin/subscribers', admin, async (req, res) => {
+  const term = String(req.query.q || '').trim().slice(0, 100), from = FROM_SQL[req.query.from] ? req.query.from : '', status = STATUS_SQL[req.query.status] ? req.query.status : '';
+  const pg = Math.max(1, Math.min(10000, parseInt(req.query.p) || 1)), per = 50, where = [], args = [];
+  if (term) { args.push('%' + term.toLowerCase().replace(/[%_\\]/g, '\\$&') + '%'); where.push(`(lower(email) LIKE $${args.length} OR lower(coalesce(name,'')) LIKE $${args.length})`); }
+  if (from) where.push(FROM_SQL[from]); if (status) where.push(STATUS_SQL[status]);
+  const W = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const { rows: [c] } = await q(`SELECT count(*) n FROM subscribers ${W}`, args);
+  const { rows } = await q(`SELECT name,email,country,status,source,utm_source,created_at FROM subscribers ${W} ORDER BY created_at DESC, id DESC LIMIT ${per} OFFSET ${(pg - 1) * per}`, args);
+  const { rows: [t] } = await q(`SELECT count(*) FILTER (WHERE created_at > now()-interval '1 day') d1, count(*) FILTER (WHERE created_at > now()-interval '7 days') w7,
+    count(*) FILTER (WHERE created_at > now()-interval '7 days' AND ${FROM_SQL.form}) week_form, count(*) FILTER (WHERE created_at > now()-interval '7 days' AND ${FROM_SQL.landing}) week_page, count(*) total FROM subscribers`);
+  const tz = process.env.TIMEZONE || 'Africa/Lagos', when = d => new Date(d).toLocaleString('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const link = o => '/admin/subscribers?' + new URLSearchParams(Object.fromEntries(Object.entries({ q: term, from, status, ...o }).filter(([, v]) => v))).toString();
+  const sel = (name, cur, opts) => `<select name=${name} style="width:100%;padding:12px;margin:6px 0">${opts.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  const pages = Math.max(1, Math.ceil(+c.n / per));
+  res.send(page(`${NAV}<h2>Subscribers</h2>
+<p style="font:14px Arial">Last 24 hours: <b>${t.d1}</b> &nbsp; Last 7 days: <b>${t.w7}</b> (${t.week_form} from Facebook forms, ${t.week_page} from the landing page) &nbsp; Everyone: <b>${t.total}</b></p>
+<form method=get action=/admin/subscribers><input name=q value="${esc(term)}" placeholder="Search a name or email">
+${sel('from', from, [['', 'From anywhere'], ['form', 'Facebook/Instagram forms'], ['landing', 'Landing page'], ['other', 'Blog, imports and other']])}
+${sel('status', status, [['', 'Any status'], ['pending', 'Not confirmed yet'], ['subscribed', 'Confirmed'], ['left', 'Left or blocked']])}<button>Show</button></form>
+<p style="font:14px Arial">${c.n} found${term || from || status ? ` &nbsp; <a href=/admin/subscribers>Clear</a>` : ''} &nbsp; <a href=/admin/export.csv>Download everyone (CSV)</a></p>
+${rows.map(r => `<div style="background:#fff;border:1px solid #e3e0d8;border-radius:8px;padding:10px 12px;margin:8px 0;font:14px Arial;word-break:break-word"><b>${esc(r.name || '(no name)')}</b><br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a><br><span style="color:#556">${esc(cameFrom(r))} · ${esc(STATUS_WORD[r.status] || r.status)}${r.country ? ' · ' + esc(r.country) : ''}<br>${esc(when(r.created_at))}</span></div>`).join('') || '<p>No one matches.</p>'}
+${pages > 1 ? `<p style="font:14px Arial">${pg > 1 ? `<a href="${esc(link({ p: pg - 1 }))}">Newer</a> &nbsp; ` : ''}Page ${pg} of ${pages}${pg < pages ? ` &nbsp; <a href="${esc(link({ p: pg + 1 }))}">Older</a>` : ''}</p>` : ''}`, 'Subscribers'));
+});
 app.get('/admin/export.:f', admin, async (req, res) => {
   const { rows } = await q('SELECT name,email,country,status,created_at,confirmed_at,source,utm_source,utm_medium FROM subscribers ORDER BY id');
-  // Where each person came from, in plain words (Facebook form, landing page, blog...)
-  const from = r => r.source === 'leadform' ? 'Facebook/Instagram form' : ['landing', 'website'].includes(r.source) ? (/^(meta|facebook|fb|ig|instagram)$/i.test(r.utm_source || '') ? 'Landing page (from Meta ads)' : r.utm_source ? `Landing page (from ${r.utm_source})` : 'Landing page') : r.source || 'Imported or other';
-  if (req.params.f === 'xml') return res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<leads count="${rows.length}">\n${rows.map(r => `  <lead><name>${esc(r.name)}</name><email>${esc(r.email)}</email><country>${esc(r.country)}</country><status>${r.status}</status><from>${esc(from(r))}</from><date>${r.created_at.toISOString()}</date></lead>`).join('\n')}\n</leads>`);
-  res.type('text/csv').attachment('leads.csv').send('Name,Email,Country,Status,Came from,Signup\n' + rows.map(r => [r.name, r.email, r.country, r.status, from(r), r.created_at.toISOString()].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'));
+  if (req.params.f === 'xml') return res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<leads count="${rows.length}">\n${rows.map(r => `  <lead><name>${esc(r.name)}</name><email>${esc(r.email)}</email><country>${esc(r.country)}</country><status>${r.status}</status><from>${esc(cameFrom(r))}</from><date>${r.created_at.toISOString()}</date></lead>`).join('\n')}\n</leads>`);
+  res.type('text/csv').attachment('leads.csv').send('Name,Email,Country,Status,Came from,Signup\n' + rows.map(r => [r.name, r.email, r.country, r.status, cameFrom(r), r.created_at.toISOString()].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'));
 });
 
 // ---- Click tracking, purchases, data rights, health, tags, sunset ----
