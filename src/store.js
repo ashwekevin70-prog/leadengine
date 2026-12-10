@@ -26,6 +26,14 @@ const DEFAULTS = {
   headline: 'Training resources for every worker in your Church',
   intro: 'Manuals, courses and done-for-you systems by Kevin Ashwe, to help you build a healthy, well-ordered Church. Pay securely and download instantly.',
   guarantee: '',
+  whatsapp: '+2348062226124',
+  thanks: `Thank you for your purchase. I am grateful you trusted us with your ministry.
+
+I prayed over these materials as I wrote them. My prayer is that they bring order, peace and growth to your Church, and that your workers serve with joy.
+
+Do not try to do everything at once. Pick one area this week, put it in place with your team, then move to the next.
+
+If you have any question as you start, message us on WhatsApp. A real person will answer.`,
   faq: `How do I receive what I buy?
 Right after payment you get a download page, and the same links by email. Everything is a digital download, so there is nothing to wait for.
 
@@ -106,12 +114,12 @@ details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:
 input[type=text],input[type=email],input:not([type]){width:100%;padding:13px;border:1px solid #cfd6de;border-radius:9px;font-size:16px;margin:5px 0 4px}.tick{display:flex;gap:8px;align-items:flex-start;font:13px Arial;margin:12px 0}.tick input{margin-top:3px}
 .err{background:#fff3f3;border:1px solid #e0b4b4;padding:10px 12px;border-radius:9px;font-size:14px}.ok{background:#eef8f1;border:1px solid #b5dcc1;padding:10px 12px;border-radius:9px;font-size:14px}`;
 
-function shell(req, { title, desc = '', body, image = '', jsonld = null, count = 0, extra = '' }) {
+function shell(req, { title, desc = '', body, image = '', jsonld = null, count = 0, extra = '', cart = true }) {
   const url = SITE + req.originalUrl.split('?')[0], img = image ? (image.startsWith('http') ? image : SITE + image) : SITE + '/static/og.jpg';
   return `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <meta name=description content="${esc(desc)}"><link rel=canonical href="${esc(url)}"><meta property=og:type content=website><meta property=og:title content="${esc(title)}"><meta property=og:description content="${esc(desc)}"><meta property=og:image content="${esc(img)}"><meta property=og:url content="${esc(url)}"><meta name=twitter:card content=summary_large_image>
 <link rel=icon href=/static/icon.png><style>${CSS}</style>${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}${extra}</head><body>
-<div class=top><div class=wrap><a class=brand href=/store>The School of the Local Church<small>Training resources by Kevin Ashwe</small></a><a class=cartbtn href=/store/cart data-open-cart>Cart <b data-count>${count}</b></a></div></div>
+<div class=top><div class=wrap><a class=brand href=/store>The School of the Local Church<small>Training resources by Kevin Ashwe</small></a>${cart ? `<a class=cartbtn href=/store/cart data-open-cart>Cart <b data-count>${count}</b></a>` : ''}</div></div>
 ${body}
 <div class=foot><div class=wrap>${esc(E.BRAND || 'The School of the Local Church')}${E.ADDRESS ? ', ' + esc(E.ADDRESS) : ''}. Questions? Write to ${esc(E.REPLY_TO || '')}. <a href=/privacy>Privacy</a> &middot; <a href=/>Free manual</a> &middot; <a href=/blog>Articles</a></div></div>
 <div class=drawer id=drawer hidden><div class=panel id=dpanel></div></div><script src="/store-assets/store.js?v=${esc(E.APP_VERSION || '1')}" defer></script></body></html>`;
@@ -309,6 +317,23 @@ ${paid && sug.length ? `<div class=section><h2>Continue building your Church</h2
   }));
 
   // ----- product page (last, so /store/cart etc. win) -----
+  // Thank-you page. Put https://join.kevinashwe.com/thank-you as the "redirect after purchase" link of each product on Selar.
+  // Add ?p=bundle for the bundle, so buyers also see where to start.
+  pub.get(['/thank-you', '/thankyou'], h(async (req, res) => {
+    const s = await settings(), bundle = /bundle|structure/i.test(String(req.query.p || '')), wa = String(s.whatsapp || '').replace(/[^\d]/g, '');
+    const share = `I just got training materials for my Church from Kevin Ashwe. He also gives a free manual on the 23 signs your Church needs structure: ${SITE}/`;
+    const body = `<div class=wrap style="max-width:720px"><div class=box style="margin-top:28px;padding:28px">
+<p style="font:700 13px Arial;letter-spacing:.08em;color:var(--green);margin:0">PAYMENT RECEIVED</p><h1 style="font-size:clamp(28px,5vw,40px);margin:8px 0 18px">Thank you, beloved.</h1>
+${paras(s.thanks)}<p style="margin-top:18px">Blessings,<br><b>Kevin Ashwe</b><br>The School of the Local Church</p></div>
+<div class=box><h2 style="margin-top:0">What happens now</h2><ol style="padding-left:20px;margin:0">
+<li style="margin:10px 0"><b>Check your email.</b> Your download link is on its way to the email you used to pay. It can take a few minutes. If you do not see it, look in Spam or Promotions.</li>
+${bundle ? '<li style="margin:10px 0"><b>Start with the guide.</b> Open "The Efficient Church Structure and System Implementation Guide" (the PDF at the bottom of the main bundle folder). It shows you how to find your way around and put the materials to use.</li>' : ''}
+<li style="margin:10px 0"><b>Save your files</b> on your phone or computer, and share them with your leaders as you put them to use.</li>
+<li style="margin:10px 0"><b>Need help?</b> ${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent('Hello, I just bought from Kevin Ashwe and I need help.')}">Message us on WhatsApp</a>` : 'Reply to your receipt email'} and we will sort it out quickly.</li></ol></div>
+<div class=box><h2 style="margin-top:0">Know a pastor who needs this?</h2><p>Send them the free manual. It may be the start of a new season for their Church.</p><a class="btn buy" href="https://wa.me/?text=${encodeURIComponent(share)}">Share on WhatsApp</a></div>
+<div class=about style="margin-bottom:28px"><img src=/static/kevin.webp alt="Kevin Ashwe" loading=lazy><div><p style="margin:0">Thank you for standing with this work. Every purchase helps us train more Church workers around the world. <a href=/blog>Read free articles</a></p></div></div></div>`;
+    res.set('X-Robots-Tag', 'noindex').send(shell(req, { title: 'Thank you for your purchase', desc: 'Thank you for your purchase', body, cart: false }));
+  }));
   pub.get('/store/:slug', h(async (req, res, next) => {
     const all = await liveProducts(), p = all.find(x => x.slug === req.params.slug);
     if (!p) { const { rows: [d] } = await q('SELECT 1 FROM products WHERE slug=$1', [req.params.slug]); return d ? res.redirect(302, '/store') : next(); }
@@ -477,12 +502,14 @@ ${o.status === 'paid' ? `<p>Download page: <a href="${link}" target=_blank style
     res.send(ash(NAV, 'Store settings', `<h1>Store settings</h1>${msg(req)}<form method=post class=card><label>Headline at the top of the store</label><input name=headline maxlength=150 value="${esc(s.headline)}"><label>Introduction</label><textarea name=intro rows=3 maxlength=500>${esc(s.intro)}</textarea>
 <label>Volume savings (items:percent, separated by commas). Example: 3:10,5:20,10:30 means 3 or more items 10% off, 5 or more 20%, 10 or more 30%. Leave empty for none.</label><input name=tiers maxlength=100 value="${esc(s.tiers)}">
 <label class=tick><input type=checkbox name=usd value=1 ${s.usd === '1' ? 'checked' : ''}> Show US dollar prices to visitors outside Nigeria (only for products with a dollar price; your Paystack account must accept dollars)</label>
+<label>Thank-you page message (shown at /thank-you after someone buys on Selar or here; blank line between paragraphs)</label><textarea name=thanks rows=9 maxlength=3000>${esc(s.thanks)}</textarea>
+<label>WhatsApp number for questions (with country code)</label><input name=whatsapp maxlength=20 value="${esc(s.whatsapp)}">
 <label>Your promise to buyers (optional, e.g. a refund promise). Leave empty to show nothing.</label><textarea name=guarantee rows=2 maxlength=400>${esc(s.guarantee)}</textarea>
 <label>Questions and answers (question on one line, answer below it, blank line between each)</label><textarea name=faq rows=12 maxlength=4000>${esc(s.faq)}</textarea><button>Save settings</button></form>`));
   }));
   adm.post('/settings', af, h(async (req, res) => {
     const b = req.body, v = { headline: String(b.headline || '').trim().slice(0, 150), intro: String(b.intro || '').trim().slice(0, 500), tiers: parseTiers(b.tiers).map(t => `${t.min}:${t.pct}`).join(','),
-      usd: b.usd ? '1' : '0', guarantee: String(b.guarantee || '').trim().slice(0, 400), faq: String(b.faq || '').replace(/\r/g, '').trim().slice(0, 4000) };
+      usd: b.usd ? '1' : '0', whatsapp: String(b.whatsapp || '').replace(/[^\d+]/g, '').slice(0, 20), thanks: String(b.thanks || '').replace(/\r/g, '').trim().slice(0, 3000), guarantee: String(b.guarantee || '').trim().slice(0, 400), faq: String(b.faq || '').replace(/\r/g, '').trim().slice(0, 4000) };
     if (!String(b.tiers || '').trim()) v.tiers = ' '; // stored as "none" (a blank would bring back the default)
     for (const [k, val] of Object.entries(v)) await q('INSERT INTO store_settings(k,v) VALUES($1,$2) ON CONFLICT(k) DO UPDATE SET v=$2', [k, val]);
     forget(); res.redirect('/admin/store/settings?m=' + encodeURIComponent('Saved.'));

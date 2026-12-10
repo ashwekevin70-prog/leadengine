@@ -35,5 +35,7 @@ Each sale is also sent to Meta as a purchase.
   Covers are in `/var/lib/leadengine/media/covers`.
 - Dollar prices: tick it in Admin > Store > Settings, and add a dollar price to each product. Your Paystack
   account must be allowed to accept dollars.
+- Thank-you page: https://join.kevinashwe.com/thank-you (add `?p=bundle` for the bundle). Put it as the
+  "redirect after purchase" link on each Selar product. Change the message in Admin > Store > Settings.
 - Paid by bank transfer outside Paystack? Open the order in Admin > Store > Orders and press "Mark as paid".
 - An order paid with the wrong amount waits as "review" in Orders instead of giving the files.
