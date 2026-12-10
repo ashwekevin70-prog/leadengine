@@ -208,6 +208,9 @@ People sign up inside Facebook or Instagram without leaving the app. It is usual
 
 ### Setup (once)
 
+Easiest: on the server run `bash scripts/meta-setup.sh`. It replaces all old Facebook settings, asks for the new ones (secrets stay hidden), restarts, checks everything with Meta in plain words (`node scripts/meta-check.js`), and prints the webhook address and verify word for step 3.
+
+
 1. In your Meta app (developers.facebook.com), make sure your token has these permissions: `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`, `ads_management`. Meta may ask for app review for some of them.
 2. In `.env` on the server add `META_APP_SECRET` (App settings > Basic) and `META_VERIFY_TOKEN` (any word you choose). Restart.
 3. In the Meta app, add the Webhooks product. Choose "Page", paste `https://YOUR_SITE/webhook/meta-leads` and your verify word, and subscribe to the `leadgen` field.
