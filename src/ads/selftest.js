@@ -84,7 +84,7 @@ export async function selfTest({ unit = true } = {}) {
     try { const r = await fetch(SITE + '/blog', { signal: AbortSignal.timeout(15000) }); add(r.status < 500 ? 'ok' : 'problem', 'Signup page', `${SITE} answers (${r.status}).`); }
     catch (e) { add(st.site_seen_ok === '1' ? 'problem' : 'warn', 'Signup page', `This server cannot reach ${SITE} (${e.message}).${st.site_seen_ok === '1' ? '' : ' The site-down auto pause stays off until it can.'}`); } });
 
-  add(sesConfigured() ? 'ok' : 'warn', 'Email alerts', sesConfigured() ? 'Alerts and reports can be emailed.' : 'Amazon email is not connected, so alerts and reports are only saved in Admin.');
+  add(sesConfigured() ? 'ok' : 'warn', 'Email alerts', sesConfigured() ? 'Alerts and reports can be emailed.' : 'Email sending (Amazon or Resend) is not connected, so alerts and reports are only saved in Admin.');
   add(aiConfigured() ? 'ok' : 'warn', 'AI strategist', aiConfigured() ? 'ANTHROPIC_API_KEY is set.' : 'ANTHROPIC_API_KEY is not set: built-in copy and templates are used, Ask the agent is off.');
 
   await time('Guardrails', async () => {

@@ -1,16 +1,43 @@
 import { SESv2Client, SendEmailCommand, GetAccountCommand } from '@aws-sdk/client-sesv2';
 import crypto from 'node:crypto';
 import { esc, toHtml, merge, toText } from './util.js';
+import { resendConfigured, resendSend } from './resend.js';
 export { esc, toHtml, merge };
 // The manual's name appears in subjects and emails; never let a missing setting show as "undefined".
 process.env.LEAD_MAGNET_NAME ||= '23 Signs Your Church Structure or System Is Broken';
 const ses = new SESv2Client({ region: process.env.AWS_REGION });
-// False until Amazon email is set up in .env. Until then nothing is sent: emails wait in the queue instead of failing.
-export const sesConfigured = (e = process.env) => !!(e.AWS_REGION && e.AWS_ACCESS_KEY_ID && e.AWS_SECRET_ACCESS_KEY && e.FROM);
+const sesKeys = (e = process.env) => !!(e.AWS_REGION && e.AWS_ACCESS_KEY_ID && e.AWS_SECRET_ACCESS_KEY && e.FROM);
+// Which service sends the emails: Amazon SES or Resend. EMAIL_PROVIDER in .env decides; without it, whichever has keys (Amazon first).
+export function provider(e = process.env) {
+  const p = String(e.EMAIL_PROVIDER || '').trim().toLowerCase();
+  if (p === 'ses') return sesKeys(e) ? 'ses' : '';
+  if (p === 'resend') return resendConfigured(e) ? 'resend' : '';
+  return sesKeys(e) ? 'ses' : resendConfigured(e) ? 'resend' : '';
+}
+// False until email is set up in .env (Amazon SES or Resend). Until then nothing is sent: emails wait in the queue instead of failing.
+// (The old name is kept because many parts of the app use it.)
+export const sesConfigured = (e = process.env) => !!provider(e);
+export const emailConfigured = sesConfigured;
+const q = async (...a) => (await import('./db.js')).q(...a); // loaded on first use
+// One place that hands an email to whichever service is in use.
+async function deliver({ to, subject, html, text, replyTo, headers = {} }) {
+  if (provider() === 'resend') return resendSend({ from: process.env.FROM, to, replyTo, subject, html, text, headers });
+  return ses.send(new SendEmailCommand({
+    FromEmailAddress: process.env.FROM, ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Destination: { ToAddresses: [to] },
+    ...(Object.keys(headers).length && process.env.SES_CONFIG_SET ? { ConfigurationSetName: process.env.SES_CONFIG_SET } : {}),
+    Content: { Simple: { Subject: { Data: subject }, Body: { ...(html ? { Html: { Data: html } } : {}), ...(text ? { Text: { Data: text } } : {}) },
+      ...(Object.keys(headers).length ? { Headers: Object.entries(headers).map(([Name, Value]) => ({ Name, Value })) } : {}) } } }));
+}
 export const SITE = process.env.SITE_URL;
 let qc = { t: 0, v: null };
-export async function getQuota() { // real SES limits, cached for 60s
+export async function getQuota() { // real sending limits, cached for 60s
   if (Date.now() - qc.t < 60000) return qc.v;
+  if (provider() === 'resend') { // Resend does not report a quota: use your plan's daily limit and count what we sent
+    try { const { rows: [r] } = await q(`SELECT count(*) n FROM email_queue WHERE status='sent' AND sent_at > now() - interval '1 day'`);
+      qc = { t: Date.now(), v: { max: +process.env.RESEND_DAILY_LIMIT || 100, sent: +r.n, rate: +process.env.RESEND_RATE || 2, resend: true } }; }
+    catch { qc = { t: Date.now(), v: null }; }
+    return qc.v;
+  }
   try { const s = (await ses.send(new GetAccountCommand({}))).SendQuota; qc = { t: Date.now(), v: { max: s.Max24HourSend, sent: s.SentLast24Hours, rate: s.MaxSendRate } }; }
   catch { qc = { t: Date.now(), v: null }; }
   return qc.v;
@@ -27,20 +54,15 @@ const wrap = (h, url) => `<div style="font-family:Arial,sans-serif;font-size:16p
 export const preheaderHtml = pre => pre ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#ffffff">${esc(pre)}${'&#847;&zwnj;&nbsp;'.repeat(40)}</div>` : '';
 export async function send(to, subject, html, token, { nid, pre } = {}) {
   const url = `${SITE}/u/${token}`, body = wrap(html, url);
-  await ses.send(new SendEmailCommand({
-    FromEmailAddress: process.env.FROM, ReplyToAddresses: [process.env.REPLY_TO],
-    Destination: { ToAddresses: [to] }, ConfigurationSetName: process.env.SES_CONFIG_SET,
-    Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: preheaderHtml(pre) + track(body, token, nid) }, Text: { Data: toText(body) } },
-      Headers: [{ Name: 'List-Unsubscribe', Value: `<${url}>` }, { Name: 'List-Unsubscribe-Post', Value: 'List-Unsubscribe=One-Click' }] } }
-  }));
+  await deliver({ to, replyTo: process.env.REPLY_TO, subject, html: preheaderHtml(pre) + track(body, token, nid), text: toText(body),
+    headers: { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
 }
 export async function alertAdmin(subject, text) { // email alert to you
-  try { await ses.send(new SendEmailCommand({ FromEmailAddress: process.env.FROM, Destination: { ToAddresses: [process.env.REPLY_TO] }, Content: { Simple: { Subject: { Data: '[Lead Engine] ' + subject }, Body: { Text: { Data: text } } } } })); }
+  try { await deliver({ to: process.env.REPLY_TO, subject: '[Lead Engine] ' + subject, text }); }
   catch (e) { console.error('alert failed', e.message); }
 }
 export async function emailAdmin(subject, html, text, to) { // plain report email to you (no tracking, no unsubscribe footer)
-  await ses.send(new SendEmailCommand({ FromEmailAddress: process.env.FROM, Destination: { ToAddresses: [to || process.env.REPLY_TO] },
-    Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: html }, Text: { Data: text } } } } }));
+  await deliver({ to: to || process.env.REPLY_TO, subject, html, text });
 }
 
 // The confirmation email (double opt-in). Shared by the signup page and the Meta lead form intake.

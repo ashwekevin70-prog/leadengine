@@ -5,7 +5,8 @@ import SnsValidator from 'sns-validator';
 import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, confirmSubject, confirmHtml, queueAlready } from './mail.js';
+import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
+import { verifyResendWebhook, resendSuppressions } from './resend.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
 import { tidyName, firstName, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems, makeLimiter } from './util.js';
 import { readPurchase } from './purchase.js';
@@ -228,6 +229,16 @@ app.post('/sns', express.text({ type: '*/*', limit: '1mb' }), (req, res) => { //
   });
 });
 
+// Resend bounces and complaints (Resend > Webhooks, events email.bounced and email.complained, signing secret in RESEND_WEBHOOK_SECRET).
+app.post('/webhook/resend', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => {
+  const raw = req.body.toString('utf8');
+  if (!verifyResendWebhook(raw, { id: req.get('svix-id'), timestamp: req.get('svix-timestamp'), signature: req.get('svix-signature') }, E.RESEND_WEBHOOK_SECRET)) return res.sendStatus(403);
+  let ev; try { ev = JSON.parse(raw); } catch { return res.sendStatus(400); }
+  const { why, emails } = resendSuppressions(ev);
+  for (const e of emails) await q(`UPDATE subscribers SET status='suppressed', suppressed_reason=$2, suppressed_at=now() WHERE lower(email)=$1 AND status<>'suppressed'`, [e, why]);
+  res.sendStatus(200);
+});
+
 // Admin login. After 10 wrong passwords from one address in 15 minutes, that address must wait (stops password guessing).
 const adminFails = new Map(); setInterval(() => adminFails.clear(), 900e3);
 const admin = (req, res, next) => { const ip = clientIp(req), fails = adminFails.get(ip) || 0;
@@ -240,12 +251,13 @@ app.get('/admin', admin, async (_, r) => {
   const br = await breakerState(), rm = await reminderStats(), warn = [];
   if (br.paused) warn.push(`<b>Sending is PAUSED by the circuit breaker.</b> Since ${esc(new Date(br.since).toLocaleString('en-GB'))}: ${br.sent} sent, ${br.b} bounces, ${br.c} complaints (limits: 2% bounces, 0.05% complaints). Fix the cause first (usually a bad imported list), then resume. Resuming starts the count again from now.<form method=post action=/admin/breaker/resume onsubmit="return confirm('Resume sending? Only do this after fixing the cause of the bounces or complaints.')"><button style="background:#a33;margin-top:8px">Resume sending</button></form>`);
   const { rows: [dl] } = await q(`SELECT count(*) FILTER (WHERE confirmed_at > now()-interval '30 days') conf, count(*) FILTER (WHERE confirmed_at > now()-interval '30 days' AND downloaded_at IS NOT NULL) dl FROM subscribers`);
-  const quota = await getQuota(), sesReady = !!quota || !!SNS_TOPICS.length; // before Amazon is set up, one plain note instead of technical warnings
+  const quota = await getQuota(), via = provider(), sesReady = via === 'resend' || !!quota || !!SNS_TOPICS.length; // before email is set up, one plain note instead of technical warnings
   const bk = backupStatus(); if (bk.visible && !bk.ok) warn.push(`<b>Backups need attention.</b> ${esc(backupText(bk))} See <a href=/admin/backups>Backups</a>.`);
-  if (!sesReady) warn.unshift('<b>Email sending is not connected yet.</b> It starts once Amazon (AWS) is set up. Until then nothing is sent, and new signups wait safely in the queue.');
+  if (!sesReady) warn.unshift('<b>Email sending is not connected yet.</b> It starts once Amazon (AWS) or Resend is set up. Until then nothing is sent, and new signups wait safely in the queue.');
+  else if (via === 'resend') { if (!E.RESEND_WEBHOOK_SECRET) warn.push('<b>Resend bounce alerts are not connected.</b> Add the webhook in Resend and put its signing secret in RESEND_WEBHOOK_SECRET in .env, so bounced addresses stop getting emails.'); }
   else if (!SNS_TOPICS.length) warn.push('<b>SNS_TOPIC_ARN is not set.</b> Put your bounce topic ARN in .env so bounce messages from other Amazon accounts are refused.');
   const { rows: [cl] } = await q(`SELECT count(*) clicks, count(DISTINCT subscriber_id) people FROM clicks WHERE at>now()-interval '7 days'`); const { rows } = await q(`SELECT status, count(*) FROM subscribers GROUP BY 1`), { rows: [qq] } = await q(`SELECT count(*) FILTER (WHERE status='queued') queued, count(*) FILTER (WHERE status='sent') sent, count(*) FILTER (WHERE status='failed') failed FROM email_queue`);
-  r.send(page(`${NAV}<h2>Dashboard</h2><p style="font:12px Arial;color:#667">Version ${esc(E.APP_VERSION || 'unknown')}. Updates install by themselves within about 5 minutes.</p>${warn.map(w => `<div style="background:#fff3f3;border:1px solid #e0b4b4;padding:12px;border-radius:8px;margin:10px 0;font:14px Arial">${w}</div>`).join('')}<pre style="white-space:pre-wrap;word-break:break-word">${rows.map(x => x.status + ': ' + x.count).join('\n')}\n\nQueued: ${qq.queued}  Sent: ${qq.sent}  Failed: ${qq.failed}\nClicks (7 days): ${cl.clicks} from ${cl.people} people\nDownloaded the manual (confirmed in the last 30 days): ${dl.dl} of ${dl.conf}${+dl.conf ? ' (' + Math.round(100 * dl.dl / dl.conf) + '%)' : ''}\nConfirmation reminders (30 days): ${rm.reminded} sent, ${rm.confirmed_after} confirmed after it${rm.reminded ? ' (' + Math.round(100 * rm.confirmed_after / rm.reminded) + '%)' : ''}\n\nSES: ${quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed, max ' + quota.rate + ' per second' : (sesReady ? 'quota unavailable (add ses:GetAccount permission)' : 'not connected yet')}</pre>
+  r.send(page(`${NAV}<h2>Dashboard</h2><p style="font:12px Arial;color:#667">Version ${esc(E.APP_VERSION || 'unknown')}. Updates install by themselves within about 5 minutes.</p>${warn.map(w => `<div style="background:#fff3f3;border:1px solid #e0b4b4;padding:12px;border-radius:8px;margin:10px 0;font:14px Arial">${w}</div>`).join('')}<pre style="white-space:pre-wrap;word-break:break-word">${rows.map(x => x.status + ': ' + x.count).join('\n')}\n\nQueued: ${qq.queued}  Sent: ${qq.sent}  Failed: ${qq.failed}\nClicks (7 days): ${cl.clicks} from ${cl.people} people\nDownloaded the manual (confirmed in the last 30 days): ${dl.dl} of ${dl.conf}${+dl.conf ? ' (' + Math.round(100 * dl.dl / dl.conf) + '%)' : ''}\nConfirmation reminders (30 days): ${rm.reminded} sent, ${rm.confirmed_after} confirmed after it${rm.reminded ? ' (' + Math.round(100 * rm.confirmed_after / rm.reminded) + '%)' : ''}\n\n${via === 'resend' ? 'Sending with: Resend. ' + (quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed (RESEND_DAILY_LIMIT)' : '') : 'SES: ' + (quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed, max ' + quota.rate + ' per second' : (sesReady ? 'quota unavailable (add ses:GetAccount permission)' : 'not connected yet'))}</pre>
 <div style="border:2px solid #1a3a5c;padding:14px;margin:14px 0"><b>Newsletters</b><p style="font:14px Arial">Write tips and articles, get help drafting them, send a test to yourself, then send now, later or in stages. Each one shows who clicked and who left.</p><a href=/admin/newsletters><button type=button>Go to Newsletters</button></a></div>
 <p><a href=/admin/export.csv>Excel (CSV)</a> | <a href=/admin/export.xml>XML</a></p>`, 'Admin'));
 });
