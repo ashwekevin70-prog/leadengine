@@ -4,7 +4,7 @@ import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
 import { queueReminders, LIMITS as REMIND } from './reminder.js';
 import { queueRescues } from './rescue.js';
-import { importRoomNow, takeImport } from './imports.js';
+import { importRoomNow, takeImport, sendRoomNow, useSends } from './imports.js';
 import { planSpacing } from './spacing.js';
 import { zoneFor, nextDaytime, sendWindow } from './sendtime.js';
 import { queueEventEmails } from './event-mail.js';
@@ -26,7 +26,9 @@ async function tick() {
   if (await paused()) return;
   const qt = await getQuota(); let n = RATE; // never exceed the real SES limits
   if (qt) { n = Math.min(RATE, Math.floor(qt.rate), Math.floor(qt.max - qt.sent)); if (n <= 0) return; }
-  // Imported contacts wait until you switch them on in admin, then get at most your daily number (imports.js).
+  // Your own daily number for all emails, set in admin (imports.js). "Send all" leaves only the service's limit.
+  n = Math.min(n, await sendRoomNow()); if (n <= 0) return;
+  // Imported contacts wait until you switch them on in admin, then get at most your daily number.
   const imports = (await importRoomNow()) > 0;
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
@@ -41,6 +43,7 @@ async function tick() {
      o.email AS o_email, o.name AS o_name, o.country AS o_country, o.token AS o_token,
      EXISTS (SELECT 1 FROM subscribers x WHERE x.email=o.email AND x.status='suppressed') AS o_blocked
    FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id LEFT JOIN sequence_steps st ON st.id=j.step_id LEFT JOIN event_registrations er ON er.id=j.registration_id LEFT JOIN orders o ON o.id=j.order_id`, [n, imports]);
+  useSends(rows.length);
   // Someone who already bought gets the buyer version of a sales email when there is one, otherwise it is skipped.
   for (const j of rows) if (j.bought && j.kind === 'drip' && String(j.buyer_body || '').trim()) { j.bought = false; j.subject = j.buyer_subject || j.subject; j.html = j.buyer_body; }
   const hold = new Set();

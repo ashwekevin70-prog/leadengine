@@ -21,10 +21,13 @@ test('imported contacts never get the rescue email', () => {
   assert.ok(!SOURCES.includes('import')); assert.ok(!SOURCES.includes('owner')); assert.ok(SOURCES.includes('leadform') && SOURCES.includes('landing'));
 });
 
-import { importRoom, clampImportDaily } from '../src/imports.js';
-test('imported contacts get nothing while switched off, then at most the daily number', () => {
-  assert.equal(importRoom({ on: false, daily: 500 }, 0), 0);
+import { importRoom, clampImportDaily, sendRoom, parseDaily } from '../src/imports.js';
+test('daily limits: off sends nothing to imports, a number is a ceiling, "all" means no limit of your own', () => {
+  assert.equal(importRoom({ on: false, daily: Infinity }, 0), 0);
   assert.equal(importRoom({ on: true, daily: 500 }, 120), 380);
   assert.equal(importRoom({ on: true, daily: 200 }, 250), 0);
-  assert.equal(clampImportDaily('9999'), 500); assert.equal(clampImportDaily('-3'), 1); assert.equal(clampImportDaily(''), 200);
+  assert.equal(importRoom({ on: true, daily: Infinity }, 99999), Infinity);
+  assert.equal(clampImportDaily('2000'), 2000); assert.equal(clampImportDaily('-3'), 1); assert.equal(clampImportDaily(''), 200); assert.equal(clampImportDaily('all'), Infinity);
+  assert.equal(sendRoom(parseDaily('300', 100), 120), 180); assert.equal(sendRoom(parseDaily('ALL', 100), 5000), Infinity);
+  assert.equal(Math.min(10, sendRoom(Infinity, 0)), 10); // the worker still sends in small batches
 });
