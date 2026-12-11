@@ -157,9 +157,11 @@ export async function retryStages() {
 // ---- The safety net: every 15 minutes, ask Meta for recent leads on every active form ----
 export async function sweepLeads({ now = Date.now() } = {}) {
   if (!meta.formsConfigured()) return { skipped: true };
-  const st = await getSettings(), last = +st.lead_sweep_at || 0;
-  // Overlap by an hour so nothing slips between two sweeps. First run looks back 2 days.
-  const since = Math.floor((last ? last - 3600e3 : now - 2 * 864e5) / 1000);
+  const st = await getSettings();
+  // Count from the last sweep that WORKED, so a Meta outage never leaves a gap.
+  // Overlap by an hour. First run (or no record of a good sweep) looks back 7 days. Never more than 85 days (Meta keeps leads 90).
+  const last = +st.lead_sweep_ok || 0;
+  const since = Math.floor(Math.max(last ? last - 3600e3 : now - 7 * 864e5, now - 85 * 864e5) / 1000);
   const forms = (await meta.listForms()).filter(f => !f.status || f.status === 'ACTIVE');
   let seen = 0, added = 0;
   for (const f of forms) {
@@ -172,6 +174,8 @@ export async function sweepLeads({ now = Date.now() } = {}) {
   for (const r of (await q(`SELECT leadgen_id FROM meta_leads WHERE processed_at IS NULL AND attempts < 6 AND received_at < now() - interval '2 minutes' LIMIT 100`)).rows)
     await ingestLead(r.leadgen_id).catch(() => {});
   await setSetting('lead_sweep_at', String(now));
+  await setSetting('lead_sweep_ok', String(now));
+  await setSetting('lead_sweep_error', '');
   return { forms: forms.length, seen, added };
 }
 
