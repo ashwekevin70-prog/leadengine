@@ -20,3 +20,11 @@ test('daily cap stays between 1 and 500', () => {
 test('imported contacts never get the rescue email', () => {
   assert.ok(!SOURCES.includes('import')); assert.ok(!SOURCES.includes('owner')); assert.ok(SOURCES.includes('leadform') && SOURCES.includes('landing'));
 });
+
+import { importRoom, clampImportDaily } from '../src/imports.js';
+test('imported contacts get nothing while switched off, then at most the daily number', () => {
+  assert.equal(importRoom({ on: false, daily: 500 }, 0), 0);
+  assert.equal(importRoom({ on: true, daily: 500 }, 120), 380);
+  assert.equal(importRoom({ on: true, daily: 200 }, 250), 0);
+  assert.equal(clampImportDaily('9999'), 500); assert.equal(clampImportDaily('-3'), 1); assert.equal(clampImportDaily(''), 200);
+});

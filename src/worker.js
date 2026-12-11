@@ -4,6 +4,7 @@ import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
 import { queueReminders, LIMITS as REMIND } from './reminder.js';
 import { queueRescues } from './rescue.js';
+import { importRoomNow, takeImport } from './imports.js';
 import { planSpacing } from './spacing.js';
 import { zoneFor, nextDaytime, sendWindow } from './sendtime.js';
 import { queueEventEmails } from './event-mail.js';
@@ -25,10 +26,13 @@ async function tick() {
   if (await paused()) return;
   const qt = await getQuota(); let n = RATE; // never exceed the real SES limits
   if (qt) { n = Math.min(RATE, Math.floor(qt.rate), Math.floor(qt.max - qt.sent)); if (n <= 0) return; }
+  // Imported contacts wait until you switch them on in admin, then get at most your daily number (imports.js).
+  const imports = (await importRoomNow()) > 0;
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
-     AND scheduled_at<=now() ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader, scheduled_at, registration_id, order_id)
-   SELECT j.*, s.email, s.name, s.country, s.token, s.tz, st.buyer_subject, st.buyer_body, s.status AS sub_status, s.created_at AS signed_up,
+     AND scheduled_at<=now() AND ($2 OR NOT EXISTS (SELECT 1 FROM subscribers x WHERE x.id=email_queue.subscriber_id AND x.source='import'))
+     ORDER BY scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader, scheduled_at, registration_id, order_id)
+   SELECT j.*, s.email, s.name, s.country, s.token, s.tz, st.buyer_subject, st.buyer_body, s.status AS sub_status, s.source AS sub_source, s.created_at AS signed_up,
      EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '6 hours')) AS confirm_pending,
      coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought,
      (SELECT max(r.sent_at) FROM email_queue r WHERE r.subscriber_id=j.subscriber_id AND r.kind IN ('welcome','drip','broadcast') AND r.sent_at > now()-interval '1 day') AS last_sent,
@@ -36,10 +40,12 @@ async function tick() {
      EXISTS (SELECT 1 FROM subscribers x WHERE x.email=er.email AND x.status='suppressed') AS r_blocked,
      o.email AS o_email, o.name AS o_name, o.country AS o_country, o.token AS o_token,
      EXISTS (SELECT 1 FROM subscribers x WHERE x.email=o.email AND x.status='suppressed') AS o_blocked
-   FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id LEFT JOIN sequence_steps st ON st.id=j.step_id LEFT JOIN event_registrations er ON er.id=j.registration_id LEFT JOIN orders o ON o.id=j.order_id`, [n]);
+   FROM j LEFT JOIN subscribers s ON s.id=j.subscriber_id LEFT JOIN sequence_steps st ON st.id=j.step_id LEFT JOIN event_registrations er ON er.id=j.registration_id LEFT JOIN orders o ON o.id=j.order_id`, [n, imports]);
   // Someone who already bought gets the buyer version of a sales email when there is one, otherwise it is skipped.
   for (const j of rows) if (j.bought && j.kind === 'drip' && String(j.buyer_body || '').trim()) { j.bought = false; j.subject = j.buyer_subject || j.subject; j.html = j.buyer_body; }
   const hold = new Set();
+  // Imported contacts past today's number go back to wait (only reached when they are switched on).
+  for (const j of rows) if (j.sub_source === 'import' && !takeImport()) { hold.add(j.id); await q(`UPDATE email_queue SET status='queued' WHERE id=$1`, [j.id]); }
   // Follow-ups, reminders and newsletters go out only in daytime where the person lives (sendtime.js). At night they wait until morning.
   const win = sendWindow(), now = new Date();
   for (const j of rows) if (j.kind === 'drip' || j.kind === 'reminder' || j.kind === 'rescue' || j.kind === 'broadcast') {
