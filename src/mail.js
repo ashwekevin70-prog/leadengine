@@ -32,9 +32,9 @@ export const SITE = process.env.SITE_URL;
 let qc = { t: 0, v: null };
 export async function getQuota() { // real sending limits, cached for 60s
   if (Date.now() - qc.t < 60000) return qc.v;
-  if (provider() === 'resend') { // Resend does not report a quota: use your plan's daily limit and count what we sent
+  if (provider() === 'resend') { // Resend does not report a quota. No limit of our own unless RESEND_DAILY_LIMIT is set; if Resend says no, the email simply tries again later.
     try { const { rows: [r] } = await q(`SELECT count(*) n FROM email_queue WHERE status='sent' AND sent_at > now() - interval '1 day'`);
-      qc = { t: Date.now(), v: { max: +process.env.RESEND_DAILY_LIMIT || 100, sent: +r.n, rate: +process.env.RESEND_RATE || 2, resend: true } }; }
+      qc = { t: Date.now(), v: { max: +process.env.RESEND_DAILY_LIMIT || Infinity, sent: +r.n, rate: +process.env.RESEND_RATE || 2, resend: true } }; }
     catch { qc = { t: Date.now(), v: null }; }
     return qc.v;
   }

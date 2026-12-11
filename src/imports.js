@@ -9,9 +9,6 @@ export const IMPORTS = { defaultDaily: 200 };
 // Your daily number limits the rest: follow-ups, newsletters and the "still want your manual?" email.
 export const PRIORITY = ['confirm', 'welcome', 'already', 'reminder', 'order', 'event'];
 export const limited = kind => !PRIORITY.includes(kind);
-// Part of the email service's daily allowance kept for the emails above: 30% (at least 10). Follow-ups, newsletters and imports stop there.
-export const RESERVE = { share: 0.3, min: 10 };
-export const reserveFor = max => Math.min(max, Math.max(RESERVE.min, Math.ceil(max * RESERVE.share)));
 // "Slow down" or "limit reached" answers from Resend or Amazon: not the email's fault, so try again later.
 export const busyError = m => /Resend 429|rate limit|too many requests|throttl|quota|maximum sending rate|daily message/i.test(String(m || ''));
 export const ALL = 'all';
@@ -35,9 +32,19 @@ export async function getImports() {
 export async function saveImports(v) {
   const all = v.all_mode === 'limit' ? parseDaily(v.all_daily, 100) : Infinity;
   const imp = v.imp_mode === 'limit' ? clampImportDaily(v.imp_daily) : Infinity;
+  const was = (await getImports()).on;
   await put('send_daily', showDaily(all)); await put('imports_daily', showDaily(imp)); await put('imports_on', v.on ? '1' : '0');
+  if (v.on && !was) await startImportsNow();
   cache.t = 0; // use the new numbers straight away
   return { on: !!v.on, daily: imp, all };
+}
+// Imported contacts' emails were planned when the file was uploaded. On the day you switch them on, each person's
+// waiting emails move so the first one is due now and the gaps between them stay the same (no catch-up rush of old dates).
+export async function startImportsNow() {
+  const r = await q(`WITH w AS (SELECT e.id, e.scheduled_at - min(e.scheduled_at) OVER (PARTITION BY e.subscriber_id) AS gap
+      FROM email_queue e JOIN subscribers s ON s.id=e.subscriber_id WHERE s.source='import' AND e.status='queued')
+    UPDATE email_queue e SET scheduled_at = now() + w.gap FROM w WHERE e.id=w.id`);
+  return r.rowCount;
 }
 export async function importStats() {
   const { rows: [r] } = await q(`SELECT

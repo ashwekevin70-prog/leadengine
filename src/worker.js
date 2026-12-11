@@ -4,7 +4,7 @@ import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
 import { queueReminders, LIMITS as REMIND } from './reminder.js';
 import { queueRescues } from './rescue.js';
-import { importRoomNow, takeImport, sendRoomNow, takeSend, limited, PRIORITY, reserveFor, busyError } from './imports.js';
+import { importRoomNow, takeImport, sendRoomNow, takeSend, limited, PRIORITY, busyError } from './imports.js';
 import { planSpacing } from './spacing.js';
 import { zoneFor, nextDaytime, sendWindow } from './sendtime.js';
 import { queueEventEmails } from './event-mail.js';
@@ -27,12 +27,9 @@ async function tick() {
   const qt = await getQuota(); let n = RATE; // never exceed the real SES limits
   if (qt) { n = Math.min(RATE, Math.floor(qt.rate), Math.floor(qt.max - qt.sent)); if (n <= 0) return; }
   // Your own daily number for follow-ups and newsletters, set in admin (imports.js). Emails people just asked for are not limited by it.
-  // The last part of your email service's daily allowance is kept for new signups, so follow-ups never use it all up
-  // and leave a new lead waiting for their confirmation email (see imports.js, RESERVE).
-  const spare = !qt || qt.max - qt.sent > reserveFor(qt.max);
-  const more = spare && (await sendRoomNow()) > 0;
+  const more = (await sendRoomNow()) > 0;
   // Imported contacts wait until you switch them on in admin, then get at most your daily number.
-  const imports = spare && (await importRoomNow()) > 0;
+  const imports = (await importRoomNow()) > 0;
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
      AND scheduled_at<=now() AND ($2 OR NOT EXISTS (SELECT 1 FROM subscribers x WHERE x.id=email_queue.subscriber_id AND x.source='import'))
