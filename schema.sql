@@ -31,6 +31,7 @@ CREATE INDEX IF NOT EXISTS clicks_sub ON clicks(subscriber_id);
 CREATE INDEX IF NOT EXISTS subs_suppressed ON subscribers(suppressed_at) WHERE suppressed_at IS NOT NULL;
 -- Confirmation reminder (added later): when the one reminder was queued for someone who had not confirmed.
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS reminded_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS rescued_at TIMESTAMPTZ; -- the one "still want your manual?" email (src/rescue.js)
 CREATE INDEX IF NOT EXISTS subs_pending ON subscribers(created_at) WHERE status='pending';
 -- Confirmation email resends from the check-your-inbox page (added later)
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_sent_at TIMESTAMPTZ;

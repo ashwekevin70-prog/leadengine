@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rescueHtml, clampDaily, SUBJECT, SOURCES } from '../src/rescue.js';
+import { reminderSubject } from '../src/reminder.js';
+import { merge } from '../src/util.js';
+
+const T = '3f2c1d4e-0000-4000-8000-123456789abc';
+
+test('rescue email carries the confirm button, greeting and signature', () => {
+  const h = merge(rescueHtml({ token: T, site: 'https://join.example.com', magnet: 'Starter Kit' }), { name: 'Ada Obi' });
+  assert.ok(h.includes(`href="https://join.example.com/confirm/${T}"`));
+  assert.match(h, /Beloved Ada,/); assert.match(h, /free Starter Kit/); assert.match(h, /Kevin Ashwe/); assert.ok(!h.includes('{{'));
+  assert.equal(merge(reminderSubject(SUBJECT, 'Starter Kit'), { name: 'Ada Obi' }), 'Ada, do you still want your free Starter Kit?');
+});
+
+test('daily cap stays between 1 and 500', () => {
+  assert.equal(clampDaily('0'), 100); assert.equal(clampDaily('-5'), 1); assert.equal(clampDaily('9999'), 500); assert.equal(clampDaily('abc'), 100); assert.equal(clampDaily('250'), 250);
+});
+
+test('imported contacts never get the rescue email', () => {
+  assert.ok(!SOURCES.includes('import')); assert.ok(!SOURCES.includes('owner')); assert.ok(SOURCES.includes('leadform') && SOURCES.includes('landing'));
+});

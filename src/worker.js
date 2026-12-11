@@ -3,6 +3,7 @@ import { send, merge, toHtml, getQuota, alertAdmin, sesConfigured } from './mail
 import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
 import { queueReminders, LIMITS as REMIND } from './reminder.js';
+import { queueRescues } from './rescue.js';
 import { planSpacing } from './spacing.js';
 import { zoneFor, nextDaytime, sendWindow } from './sendtime.js';
 import { queueEventEmails } from './event-mail.js';
@@ -41,7 +42,7 @@ async function tick() {
   const hold = new Set();
   // Follow-ups, reminders and newsletters go out only in daytime where the person lives (sendtime.js). At night they wait until morning.
   const win = sendWindow(), now = new Date();
-  for (const j of rows) if (j.kind === 'drip' || j.kind === 'reminder' || j.kind === 'broadcast') {
+  for (const j of rows) if (j.kind === 'drip' || j.kind === 'reminder' || j.kind === 'rescue' || j.kind === 'broadcast') {
     const later = nextDaytime(now, zoneFor(j), win, (j.subscriber_id * 7) % 45);
     if (later) { hold.add(j.id); await q(`UPDATE email_queue SET status='queued', scheduled_at=$2 WHERE id=$1`, [j.id, later]); }
   }
@@ -63,6 +64,7 @@ async function tick() {
     if (j.kind === 'order') { j.sub_status = j.o_email && !j.o_blocked ? 'subscribed' : 'gone'; Object.assign(j, { email: j.o_email, name: j.o_name, country: j.o_country, token: j.o_token }); }
     const ok = j.kind === 'confirm' ? j.sub_status === 'pending' && age < 30 * 864e5
       : j.kind === 'reminder' ? j.sub_status === 'pending' && age < REMIND.maxAgeDays * 864e5 && !j.confirm_pending
+      : j.kind === 'rescue' ? j.sub_status === 'pending'
       : j.sub_status === 'subscribed';
     // A sales follow-up is skipped for people who already bought that product (its skip tag, set in Admin > Drip sequence).
     // Newsletters always go to buyers too.
@@ -80,6 +82,9 @@ console.log('Worker running at', RATE, 'emails/second');
 // Every 5 minutes: queue the one reminder for people who have not confirmed (not while sending is paused).
 const remind = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueReminders(); if (n) console.log('Queued', n, 'confirmation reminder(s)'); } catch (e) { console.error('Reminders failed', e.message); } };
 setInterval(remind, 300000); setTimeout(remind, 15000);
+// Every 10 minutes: the one "still want your manual?" email for old unconfirmed signups (off unless switched on in admin, capped per day).
+const rescue = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueRescues(); if (n) console.log('Queued', n, 'rescue email(s)'); } catch (e) { console.error('Rescue emails failed', e.message); } };
+setInterval(rescue, 600000); setTimeout(rescue, 30000);
 // Every minute: event reminders (day before, one hour before) and replay emails. These wait in the queue while sending is not connected.
 setInterval(async () => { try { const n = await queueCartReminders(); if (n) console.log('Queued', n, 'cart reminder(s)'); } catch (e) { console.error('Cart reminders failed', e.message); } }, 300000);
 setInterval(async () => { try { const n = await queueEventEmails(); if (n) console.log('Queued', n, 'event email(s)'); } catch (e) { console.error('Event emails failed', e.message); } }, 60000);
