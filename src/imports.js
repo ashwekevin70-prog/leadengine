@@ -9,6 +9,11 @@ export const IMPORTS = { defaultDaily: 200 };
 // Your daily number limits the rest: follow-ups, newsletters and the "still want your manual?" email.
 export const PRIORITY = ['confirm', 'welcome', 'already', 'reminder', 'order', 'event'];
 export const limited = kind => !PRIORITY.includes(kind);
+// Part of the email service's daily allowance kept for the emails above: 30% (at least 10). Follow-ups, newsletters and imports stop there.
+export const RESERVE = { share: 0.3, min: 10 };
+export const reserveFor = max => Math.min(max, Math.max(RESERVE.min, Math.ceil(max * RESERVE.share)));
+// "Slow down" or "limit reached" answers from Resend or Amazon: not the email's fault, so try again later.
+export const busyError = m => /Resend 429|rate limit|too many requests|throttl|quota|maximum sending rate|daily message/i.test(String(m || ''));
 export const ALL = 'all';
 // A daily setting is a whole number from 1 up, or "all" (no limit of your own).
 export const parseDaily = (v, dflt) => String(v).trim().toLowerCase() === ALL ? Infinity : Math.max(1, Math.round(+v || dflt));

@@ -31,3 +31,15 @@ test('daily limits: off sends nothing to imports, a number is a ceiling, "all" m
   assert.equal(sendRoom(parseDaily('300', 100), 120), 180); assert.equal(sendRoom(parseDaily('ALL', 100), 5000), Infinity);
   assert.equal(Math.min(10, sendRoom(Infinity, 0)), 10); // the worker still sends in small batches
 });
+
+import { reserveFor, busyError } from '../src/imports.js';
+test('part of the daily allowance is kept for new signups', () => {
+  assert.equal(reserveFor(100), 30); assert.equal(reserveFor(50000), 15000); assert.equal(reserveFor(20), 10); assert.equal(reserveFor(5), 5);
+});
+test('limit errors are retried later, real errors are not', () => {
+  assert.ok(busyError('Resend 429: You have reached your daily email sending quota'));
+  assert.ok(busyError('Maximum sending rate exceeded.'));
+  assert.ok(busyError('Throttling'));
+  assert.ok(!busyError('Resend 422: Invalid `to` field'));
+  assert.ok(!busyError(''));
+});

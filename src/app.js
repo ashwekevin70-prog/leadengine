@@ -82,7 +82,10 @@ const welcomeHtml = s => { const token = s.token; return `<p>Beloved {{FirstName
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
   const html = confirmHtml(s, first);
-  if (sesConfigured()) { try { await send(s.email, confirmSubject(), html, s.token); return true; } catch (e) { console.error('confirm email', e.message); } }
+  if (sesConfigured()) { try { await send(s.email, confirmSubject(), html, s.token);
+    // Recorded as sent, so the daily count, the bounce safety check and the rescue email all know it went out.
+    await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,status,picked_at,sent_at) VALUES($1,'confirm',$2,$3,'sent',now(),now())`, [s.id, confirmSubject(), html]).catch(e => console.error('confirm record', e.message));
+    return true; } catch (e) { console.error('confirm email', e.message); } }
   await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT $1,'confirm',$2,$3,now()
     WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(), html]);
   return false;
@@ -328,7 +331,7 @@ app.get('/admin/sequence', admin, async (req, r) => {
 <div class=c><input type=radio name=${name}_mode value=limit ${n === Infinity ? '' : 'checked'} style="width:auto"><span>At most this many a day:</span></div><input name=${name}_daily type=number min=1 value="${n === Infinity ? dflt : n}">`;
   const importBox = `<form id=imports method=post action=/admin/imports style="margin:14px 0;border:2px solid #a33;scroll-margin-top:12px">${note('imports')}<b>How many emails per day</b>
 <p style="font:14px Arial;margin:6px 0 12px">You decide how many emails go out each day. While your sending is new, keep the numbers low and raise them slowly. When your account has built trust, choose "Send all".</p>
-<p style="font:14px Arial;margin:0 0 10px;background:#e6f2e6;padding:8px;border-radius:6px">Confirmation and welcome emails always go out straight away and first in line, so no new lead waits. They do not count against these numbers.</p>
+<p style="font:14px Arial;margin:0 0 10px;background:#e6f2e6;padding:8px;border-radius:6px">Confirmation and welcome emails always go out straight away and first in line, so no new lead waits. They do not count against these numbers. Follow-ups and newsletters also stop before using the last 30% of your email service's daily allowance, so it is always kept free for new signups.</p>
 <p style="font:15px Arial;margin:12px 0 4px"><b>1. Follow-ups and newsletters</b> (sent in the last 24 hours: <b>${im.allToday}</b>)</p>
 ${radio('all', 'all', IM.all, 100)}
 <p style="font:13px Arial;color:#667;margin:4px 0 12px">Your email service also has its own limit (Resend free plan: 100 a day). The lower number always wins.</p>
