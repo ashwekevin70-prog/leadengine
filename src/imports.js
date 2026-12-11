@@ -1,9 +1,14 @@
 // Your control over how many emails go out each day (Admin > Drip sequence, box "How many emails per day").
-// 1) All emails: at most your number a day, or "send all" (then only your email service's own limit applies).
+// 1) Follow-ups, newsletters and other non-urgent emails: at most your number a day, or "send all" (then only your email service's own limit applies).
 // 2) Imported contacts (people you uploaded, not people who signed up themselves): NO emails until you switch them on,
 //    then at most your number a day, or all. Their emails wait safely in the queue meanwhile.
-// New signups from your form and Facebook are only limited by the first number.
+// Emails new signups just asked for (see PRIORITY) are never held back by either number.
 export const IMPORTS = { defaultDaily: 200 };
+// Emails someone has just asked for go out straight away, first in line, and never count against your daily number:
+// confirmation, welcome (the manual), "you are already with us", the one confirm reminder, store receipts and event emails.
+// Your daily number limits the rest: follow-ups, newsletters and the "still want your manual?" email.
+export const PRIORITY = ['confirm', 'welcome', 'already', 'reminder', 'order', 'event'];
+export const limited = kind => !PRIORITY.includes(kind);
 export const ALL = 'all';
 // A daily setting is a whole number from 1 up, or "all" (no limit of your own).
 export const parseDaily = (v, dflt) => String(v).trim().toLowerCase() === ALL ? Infinity : Math.max(1, Math.round(+v || dflt));
@@ -34,7 +39,7 @@ export async function importStats() {
       (SELECT count(*) FROM email_queue e JOIN subscribers s ON s.id=e.subscriber_id WHERE s.source='import' AND e.status='queued') waiting,
       (SELECT count(DISTINCT e.subscriber_id) FROM email_queue e JOIN subscribers s ON s.id=e.subscriber_id WHERE s.source='import' AND e.status='queued') people,
       (SELECT count(*) FROM email_queue e JOIN subscribers s ON s.id=e.subscriber_id WHERE s.source='import' AND e.status='sent' AND e.sent_at > now() - interval '1 day') today,
-      (SELECT count(*) FROM email_queue WHERE status='sent' AND sent_at > now() - interval '1 day') all_today`);
+      (SELECT count(*) FROM email_queue WHERE status='sent' AND sent_at > now() - interval '1 day' AND NOT (kind = ANY($1))) all_today`, [PRIORITY]);
   return { waiting: +r.waiting, people: +r.people, today: +r.today, allToday: +r.all_today };
 }
 // Checked by the worker, recounted every 30 seconds, and lowered as each email is picked, so a limit is never passed.
@@ -47,4 +52,4 @@ async function refresh() {
 export async function importRoomNow() { await refresh(); return cache.room; }
 export async function sendRoomNow() { await refresh(); return cache.sendRoom; }
 export function takeImport() { if (cache.room > 0) { cache.room--; return true; } return false; }
-export function useSends(n) { cache.sendRoom = Math.max(0, cache.sendRoom - n); }
+export function takeSend() { if (cache.sendRoom > 0) { cache.sendRoom--; return true; } return false; }

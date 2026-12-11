@@ -328,7 +328,8 @@ app.get('/admin/sequence', admin, async (req, r) => {
 <div class=c><input type=radio name=${name}_mode value=limit ${n === Infinity ? '' : 'checked'} style="width:auto"><span>At most this many a day:</span></div><input name=${name}_daily type=number min=1 value="${n === Infinity ? dflt : n}">`;
   const importBox = `<form id=imports method=post action=/admin/imports style="margin:14px 0;border:2px solid #a33;scroll-margin-top:12px">${note('imports')}<b>How many emails per day</b>
 <p style="font:14px Arial;margin:6px 0 12px">You decide how many emails go out each day. While your sending is new, keep the numbers low and raise them slowly. When your account has built trust, choose "Send all".</p>
-<p style="font:15px Arial;margin:12px 0 4px"><b>1. All emails</b> (sent in the last 24 hours: <b>${im.allToday}</b>)</p>
+<p style="font:14px Arial;margin:0 0 10px;background:#e6f2e6;padding:8px;border-radius:6px">Confirmation and welcome emails always go out straight away and first in line, so no new lead waits. They do not count against these numbers.</p>
+<p style="font:15px Arial;margin:12px 0 4px"><b>1. Follow-ups and newsletters</b> (sent in the last 24 hours: <b>${im.allToday}</b>)</p>
 ${radio('all', 'all', IM.all, 100)}
 <p style="font:13px Arial;color:#667;margin:4px 0 12px">Your email service also has its own limit (Resend free plan: 100 a day). The lower number always wins.</p>
 <p style="font:15px Arial;margin:16px 0 4px"><b>2. Your imported contacts</b> (people you uploaded)</p>
@@ -374,7 +375,7 @@ app.post('/admin/reminder/test', admin, express.urlencoded({ extended: false, li
 app.post('/admin/imports', admin, express.urlencoded({ extended: false }), async (req, res) => {
   const v = await saveImports(req.body);
   const say = n => n === Infinity ? 'no limit of your own' : `up to ${n} a day`;
-  back(res, `Saved. All emails: ${say(v.all)}. Imported contacts: ${v.on ? say(v.daily) : 'off, they get nothing'}.`, 'imports');
+  back(res, `Saved. Follow-ups and newsletters: ${say(v.all)}. Imported contacts: ${v.on ? say(v.daily) : 'off, they get nothing'}.`, 'imports');
 });
 app.post('/admin/rescue', admin, express.urlencoded({ extended: false }), async (req, res) => {
   const v = await saveRescue(req.body);
