@@ -32,7 +32,7 @@ Tomorrow I start the six roots, beginning with the one that brings every phone c
 
 {{SIG}}
 
-P.S. When you finish, reply with your total score and your highest scoring root. I read every reply.`),
+P.S. Keep your scorecard somewhere safe. Take it again in three months and compare. If any part of it is not clear to you, reply and ask.`),
 
 e(3, "Why Apostle Goma's workers apologised to him", 'What changes when workers understand their calling.', `
 Apostle Goma Raphael leads Glory Domain International in Accra, Ghana. He gave his workers a book on faithful service. This is what he wrote to me:
@@ -57,7 +57,7 @@ Faithfulness can be taught. When it is taught, leading becomes lighter.
 
 {{SIG}}
 
-P.S. I wrote a full book for workers called The Faithful Church Worker. Bishop Benson Egwebe called it "a good book needed by all Pastors who want their members and Church to grow." If you would like it for your workers, reply with the word WORKER and I will send you the details.`),
+P.S. I wrote a full book for workers called The Faithful Church Worker. Bishop Benson Egwebe called it "a good book needed by all Pastors who want their members and Church to grow." If you would like to know more about it for your workers, just reply and ask.`),
 
 e(5, 'What to say when you call a first timer', 'A simple script for the call that brings visitors back.', `
 In the Root 2 lesson I said every first timer should hear from a named person within 24 to 48 hours.
@@ -82,7 +82,7 @@ Most visitors do not leave because they disliked the Church. They leave because 
 
 {{SIG}}
 
-P.S. Reply and tell me: who in your Church calls first timers today? A named person, or whoever remembers?`),
+P.S. Whoever makes the calls, give them the list of first timers every Monday morning. A name on paper gets called. A name kept in memory gets forgotten.`),
 
 e(7, 'Pastor, who is pastoring you?', 'Sign 21 is where the six roots end up. Here is how to guard your own soul.', `
 Every pastor carries others. Few have someone carrying them.
@@ -140,7 +140,7 @@ Order is not about being stiff. It is how you show people they were expected.
 
 {{SIG}}
 
-P.S. Reply and tell me which of the nine steps is weakest in your Church right now.`),
+P.S. Do not try to fix all nine steps at once. Pick the weakest one and work on it for a month.`),
 
 e(11, 'Every sermon needs a Monday', 'Preaching that moves people from hearing to doing.', `
 Many sermons are enjoyed on Sunday and forgotten by Tuesday.
@@ -167,7 +167,7 @@ Clear teaching changes people. Clear actions help them change faster.
 
 {{SIG}}
 
-P.S. Reply with the one sentence you want your Church to remember from your next sermon.`),
+P.S. Before you preach, write down the one sentence you want your Church to remember. If you cannot write it, the people will not remember it.`),
 
 e(13, 'What pastors in five countries told me', 'Real words from pastors who put structure in place.', `
 This week we have walked through the six roots. Today I want you to hear from pastors who did the work.
@@ -210,7 +210,7 @@ What made the difference for them was not owning the materials. It was using the
 
 So here is my question: which one material from the bundle will you put in front of your leaders this month?
 
-Reply and tell me. I read every reply.
+If you have a question about using any of the materials, just reply and ask. I read every message.
 
 ${SIG}` }),
 
@@ -239,7 +239,7 @@ Raising preachers does not reduce your authority. It multiplies your teaching.
 
 {{SIG}}
 
-P.S. Reply with the number of people in your Church you could trust to preach on a Sunday today.`),
+P.S. If you have a question about starting a preaching class in your Church, just reply and ask. I am happy to help.`),
 
 e(22, "Children's Church: safe, structured, loved", 'The ministry visitors check before they decide to return.', `
 Young parents decide whether to return to a Church based on one question: "Was my child safe and happy?"
@@ -264,7 +264,7 @@ When children are safe and taught well, families stay, and the next generation i
 
 {{SIG}}
 
-P.S. Reply and tell me: does your children's Church have a check-in and check-out system yet?`),
+P.S. If your children's Church has no check-in and check-out system yet, start this Sunday with a simple notebook at the door.`),
 
 e(24, 'Ushers and greeters: the first ten minutes', 'Visitors decide how they feel about your Church before the first song.', `
 Pastors who watch closely see it again and again: many visitors decide how they feel about a Church within the first ten minutes. Long before the sermon.
@@ -289,7 +289,7 @@ Hold a short ushers' training once a quarter, and thank your ushers publicly. Th
 
 {{SIG}}
 
-P.S. Reply and tell me how many ushers serve in your Church on a normal Sunday.`),
+P.S. Meet your ushers for five minutes before every service. Five minutes of prayer and clear instructions changes the whole service.`),
 
 e(26, 'House fellowships: smaller rooms for a growing Church', 'Big services gather people. Small groups keep them.', `
 A Sunday service can hold hundreds. But nobody can be truly known in a crowd.
@@ -316,7 +316,7 @@ Groups also solve a pastor's problem: you can no longer personally follow up eve
 
 {{SIG}}
 
-P.S. Reply and tell me: does your Church have house fellowships today, or is this new for you?`),
+P.S. If you are starting house fellowships for the first time and have questions, just reply and ask. I read every message.`),
 
 e(28, 'Is Church attendance optional?', 'The teaching one pastor used to fill his services again.', `
 Many pastors tell me the same thing: members come when they feel like it.
@@ -341,7 +341,7 @@ Teach it with love. Then make your services worth coming to: start on time, keep
 
 {{SIG}}
 
-P.S. If you would like the full teaching material on "Is Church Attendance Compulsory?", reply with the word ATTENDANCE and I will send you the details.`),
+P.S. I have a full teaching material on this called "Is Church Attendance Compulsory?". If you would like to know more about it, just reply and ask.`),
 
 e(30, 'Build a praying team', 'A Church that prays together carries the pastor, not only the pulpit.', `
 Many pastors pray alone for their Church. It is a heavy load.
@@ -368,7 +368,7 @@ Your strength is not meant to last alone. A praying team holds up your hands.
 
 {{SIG}}
 
-P.S. Reply and tell me: who are the Aaron and Hur in your Church?`),
+P.S. Write down the names of the Aaron and Hur in your Church. Then call them this week and thank them.`),
 
 e(32, 'One-to-one mentoring that multiplies', 'You cannot pour into everyone. You can pour into a few who pour into others.', `
 Jesus preached to crowds. But He invested deeply in twelve, and most of all in three.
@@ -393,7 +393,7 @@ Pst Adebayo Kingsley Owoniyi wrote to me: "Your teaching is so deep yet so simpl
 
 {{SIG}}
 
-P.S. Reply and tell me the first names of the two or three people you will start mentoring this month. I will pray for them.`),
+P.S. Write down the names of the two or three people you will start mentoring this month, and pray for them by name.`),
 
 e(34, 'When criticism comes', 'How to listen, learn and stay soft-hearted.', `
 Every leader is criticised. Moses was. David was. Paul was. Jesus was.
@@ -420,7 +420,7 @@ A Church where honest concerns are welcomed stays healthy. A Church where they a
 
 {{SIG}}
 
-P.S. Reply and tell me: what is the hardest criticism you have received in ministry? I read every reply, and it stays with me.`),
+P.S. Not every criticism deserves an answer. But every criticism deserves a prayer before you decide what to do with it.`),
 
 e(36, 'Your family is your first congregation', 'Win at home before you win the crowd.', `
 Many pastors' children grow up feeling they lost their parents to the Church.
@@ -449,7 +449,7 @@ That is one more reason to build the roots well.
 
 {{SIG}}
 
-P.S. Reply and tell me one thing you will do for your family this week.`),
+P.S. Put one family time in your diary this week, the same way you would put a Church meeting. Then keep it.`),
 
 e(38, 'Teaching giving without pressure', 'Generosity grows from teaching and trust, not guilt.', `
 Many members give little, not because they do not love God, but because they were never taught, or they do not trust how money is handled.
@@ -476,7 +476,7 @@ Remember Root 4: two people count, both sign, and leadership receives regular re
 
 {{SIG}}
 
-P.S. Reply and tell me: does your Church give members any report on how offerings are used?`),
+P.S. A short report on how offerings are used, even once a year, builds more trust than many appeals.`),
 
 e(40, "A simple weekly plan for your Church's online presence", 'Your WhatsApp and social media can reach people all week.', `
 Your Church meets on Sunday. But your members are on their phones every day.
@@ -506,7 +506,7 @@ Done steadily, this keeps members connected and gives them something simple to s
 
 {{SIG}}
 
-P.S. Reply and tell me: who manages your Church's WhatsApp group or page today?`),
+P.S. If no one manages your Church's WhatsApp group or page today, choose one faithful worker this week and give them the plan above.`),
 
 e(42, 'The first 30 days of a new believer', 'New converts are like newborn babies: they need care right away.', `
 Many Churches celebrate new converts on Sunday and lose them by the end of the month.
@@ -533,7 +533,7 @@ Pst Caleb T from Ireland, who uses the New Believers Foundation School together 
 
 {{SIG}}
 
-P.S. If you would like the New Believers Foundation School for your new converts, reply with the word FOUNDATION and I will send you the details.`),
+P.S. If you would like to know more about the New Believers Foundation School for your new converts, just reply and ask.`),
 
 e(44, "A workers' retreat that renews", 'Once a year, take your workers apart to rest, learn and recommit.', `
 Workers who serve every Sunday also need to be served.
@@ -562,7 +562,7 @@ Plan it early, put it on the calendar, and invite every worker personally.
 
 {{SIG}}
 
-P.S. If you would like a ready-made training programme for your workers, reply with the word TRAINING and I will send you the details of the Church Workers Training.`),
+P.S. If you would like to know more about the Church Workers Training, a ready-made training programme for your workers, just reply and ask.`),
 
 e(46, 'When leaders are changed, the Church follows', 'Three pastors on what happened when their leaders went through the work.', `
 Structure is not paper. It is people who know what to do, and love doing it.
@@ -598,7 +598,7 @@ Notice the words: "my leaders are going through the work." He did not keep the m
 
 You already have the bundle. This month, choose one leader and go through one material together: the job description for their role, or the procedures for their department. Then let them teach it to their team.
 
-Reply and tell me which leader you chose. I read every reply.
+Write that leader's name down today and set a date to start.
 
 ${SIG}` }),
 
@@ -627,7 +627,7 @@ Remember the conflict process from Root 3. When it is written down and taught, l
 
 {{SIG}}
 
-P.S. Reply and tell me: does your Church have a written process for handling conflict yet?`),
+P.S. If your Church has no written process for handling conflict yet, start with the steps in this letter. Write them down and share them with your leaders.`),
 
 e(50, 'Thank your workers', 'Appreciation costs little and keeps faithful people serving.', `
 Many faithful workers do not leave because of hard work. They leave because nobody noticed.
@@ -656,7 +656,7 @@ Pst Chuks Divine wrote: "You are not only a voice to the congregations but also 
 
 {{SIG}}
 
-P.S. Reply and tell me one worker you will thank by name this Sunday.`),
+P.S. Choose one worker to thank by name this Sunday. It costs you nothing, and they will remember it for years.`),
 
 e(52, 'Plan a quarter of sermons at once', 'Preaching with a plan feeds the Church better and saves you every Saturday night.', `
 Many pastors start preparing Sunday's sermon on Saturday night, or even Sunday morning.
@@ -683,7 +683,7 @@ Planned preaching brings depth and balance to your Church, and peace to your Sat
 
 {{SIG}}
 
-P.S. Reply and tell me the theme your Church needs most in the next three months.`),
+P.S. Ask two or three of your leaders what they think the Church needs to hear in the next three months. Their answers may surprise you.`),
 
 e(54, 'The visit people never forget', 'Pastoral care in hospital, grief and hard times.', `
 Members may forget many sermons. They rarely forget who came when they were in hospital, or when they lost someone they loved.
@@ -710,7 +710,7 @@ When care is organised, nobody falls through the cracks, and the pastor is not t
 
 {{SIG}}
 
-P.S. Reply and tell me: who visits the sick in your Church today, you alone or a team?`),
+P.S. If you visit the sick alone today, take two people with you next time. That is how a visiting team begins.`),
 
 e(56, 'Hold a vision Sunday', 'Once a year, show your Church where you are going together.', `
 People will not follow a vision they cannot see.
@@ -737,7 +737,7 @@ A clear vision gives your structure a purpose. Your structure gives your vision 
 
 {{SIG}}
 
-P.S. Reply with your Church's vision in one sentence. I would love to read it.`),
+P.S. If you cannot say your Church's vision in one sentence, your members cannot say it either. Write it down this week.`),
 
 e(58, 'Ten questions for the end of the quarter', 'A short review that keeps your Church growing on purpose.', `
 Every three months, set aside one quiet hour with your leaders and ask these ten questions:
@@ -770,7 +770,7 @@ A Church that reviews itself regularly does not drift. It grows on purpose.
 
 {{SIG}}
 
-P.S. Reply and tell me your answer to question 2. It tells you a lot about your Church.`),
+P.S. Answer question 2 honestly. It tells you a lot about your Church.`),
 
 e(60, 'What comes next from me', 'From now on: a letter every Monday and Friday.', `
 It has been two months since you downloaded 23 Signs Your Church Structure or System Is Broken.
@@ -811,3 +811,111 @@ export const NEW_DAYS = [
 export const MAKE_WAY = [/start with sign number 1$/i, /what is your biggest challenge\?$/i, /^Write it down this week$/i, /^What comes next from me$/i];
 // The Six Roots said "In my next email"; with a letter now in between, it becomes "In my next lesson".
 export const NEXT_LINE = [['In my next email:', 'In my next lesson:'], ['In my final email of this series:', 'In the final lesson of this series:']];
+
+// P.S. lines changed after the first version went live. Applied to steps and queued emails that still hold the old line.
+export const PS_FIX = [
+ [
+  "P.S. When you finish, reply with your total score and your highest scoring root. I read every reply.",
+  "P.S. Keep your scorecard somewhere safe. Take it again in three months and compare. If any part of it is not clear to you, reply and ask."
+ ],
+ [
+  "If you would like it for your workers, reply with the word WORKER and I will send you the details.",
+  "If you would like to know more about it for your workers, just reply and ask."
+ ],
+ [
+  "P.S. Reply and tell me: who in your Church calls first timers today? A named person, or whoever remembers?",
+  "P.S. Whoever makes the calls, give them the list of first timers every Monday morning. A name on paper gets called. A name kept in memory gets forgotten."
+ ],
+ [
+  "P.S. Reply and tell me which of the nine steps is weakest in your Church right now.",
+  "P.S. Do not try to fix all nine steps at once. Pick the weakest one and work on it for a month."
+ ],
+ [
+  "P.S. Reply with the one sentence you want your Church to remember from your next sermon.",
+  "P.S. Before you preach, write down the one sentence you want your Church to remember. If you cannot write it, the people will not remember it."
+ ],
+ [
+  "P.S. Reply with the number of people in your Church you could trust to preach on a Sunday today.",
+  "P.S. If you have a question about starting a preaching class in your Church, just reply and ask. I am happy to help."
+ ],
+ [
+  "P.S. Reply and tell me: does your children's Church have a check-in and check-out system yet?",
+  "P.S. If your children's Church has no check-in and check-out system yet, start this Sunday with a simple notebook at the door."
+ ],
+ [
+  "P.S. Reply and tell me how many ushers serve in your Church on a normal Sunday.",
+  "P.S. Meet your ushers for five minutes before every service. Five minutes of prayer and clear instructions changes the whole service."
+ ],
+ [
+  "P.S. Reply and tell me: does your Church have house fellowships today, or is this new for you?",
+  "P.S. If you are starting house fellowships for the first time and have questions, just reply and ask. I read every message."
+ ],
+ [
+  "P.S. If you would like the full teaching material on \"Is Church Attendance Compulsory?\", reply with the word ATTENDANCE and I will send you the details.",
+  "P.S. I have a full teaching material on this called \"Is Church Attendance Compulsory?\". If you would like to know more about it, just reply and ask."
+ ],
+ [
+  "P.S. Reply and tell me: who are the Aaron and Hur in your Church?",
+  "P.S. Write down the names of the Aaron and Hur in your Church. Then call them this week and thank them."
+ ],
+ [
+  "P.S. Reply and tell me the first names of the two or three people you will start mentoring this month. I will pray for them.",
+  "P.S. Write down the names of the two or three people you will start mentoring this month, and pray for them by name."
+ ],
+ [
+  "P.S. Reply and tell me: what is the hardest criticism you have received in ministry? I read every reply, and it stays with me.",
+  "P.S. Not every criticism deserves an answer. But every criticism deserves a prayer before you decide what to do with it."
+ ],
+ [
+  "P.S. Reply and tell me one thing you will do for your family this week.",
+  "P.S. Put one family time in your diary this week, the same way you would put a Church meeting. Then keep it."
+ ],
+ [
+  "P.S. Reply and tell me: does your Church give members any report on how offerings are used?",
+  "P.S. A short report on how offerings are used, even once a year, builds more trust than many appeals."
+ ],
+ [
+  "P.S. Reply and tell me: who manages your Church's WhatsApp group or page today?",
+  "P.S. If no one manages your Church's WhatsApp group or page today, choose one faithful worker this week and give them the plan above."
+ ],
+ [
+  "P.S. If you would like the New Believers Foundation School for your new converts, reply with the word FOUNDATION and I will send you the details.",
+  "P.S. If you would like to know more about the New Believers Foundation School for your new converts, just reply and ask."
+ ],
+ [
+  "P.S. If you would like a ready-made training programme for your workers, reply with the word TRAINING and I will send you the details of the Church Workers Training.",
+  "P.S. If you would like to know more about the Church Workers Training, a ready-made training programme for your workers, just reply and ask."
+ ],
+ [
+  "P.S. Reply and tell me: does your Church have a written process for handling conflict yet?",
+  "P.S. If your Church has no written process for handling conflict yet, start with the steps in this letter. Write them down and share them with your leaders."
+ ],
+ [
+  "P.S. Reply and tell me one worker you will thank by name this Sunday.",
+  "P.S. Choose one worker to thank by name this Sunday. It costs you nothing, and they will remember it for years."
+ ],
+ [
+  "P.S. Reply and tell me the theme your Church needs most in the next three months.",
+  "P.S. Ask two or three of your leaders what they think the Church needs to hear in the next three months. Their answers may surprise you."
+ ],
+ [
+  "P.S. Reply and tell me: who visits the sick in your Church today, you alone or a team?",
+  "P.S. If you visit the sick alone today, take two people with you next time. That is how a visiting team begins."
+ ],
+ [
+  "P.S. Reply with your Church's vision in one sentence. I would love to read it.",
+  "P.S. If you cannot say your Church's vision in one sentence, your members cannot say it either. Write it down this week."
+ ],
+ [
+  "P.S. Reply and tell me your answer to question 2. It tells you a lot about your Church.",
+  "P.S. Answer question 2 honestly. It tells you a lot about your Church."
+ ],
+ [
+  "Reply and tell me. I read every reply.",
+  "If you have a question about using any of the materials, just reply and ask. I read every message."
+ ],
+ [
+  "Reply and tell me which leader you chose. I read every reply.",
+  "Write that leader's name down today and set a date to start."
+ ]
+];

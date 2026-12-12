@@ -160,7 +160,7 @@ export async function addSixRoots(pool) {
 // is saved in ad_settings 'retired_emails' first), and adds the new letters. Only people who confirm from now on get the
 // new letters: nobody already on the list is sent anything new, except imported contacts, who stay on hold until you
 // switch them on. Runs once ever (app_flags).
-import { MONTH_TWO, NEW_DAYS, MAKE_WAY, NEXT_LINE } from './sequence-v4.js';
+import { MONTH_TWO, NEW_DAYS, MAKE_WAY, NEXT_LINE, PS_FIX } from './sequence-v4.js';
 export async function addMonthTwo(pool) {
   const c = await pool.connect(); const report = { added: 0, moved: [], retired: [] };
   try {
@@ -202,4 +202,25 @@ export async function addMonthTwo(pool) {
     await c.query(`INSERT INTO ad_settings(key,value) VALUES('month_two_report',$1) ON CONFLICT(key) DO UPDATE SET value=$1, updated_at=now()`, [text]);
     await c.query('COMMIT'); return report;
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
+
+// Softer P.S. lines for the two-month letters: fewer "reply" asks. Swaps a line only where the old line is
+// still there word for word (so your own edits stay), in the letters and in emails already waiting to send.
+export async function fixMonthTwoPs(pool) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rowCount: first } = await c.query(`INSERT INTO app_flags(name) VALUES('month-two-ps-2026-12') ON CONFLICT DO NOTHING`);
+    if (!first) { await c.query('ROLLBACK'); return null; }
+    const ids = (await c.query(`SELECT id FROM sequence_steps WHERE subject=ANY($1)`, [MONTH_TWO.map(s => s.subject)])).rows.map(r => r.id);
+    let steps = 0, queued = 0;
+    for (const [a, b] of PS_FIX) {
+      steps += (await c.query(`UPDATE sequence_steps SET body=replace(body,$1,$2), buyer_body=replace(buyer_body,$1,$2)
+        WHERE id=ANY($3) AND (strpos(body,$1)>0 OR strpos(coalesce(buyer_body,''),$1)>0)`, [a, b, ids])).rowCount;
+      queued += (await c.query(`UPDATE email_queue SET html=replace(html,$1,$2)
+        WHERE step_id=ANY($3) AND status IN ('queued','held') AND kind='drip' AND strpos(html,$1)>0`, [a, b, ids])).rowCount;
+    }
+    await c.query('COMMIT');
+    return { steps, queued };
+  } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
 }

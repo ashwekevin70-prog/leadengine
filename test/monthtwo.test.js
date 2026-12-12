@@ -29,3 +29,9 @@ test('Month two: moved emails include all six roots, and only old emails make wa
   for (const r of SIX_ROOTS) assert.ok(NEW_DAYS.some(([re]) => re.test(r.subject)), r.subject);
   for (const r of SIX_ROOTS) assert.ok(!MAKE_WAY.some(re => re.test(r.subject)), r.subject);
 });
+test('Month two: replies only where truly needed, no keyword asks', () => {
+  const text = all.map(e => e.body).join('\n');
+  assert.ok(!/reply with the word/i.test(text));
+  const asks = text.match(/Reply and tell me|reply with (one|your)/gi) || [];
+  assert.ok(asks.length <= 2, asks.join(' | '));
+});
