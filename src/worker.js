@@ -77,7 +77,7 @@ async function tick() {
     // A sales follow-up is skipped for people who already bought that product (its skip tag, set in Admin > Drip sequence).
     // Newsletters always go to buyers too.
     if (!ok || j.bought) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
-    const s = { email: j.email, name: j.name, country: j.country, token: j.token };
+    const s = { id: j.kind === 'event' || j.kind === 'order' ? null : j.subscriber_id, email: j.email, name: j.name, country: j.country, token: j.token };
     try { await send(s.email, merge(j.subject, s, true), merge(toHtml(j.html), s), s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '' }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
     catch (e) {
       // The service is busy or today's allowance is used up: try again in 15 minutes without counting it as a failure,

@@ -123,3 +123,6 @@ ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS preheader TEXT;
 -- Who passed the free book to this person (their "Pass it on" link). Admin > Sharers.
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS referred_by INT;
 CREATE INDEX IF NOT EXISTS subs_referred_by ON subscribers(referred_by) WHERE referred_by IS NOT NULL;
+-- Online Church Structure Scorecard (scorecard.js). leader_name NULL = the pastor himself; answers[1..23] = signs 1 to 23.
+CREATE TABLE IF NOT EXISTS scorecards(id SERIAL PRIMARY KEY, owner_id INT NOT NULL, leader_name TEXT, answers SMALLINT[] NOT NULL, total INT, top_root TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE INDEX IF NOT EXISTS scorecards_owner ON scorecards(owner_id, id);

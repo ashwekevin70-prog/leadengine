@@ -7,7 +7,7 @@ export const IMPORTS = { defaultDaily: 200 };
 // Emails someone has just asked for go out straight away, first in line, and never count against your daily number:
 // confirmation, welcome (the manual), "you are already with us", the one confirm reminder, store receipts and event emails.
 // Your daily number limits the rest: follow-ups, newsletters and the "still want your manual?" email.
-export const PRIORITY = ['confirm', 'welcome', 'already', 'reminder', 'order', 'event'];
+export const PRIORITY = ['confirm', 'welcome', 'already', 'reminder', 'order', 'event', 'notice'];
 export const limited = kind => !PRIORITY.includes(kind);
 // "Slow down" or "limit reached" answers from Resend or Amazon: not the email's fault, so try again later.
 export const busyError = m => /Resend 429|rate limit|too many requests|throttl|quota|maximum sending rate|daily message/i.test(String(m || ''));

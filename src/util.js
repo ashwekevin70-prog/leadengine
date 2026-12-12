@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { shareBox } from './share.js';
+import { shareBox, refCode } from './share.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Plain text becomes HTML: line breaks kept, and web addresses turned into links.
 export const toHtml = b => /<[a-z][\s\S]*>/i.test(b) ? b : esc(b).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)"']/g, u => `<a href="${u}">${u}</a>`).replace(/\n/g, '<br>');
@@ -14,7 +14,11 @@ export const firstName = n => String(n || '').trim().split(' ')[0] || '';
 export const merge = (t, s, raw = false) => { const f = firstName(s.name), e = raw ? x => String(x ?? '') : esc;
   if (!f) t = t.replace(/Beloved\s+{{\s*FirstName\s*}}/gi, 'Dearly Beloved');
   return t.replace(/{{\s*FirstName\s*}}/gi, e(f || 'Beloved')).replace(/{{\s*Name\s*}}/gi, e(String(s.name || '').trim() || 'Beloved')).replace(/{{\s*Country\s*}}/gi, e(s.country))
-    .replace(/{{\s*SHARE_BOX\s*}}/gi, raw ? '' : shareBox(s)); }; // the reader's own "Pass it on" box (share.js)
+    .replace(/{{\s*SHARE_BOX\s*}}/gi, raw ? '' : shareBox(s))
+    .replace(/{{\s*SCORECARD_LINK\s*}}/gi, () => { const u = `${process.env.SITE_URL}/scorecard${s.token && s.id ? '/' + s.token : ''}`; return raw ? u : button(u, 'Open my scorecard'); })
+    .replace(/{{\s*TEAM_SCORECARD_LINK\s*}}/gi, () => { const u = `${process.env.SITE_URL}/scorecard${s.id ? '/t/' + refCode(s.id) : ''}`;
+      return raw ? u : button('https://wa.me/?text=' + encodeURIComponent(`I am asking a few of our leaders to score our Church honestly on 23 signs of structure. It takes about 10 minutes, and your answers come to me. Please do it here: ${u}`), 'Send it to my leaders on WhatsApp', '#1f8f4e'); }); };
+const button = (u, label, bg = '#1a3a5c') => `<a href="${esc(u)}" style="background:${bg};color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block;margin:4px 0">${esc(label)}</a>`; // the reader's own "Pass it on" box (share.js)
 export const toText = h => h.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gis, '$2 ($1)').replace(/<[^>]+>/g, '')
   .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, '\n\n').trim();
 export const TYPOS = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmal.com': 'gmail.com', 'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'outlok.com': 'outlook.com' };

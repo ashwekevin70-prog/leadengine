@@ -6,6 +6,7 @@ import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { shareBox, findSharer } from './share.js';
+import { makeScorecard } from './scorecard.js';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
@@ -559,6 +560,9 @@ async function joinList({ name, email, country, tz, ip }) {
 }
 { const ev = makeEvents({ page, NAV, detectCountry, limited, joinList }); app.use(ev.pub); app.use('/admin/events', admin, ev.adm); }
 // The store (store.js): books and training resources, Paystack checkout, downloads.
+// The online scorecard (scorecard.js). When a leader finishes, the pastor gets a short email with the link to compare.
+app.use(makeScorecard({ q, site: SITE, brand: E.BRAND, notify: (s, leader) => q(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'notice',$2,$3)`,
+  [s.id, `${leader} finished the scorecard`, `Beloved {{FirstName}},\n\n${leader} has scored your Church on the 23 signs. Their answers are now next to yours, with the signs where you see things most differently.\n\nSee them here:\n{{SCORECARD_LINK}}\n\nStart your conversation with the sign where your scores differ most.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church`]) }));
 { const st = makeStore({ page, NAV, detectCode, needsTick, limited, joinList }); app.use(st.pub); app.use('/admin/store', admin, st.adm); }
 app.use((err, req, res, next) => { console.error(err); if (res.headersSent) return next(err); res.status(500).send(page('<p>Something went wrong. Please try again in a moment.</p>')); });
 process.on('unhandledRejection', e => console.error('Unhandled', e));
