@@ -44,6 +44,25 @@ export function gaps(people) {
     .filter(g => g.gap > 0).sort((x, y) => y.gap - x.gap || x.n - y.n).slice(0, 5);
 }
 
+// The way forward, by the pastor's highest root: three first steps and the bundle materials that do the work.
+export const BUNDLE_URL = 'https://kevinashwe.selar.com/016120o510';
+export const FORWARD = {
+  'Authority and Delegation': { steps: ['For one week, write down every decision that comes to you. Mark the ones a leader could make.', 'Give every head of department a one-page role: what they own, what they decide alone, what they bring to you.', 'Announce from the pulpit who now decides what, so members stop bringing everything to you.'], tools: 'the Church organogram and the Church Worker Job Description Manual' },
+  'People Flow': { steps: ['Name one follow-up leader and use the three touch rule for every first timer: a call in 48 hours, a midweek message, a greeting by name the next Sunday.', 'Track attendance by name, not headcount. Anyone absent two Sundays gets a call.', 'Write a simple path from first timer to member to worker, so people know their next step.'], tools: 'the follow-up and discipleship system for new converts and the department checklists' },
+  'Communication and Relationships': { steps: ['Choose one official channel for announcements. If it is not there, it is not official.', 'Write down a four step conflict process (Matthew 18) and teach it to every leader.', 'Hold one leaders\' meeting a month with an agenda and written minutes.'], tools: 'the Code of Conduct for Departmental Heads and Church Leaders and the Standard Operating Procedures' },
+  'Governance and Finance': { steps: ['Two people count every offering, sign a count sheet, and bank it within 24 hours.', 'Give your leaders a short finance report every month.', 'Write down who has authority over what, so there is one clear line of leadership.'], tools: 'the Local Church Finance Manual and the Code of Conduct' },
+  'Planning and Rhythm': { steps: ['Spend one afternoon putting next year\'s programmes on one calendar.', 'Give every leaders\' meeting an agenda and a 60 minute limit, and end with actions, owners and dates.', 'Every three months, review the quarter with your leaders.'], tools: 'the planning templates and department checklists' },
+  'Documentation and Capacity': { steps: ['Choose one department and write down how it works this month.', 'Ask every head of department for one page: "What I do every week."', 'Keep all forms and procedures in one shared place, not in people\'s heads.'], tools: 'the Standard Operating Procedures for every department and the 30+ templates and forms' },
+};
+const forward = (r, s, nLeaders, team) => {
+  const f = FORWARD[r.top], bought = (s.tags || []).includes('bought-church-structure-bundle'), back = new Date(Date.now() + 90 * 864e5).toDateString();
+  if (!f) return `<h2>Your way forward</h2><div class=card><p>Your structure is largely sound. Guard it: write down how each department works, and take the scorecard again on <b>${back}</b>.</p></div>`;
+  return `<h2>Your way forward</h2><div class=card><p><b>1. Start with ${esc(r.top)}.</b> Do not try to fix everything at once. These three steps come first:</p><ul style="margin:0 0 12px;padding-left:22px">${f.steps.map(x => `<li style="margin-bottom:6px">${esc(x)}</li>`).join('')}</ul>
+<p><b>2. Bring your leaders in.</b> ${nLeaders ? `${nLeaders} ${nLeaders === 1 ? 'leader has' : 'leaders have'} answered. See their answers below.` : 'Send them the scorecard (the green button below). You will see their answers on this page.'}</p>
+<p><b>3. Meet for one hour</b> once their answers are in. Start with the sign where you differ most. Agree on your root, then choose three actions, each with one owner and one date.</p>
+<p><b>4. Take the scorecard again</b> on <b>${back}</b>, with the same leaders, and compare.</p>
+<p style="margin-bottom:0">${bought ? `<b>Your tools:</b> you already have ${esc(f.tools)} in your bundle. Give the right material to the leader who owns this root this week.` : `<b>The tools:</b> ${esc(f.tools[0].toUpperCase() + f.tools.slice(1))}, written out and ready to adapt, are in The Efficient Church Structure and System Bundle.</p><a class="btn np" href="${BUNDLE_URL}">See the bundle</a><p class=k style="margin:0">If the materials do not add value to your ministry after you apply them, you can ask for a refund.`}</p></div>`;
+};
 const CSS = `body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:640px;margin:auto;padding:22px 16px 40px}h1{font-size:26px;margin:6px 0}h2{font:700 15px Arial;letter-spacing:.06em;text-transform:uppercase;color:#1a3a5c;margin:26px 0 8px}
 .k{font:14px Arial;color:#555}.sign{background:#fff;border-radius:10px;padding:12px 14px;margin:8px 0}.sign p{margin:0 0 8px;font-size:17px}.sign b{color:#1a3a5c}
 .opts{display:flex;gap:8px}.opts label{flex:1}.opts input{position:absolute;opacity:0}.opts span{display:block;text-align:center;padding:10px 4px;border:1px solid #cfd6de;border-radius:8px;font:14px Arial;cursor:pointer}
@@ -90,12 +109,13 @@ export function makeScorecard({ q, site, brand, notify }) {
     const res0 = score(me.answers), leaders = ps.filter(p => p.leader_name), all = [{ who: 'You', answers: me.answers }, ...leaders.map(p => ({ who: p.leader_name, answers: p.answers }))];
     const g = gaps(all);
     res.send(shell(`<p class=k>${esc(brand)}</p><h1>Your scorecard</h1><p class=k>Taken ${new Date(me.created_at).toDateString()}. <a class=np href="?again=1">Take it again</a></p>${meaning(res0)}
-<h2>Now ask your leaders</h2><div class=card><p>Send this link to two or three leaders you trust. Each one scores the Church on their own. Their answers come only to you, here on this page.</p>
+${forward(res0, s, leaders.length)}
+<h2>Ask your leaders</h2><div class=card><p>Send this link to two or three leaders you trust. Each one scores the Church on their own and only sees their own result.</p><p><b>How you will see their results:</b> each time a leader finishes, we send you an email. Their answers appear right here on this page, in a table next to yours, with the signs where you see things most differently. Keep this page: it is the same link as the button in your email.</p>
 ${waBtn(teamText(s), 'Send to my leaders on WhatsApp')}<p class=k style="word-break:break-all">Or copy the link: ${esc(teamLink(s))}</p></div>
 ${leaders.length ? `<h2>Your leaders' answers</h2><div class=card style="overflow-x:auto"><table><tr><th>Root</th>${all.map(p => `<th>${esc(p.who)}</th>`).join('')}</tr>${ROOTS.map(([root], i) => `<tr><td>${esc(root)}</td>${all.map(p => `<td>${score(p.answers).roots[i].total}</td>`).join('')}</tr>`).join('')}
 <tr style="font-weight:700"><td>Total</td>${all.map(p => `<td>${score(p.answers).total}</td>`).join('')}</tr></table></div>
 ${g.length ? `<h2>Where you see things differently</h2><div class=card><p>These are the conversations to have with your leaders first.</p><table><tr><th>Sign</th>${all.map(p => `<th>${esc(p.who)}</th>`).join('')}</tr>${g.map(x => `<tr><td>${x.n}. ${esc(x.t)}</td>${all.map(p => `<td>${p.answers[x.n]}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}`
-      : '<p class=k>When a leader finishes, their answers appear here and we send you an email.</p>'}
+      : '<p class=k>No leader has answered yet. When one does, their answers appear here and we send you an email.</p>'}
 <button class="btn ghost np" onclick="print()">Print or save as PDF</button>`, 'Your Church Structure Scorecard'));
   });
   r.post('/scorecard/:t', body, async (req, res) => {

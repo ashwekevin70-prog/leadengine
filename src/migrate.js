@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { q, pool } from './db.js';
-import { upgradeSequence, refreshLibrary, applyReviewFixes, addBundleWeek, addBuyerVersions, refreshBuyerVersions, addSixRoots, addMonthTwo, fixMonthTwoPs, addShareBox, upgradeLetters } from './sequence-upgrade.js';
+import { upgradeSequence, refreshLibrary, applyReviewFixes, addBundleWeek, addBuyerVersions, refreshBuyerVersions, addSixRoots, addMonthTwo, fixMonthTwoPs, addShareBox, upgradeLetters, fixLetterLines } from './sequence-upgrade.js';
 for (const f of ['../schema.sql', '../ads-schema.sql']) await q(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
 const n = await upgradeSequence(pool); if (n) console.log(`Follow-up emails updated to version 2 (${n} emails).`);
 const rl = await refreshLibrary(pool); if (rl) console.log(`Refreshed the wording of ${rl} ready-made follow-up email(s) you had not edited.`);
@@ -13,5 +13,6 @@ const m2 = await addMonthTwo(pool); if (m2) console.log(`Two-month follow-ups: $
 const ps = await fixMonthTwoPs(pool); if (ps) console.log(`Two-month P.S. lines: ${ps.steps} letters, ${ps.queued} waiting emails updated.`);
 const sb = await addShareBox(pool); if (sb) console.log(`Pass it on box: added to ${sb.letters} follow-ups (${sb.queued} waiting emails); ${sb.linked} earlier signups linked to who shared.`);
 const lv = await upgradeLetters(pool); if (lv) console.log(`Stronger letters: ${lv.upgraded} rewritten, ${lv.kept.length} left as edited.`);
+const ll = await fixLetterLines(pool); if (ll) console.log(`Letter wording: ${ll.steps} letters, ${ll.queued} waiting emails updated.`);
 const { seedStore } = await import('./store.js'); const ss = await seedStore(pool); if (ss) console.log(`Added ${ss} store products as drafts (add prices in Admin > Store).`);
 console.log('Database ready'); await pool.end();

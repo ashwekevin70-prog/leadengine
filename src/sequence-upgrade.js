@@ -277,3 +277,23 @@ export async function upgradeLetters(pool) {
     return { upgraded: upgraded.length, kept };
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
 }
+
+// Small wording changes to the stronger letters (LINE_FIX in sequence-v5.js): a line is swapped only where it is
+// still word for word, in the letters and in emails waiting to send. Runs once.
+import { LINE_FIX } from './sequence-v5.js';
+export async function fixLetterLines(pool) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rowCount: first } = await c.query(`INSERT INTO app_flags(name) VALUES('letters-v5-lines-1') ON CONFLICT DO NOTHING`);
+    if (!first) { await c.query('ROLLBACK'); return null; }
+    const ids = (await c.query(`SELECT id FROM sequence_steps WHERE subject=ANY($1)`, [LETTERS.map(l => l.subject)])).rows.map(r => r.id);
+    let steps = 0, queued = 0;
+    for (const [a, b] of LINE_FIX) {
+      steps += (await c.query(`UPDATE sequence_steps SET body=replace(body,$1,$2) WHERE id=ANY($3) AND strpos(body,$1)>0`, [a, b, ids])).rowCount;
+      queued += (await c.query(`UPDATE email_queue SET html=replace(html,$1,$2) WHERE step_id=ANY($3) AND kind='drip' AND status IN ('queued','held') AND strpos(html,$1)>0`, [a, b, ids])).rowCount;
+    }
+    await c.query('COMMIT');
+    return { steps, queued };
+  } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+}

@@ -11,7 +11,7 @@ export const LETTERS = [
 e(1, 'Your scorecard is ready (and one for your leaders)', 'Ten minutes on your phone. Then let your leaders score it too.', `
 Yesterday I sent you the book. Today I am sending you the most useful part of it, ready to use on your phone.
 
-It is the Church Structure Scorecard: 23 signs, each scored 0, 1 or 2. It takes about ten minutes and adds up your score for you.
+It is the Church Structure Scorecard: 23 signs, each scored 0, 1 or 2, in about ten minutes.
 
 {{SCORECARD_LINK}}
 
@@ -27,11 +27,13 @@ Then do what most pastors never do. Send the scorecard to two or three leaders y
 
 {{TEAM_SCORECARD_LINK}}
 
-Their answers come back to you, next to yours. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the pastor is the last person to see what everyone else already sees.
+How you will see their results: each time a leader finishes, I send you an email, and their answers appear on your scorecard page (the first button above), next to yours, with the signs where you see things most differently. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the pastor is the last person to see what everyone else already sees.
+
+The same page shows your way forward: where to start and your first three steps.
 
 Rev. Elisha Nehemiah from Kenya wrote: "Your manual gave language to silent burdens, clarity to hidden dysfunctions, and courage to confront what has long been tolerated."
 
-The scorecard names it. My next lessons show you how to fix it.
+The scorecard names it. My next lessons show you how to fix it, root by root.
 
 {{SIG}}
 
@@ -813,3 +815,6 @@ Keep building. Your Church is worth it.
 
 P.S. Reply and tell me what you would most like me to write about next.`),
 ];
+
+// Wording changed after the first version went live: [old, new], applied once by fixLetterLines (sequence-upgrade.js).
+export const LINE_FIX = [["Their answers come back to you, next to yours. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the pastor is the last person to see what everyone else already sees.", "How you will see their results: each time a leader finishes, I send you an email, and their answers appear on your scorecard page (the first button above), next to yours, with the signs where you see things most differently. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the pastor is the last person to see what everyone else already sees.\n\nThe same page shows your way forward: where to start and your first three steps."], ["The scorecard names it. My next lessons show you how to fix it.", "The scorecard names it. My next lessons show you how to fix it, root by root."], ["It is the Church Structure Scorecard: 23 signs, each scored 0, 1 or 2. It takes about ten minutes and adds up your score for you.", "It is the Church Structure Scorecard: 23 signs, each scored 0, 1 or 2, in about ten minutes."]];
