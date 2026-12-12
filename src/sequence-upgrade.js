@@ -154,3 +154,52 @@ export async function addSixRoots(pool) {
     await c.query('COMMIT'); return report;
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
 }
+
+// One-time (Dec 2026): the first two months (sequence-v4.js). Daily emails for the first 14 days, then every 2 days to day 60.
+// Moves the Six Roots and three kept emails to their new days, makes way for four emails the new ones replace (their text
+// is saved in ad_settings 'retired_emails' first), and adds the new letters. Only people who confirm from now on get the
+// new letters: nobody already on the list is sent anything new, except imported contacts, who stay on hold until you
+// switch them on. Runs once ever (app_flags).
+import { MONTH_TWO, NEW_DAYS, MAKE_WAY, NEXT_LINE } from './sequence-v4.js';
+export async function addMonthTwo(pool) {
+  const c = await pool.connect(); const report = { added: 0, moved: [], retired: [] };
+  try {
+    await c.query('BEGIN');
+    const { rowCount: first } = await c.query(`INSERT INTO app_flags(name) VALUES('month-two-2026-12') ON CONFLICT DO NOTHING`);
+    if (!first) { await c.query('ROLLBACK'); return null; }
+    const { rows } = await c.query('SELECT * FROM sequence_steps FOR UPDATE');
+    const gone = rows.filter(r => MAKE_WAY.some(rx => rx.test(r.subject.trim())));
+    if (gone.length) {
+      await c.query(`INSERT INTO ad_settings(key,value) VALUES('retired_emails',$1) ON CONFLICT(key) DO UPDATE SET value=$1, updated_at=now()`,
+        [JSON.stringify(gone.map(r => ({ day: r.day_offset, subject: r.subject, body: r.body, skip_tag: r.skip_tag, buyer_subject: r.buyer_subject, buyer_body: r.buyer_body })))]);
+      for (const r of gone) {
+        await c.query(`UPDATE email_queue SET status='skipped' WHERE step_id=$1 AND status IN ('queued','held')`, [r.id]);
+        await c.query('DELETE FROM sequence_steps WHERE id=$1', [r.id]); report.retired.push(r.subject);
+      }
+    }
+    for (const r of rows.filter(x => !gone.includes(x))) {
+      const hit = NEW_DAYS.find(([rx]) => rx.test(r.subject.trim()));
+      let body = r.body, buyer = r.buyer_body;
+      for (const [a, b] of NEXT_LINE) { body = body.split(a).join(b); if (buyer) buyer = buyer.split(a).join(b); }
+      const day = hit ? hit[1] : r.day_offset;
+      if (day === r.day_offset && body === r.body && buyer === r.buyer_body) continue;
+      await c.query('UPDATE sequence_steps SET day_offset=$2, body=$3, buyer_body=$4 WHERE id=$1', [r.id, day, body, buyer]);
+      await c.query(`UPDATE email_queue e SET html=CASE WHEN e.html=$4 THEN $3 ELSE e.html END, scheduled_at=s.confirmed_at+make_interval(days=>$2)
+        FROM subscribers s WHERE e.subscriber_id=s.id AND e.step_id=$1 AND e.status IN ('queued','held')`, [r.id, day, body, r.body]);
+      if (day !== r.day_offset) report.moved.push(`${r.subject} (day ${day})`);
+    }
+    const have = new Set((await c.query('SELECT lower(trim(subject)) s FROM sequence_steps')).rows.map(r => r.s));
+    for (const s of MONTH_TWO) {
+      if (have.has(s.subject.trim().toLowerCase())) continue;
+      const { rows: [st] } = await c.query('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag,buyer_subject,buyer_body,preheader) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id', [s.day, s.subject, s.body, s.skip_tag, s.buyer_subject, s.buyer_body, s.preheader]);
+      await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id,preheader) SELECT id,'drip',$2,$3,confirmed_at+make_interval(days=>$4),$1,$5 FROM subscribers
+        WHERE status='subscribed' AND source='import' AND EXISTS (SELECT 1 FROM email_queue q WHERE q.subscriber_id=subscribers.id AND q.status='queued')`, [st.id, s.subject, s.body, s.day, s.preheader]);
+      report.added++;
+    }
+    const text = `Two-month follow-ups set up on ${new Date().toISOString().slice(0, 10)}: ${report.added} new letters (daily to day 14, then every 2 days to day 60). They go only to people who confirm from now on.`
+      + (report.moved.length ? ` New days: ${report.moved.join('; ')}.` : '')
+      + (report.retired.length ? ` Made way for the new letters (their text is saved and can be restored): ${report.retired.join('; ')}.` : '');
+    await c.query(`INSERT INTO ad_settings(key,value) VALUES('month_two_report',$1) ON CONFLICT(key) DO UPDATE SET value=$1, updated_at=now()`, [text]);
+    await c.query('COMMIT'); return report;
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
