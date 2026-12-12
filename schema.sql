@@ -120,3 +120,6 @@ CREATE TABLE IF NOT EXISTS store_settings(k TEXT PRIMARY KEY, v TEXT);
 ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS order_id INT REFERENCES orders(id) ON DELETE CASCADE;
 
 ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS preheader TEXT;
+-- Who passed the free book to this person (their "Pass it on" link). Admin > Sharers.
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS referred_by INT;
+CREATE INDEX IF NOT EXISTS subs_referred_by ON subscribers(referred_by) WHERE referred_by IS NOT NULL;

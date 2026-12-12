@@ -224,3 +224,25 @@ export async function fixMonthTwoPs(pool) {
     return { steps, queued };
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
 }
+
+// "Pass it on" box ({{SHARE_BOX}}) at the end of three follow-ups spread over the two months, and the welcome email
+// (app.js). Also links people who already joined through a share to the pastor who shared. Runs once ever.
+import { REF_SQL } from './share.js';
+export const SHARE_LETTERS = ['Pastor, who is pastoring you?', 'Build a praying team', 'What comes next from me'];
+export async function addShareBox(pool) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rowCount: first } = await c.query(`INSERT INTO app_flags(name) VALUES('share-box-2026-12') ON CONFLICT DO NOTHING`);
+    if (!first) { await c.query('ROLLBACK'); return null; }
+    const BOX = '\n\n{{SHARE_BOX}}';
+    const ids = (await c.query(`UPDATE sequence_steps SET body=body||$1, buyer_body=CASE WHEN buyer_body IS NULL OR buyer_body='' THEN buyer_body ELSE buyer_body||$1 END
+      WHERE subject=ANY($2) AND strpos(body,'{{SHARE_BOX}}')=0 RETURNING id`, [BOX, SHARE_LETTERS])).rows.map(r => r.id);
+    const queued = (await c.query(`UPDATE email_queue SET html=html||$1 WHERE step_id=ANY($2) AND kind='drip' AND status IN ('queued','held') AND strpos(html,'{{SHARE_BOX}}')=0`, [BOX, ids])).rowCount;
+    const linked = (await c.query(`UPDATE subscribers s SET referred_by=r.id FROM subscribers r
+      WHERE lower(s.utm_source)='referral' AND s.referred_by IS NULL AND s.utm_content ~ '^[0-9a-f]{10}$' AND r.id<>s.id
+        AND ${REF_SQL.replace('$SECRET', '$1')} = s.utm_content`, [String(process.env.CLICK_SECRET || '')])).rowCount;
+    await c.query('COMMIT');
+    return { letters: ids.length, queued, linked };
+  } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+}

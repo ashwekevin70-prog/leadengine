@@ -5,6 +5,7 @@ import SnsValidator from 'sns-validator';
 import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { shareBox, findSharer } from './share.js';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
@@ -49,7 +50,7 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
-const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/subscribers>Subscribers</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/store>Store</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/subscribers>Subscribers</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/store>Store</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/sharers>Sharers</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
@@ -70,15 +71,9 @@ async function proofCount() {
 // Signed resend links: only the person who just signed up (holding this page) can ask for the email again, for one day.
 const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).update('resend|' + email + '|' + ts).digest('hex').slice(0, 32);
 const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
-// Word of mouth: each confirmed reader gets a link to pass the free manual to a fellow pastor. Signups through it are tagged
-// utm_source=referral (never counted as ad results), and utm_content holds a short code for the person who shared.
-const refCode = id => crypto.createHash('sha256').update(String(E.CLICK_SECRET || '') + '|ref|' + id).digest('hex').slice(0, 10);
-export const shareLink = s => `${SITE}/?utm_source=referral&utm_medium=share&utm_content=${refCode(s.id)}`;
-const shareText = s => `I found this free manual helpful: "${E.LEAD_MAGNET_NAME}". It shows where a Church structure is quietly breaking and how to fix it. Get your copy here: ${shareLink(s)}`;
-const shareBox = s => `<div style="margin-top:28px;padding:18px;border:1px solid #d9e2ec;border-radius:10px;background:#fff"><p style="font-size:17px;margin:0 0 6px"><b>Know a pastor who needs this?</b></p>
-<p style="margin:0 0 14px">Pass it on. It is free for them too.</p><p style="margin:0"><a href="https://wa.me/?text=${encodeURIComponent(shareText(s))}" style="background:#1f8f4e;color:#fff;padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block;margin:0 8px 8px 0">Share on WhatsApp</a><a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(s))}" style="background:#1a3a5c;color:#fff;padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block;margin:0 8px 8px 0">Share on Facebook</a></p></div>`;
+// Word of mouth: the share link and "Pass it on" box live in share.js (also used inside emails as {{SHARE_BOX}}).
 // The email that delivers the manual, sent the moment someone confirms.
-const welcomeHtml = s => toHtml(WELCOME.body).replace('{{BOOK_LINK}}', `<a href="${SITE}/download/${s.token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a>`);
+const welcomeHtml = s => toHtml(WELCOME.body).replace('{{BOOK_LINK}}', `<a href="${SITE}/download/${s.token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a>`) + '{{SHARE_BOX}}';
 // Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
@@ -150,6 +145,11 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   const consentText = tick ? CONTENT.consent(E.BRAND) : 'Shown under the button: ' + CONTENT.note(E.BRAND);
   const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,${ATTR_COLS.join(',')},lp_variant,attributed_at) VALUES($1,$2,$3,$4,$5,'landing',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
    ON CONFLICT(email) DO UPDATE SET ${UPSERT_SET} RETURNING *`, [email, name, country, consentText, ip, ...ATTR_COLS.map(k => at[k]), /^\d{1,6}$/.test(String(b.lpv || '')) ? +b.lpv : null, hasAttribution(at) ? new Date() : null]);
+  // Came through a pastor's "Pass it on" link: remember who shared (Admin > Sharers). Only for people new to the list.
+  if (String(at.utm_source || '').toLowerCase() === 'referral' && !s.referred_by && !s.confirmed_at) {
+    const by = await findSharer(q, at.utm_content).catch(() => null);
+    if (by && by !== s.id) await q('UPDATE subscribers SET referred_by=$2 WHERE id=$1 AND referred_by IS NULL', [s.id, by]);
+  }
   if (validZone(b.tz)) await q('UPDATE subscribers SET tz=$2 WHERE id=$1', [s.id, b.tz]); // so follow-ups reach them in daytime
   // Coming back after leaving. A new signup is a new, clear request, so they may join again, but only by confirming
   // from their inbox (which also proves an old bounced address works now). People who marked us as spam stay blocked.
@@ -351,7 +351,7 @@ ${radio('imp', 'limit', IM.daily, 200)}
   const form = (s, isNew) => `<form id="${isNew ? 'new' : 'step-' + s.id}" method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0;scroll-margin-top:12px">${note(isNew ? 'new' : 'step-' + s.id)}<b>${isNew ? 'Add a new email' : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>
 <label>Send this many days after confirmation</label><input name=day_offset type=number min=0 value="${isNew ? 7 : s.day_offset}" required><label>Subject</label><input name=subject value="${esc(isNew ? '' : s.subject)}" required>
 <label>Preview text (the grey line shown after the subject in the inbox; optional)</label><input name=preheader value="${esc(isNew ? '' : s.preheader || '')}" maxlength=200>
-<label>Body (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea name=body rows=18 style="width:100%;font:16px/1.5 Arial,sans-serif;padding:10px;box-sizing:border-box" required>${esc(isNew ? '' : s.body)}</textarea>
+<label>Body (plain text or HTML. Merge tags: {{FirstName}} {{Name}} {{Country}} {{SHARE_BOX}} for the reader's own "Pass it on" box)</label><textarea name=body rows=18 style="width:100%;font:16px/1.5 Arial,sans-serif;padding:10px;box-sizing:border-box" required>${esc(isNew ? '' : s.body)}</textarea>
 <label>If this email sells a product: skip people who already bought it (their tag, e.g. bought-church-structure-bundle). Leave empty to send to everyone.</label><input name=skip_tag value="${esc(s.skip_tag || '')}" maxlength=80>
 <details ${s.buyer_body ? 'open' : ''} style="margin:4px 0 12px"><summary style="font:600 14px Arial;cursor:pointer">Version for people who already bought (optional)</summary>
 <p style="font:14px Arial;margin:6px 0">Used only when the box above has a tag. People with that tag get this version instead of the email above. Leave it empty and they get nothing that day.</p>
@@ -526,6 +526,21 @@ app.get('/data/:t/export', async (req, res) => { const s = await subByToken(req.
 app.post('/data/:t/delete', async (req, res) => { const s = await subByToken(req.params.t);
   if (s) { await q('INSERT INTO erased(hash) VALUES($1) ON CONFLICT DO NOTHING', [hash(s.email)]); await q('DELETE FROM email_queue WHERE subscriber_id=$1', [s.id]); await q('DELETE FROM subscribers WHERE id=$1', [s.id]); await q('DELETE FROM event_registrations WHERE email=$1', [s.email]); }
   res.send(page('<h2>Done</h2><p>Your data has been deleted and you will not receive further emails.</p>')); });
+// Word of mouth: who passed the free book on, and how many of the people they brought confirmed and bought.
+const BOUGHT = `EXISTS (SELECT 1 FROM unnest(f.tags) t WHERE t='customer' OR t LIKE 'bought-%')`;
+app.get('/admin/sharers', admin, async (_, r) => {
+  const td = 'style="padding:6px 12px 6px 0;border-bottom:1px solid #eee"';
+  const [{ rows: top }, { rows: recent }, { rows: [tot] }] = await Promise.all([
+    q(`SELECT p.name, p.email, count(*) joined, count(f.confirmed_at) confirmed, count(*) FILTER (WHERE ${BOUGHT}) bought, max(f.created_at) last
+       FROM subscribers f JOIN subscribers p ON p.id=f.referred_by GROUP BY p.id ORDER BY count(f.confirmed_at) DESC, count(*) DESC LIMIT 200`),
+    q(`SELECT f.name, f.email, f.created_at, f.confirmed_at, p.name pname, p.email pemail FROM subscribers f JOIN subscribers p ON p.id=f.referred_by ORDER BY f.created_at DESC LIMIT 50`),
+    q(`SELECT count(*) FILTER (WHERE referred_by IS NOT NULL) linked, count(*) FILTER (WHERE referred_by IS NULL) unknown, count(DISTINCT referred_by) sharers FROM subscribers WHERE lower(utm_source)='referral'`)]);
+  const d = x => x ? new Date(x).toISOString().slice(0, 10) : '';
+  r.send(page(`${NAV}<h2>Sharers</h2><p>Pastors who passed the free book on with their "Pass it on" link. The box is on the Confirmed page, in the welcome email and in three follow-ups. Put <code>{{SHARE_BOX}}</code> in any email or newsletter to add it there too.</p>
+<p><b>${tot.linked}</b> ${+tot.linked === 1 ? 'person' : 'people'} joined through a share, from <b>${tot.sharers}</b> ${+tot.sharers === 1 ? 'sharer' : 'sharers'}.${+tot.unknown ? ` ${tot.unknown} more came through a share link we could not match to a person.` : ''}</p>
+<h3>Top sharers</h3>${top.length ? `<table style="border-collapse:collapse;font:14px Arial"><tr><th align=left>Sharer</th><th>Joined</th><th>Confirmed</th><th>Bought</th><th>Last</th></tr>${top.map(x => `<tr><td ${td}>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td ${td} align=center>${x.joined}</td><td ${td} align=center>${x.confirmed}</td><td ${td} align=center>${x.bought}</td><td ${td}>${d(x.last)}</td></tr>`).join('')}</table>` : '<p>No one has joined through a share yet.</p>'}
+${recent.length ? `<h3>Latest people who joined through a share</h3><table style="border-collapse:collapse;font:14px Arial"><tr><th align=left>New person</th><th align=left>Shared by</th><th>Joined</th><th>Confirmed</th></tr>${recent.map(x => `<tr><td ${td}>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td ${td}>${esc(x.pname)}<br><small>${esc(x.pemail)}</small></td><td ${td}>${d(x.created_at)}</td><td ${td}>${x.confirmed_at ? 'Yes' : 'Not yet'}</td></tr>`).join('')}</table>` : ''}`));
+});
 app.get('/admin/tags', admin, async (_, r) => { const { rows } = await q('SELECT t, count(*) FROM subscribers, unnest(tags) t GROUP BY t ORDER BY 2 DESC');
   r.send(page(`${NAV}<h2>Tags</h2><pre>${rows.map(x => esc(x.t) + ': ' + x.count).join('\n') || 'No tags yet'}</pre><form method=post action=/admin/tags><label>Emails (one per line)</label><textarea name=emails rows=8 style="width:100%"></textarea><label>Tag</label><input name=tag placeholder="e.g. customer" required><label>Action</label><select name=mode style="width:100%;padding:12px;margin:6px 0 12px"><option value=add>Add tag</option><option value=remove>Remove tag</option></select><button>Apply</button></form>`, 'Tags')); });
 app.post('/admin/tags', admin, express.urlencoded({ extended: false, limit: '5mb' }), async (req, res) => {
