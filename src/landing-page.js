@@ -19,7 +19,7 @@ h1{font-size:28px}
 .offer ul{margin:0;padding:0;list-style:none;font-size:15px;line-height:1.45}.offer li{padding-left:20px;position:relative;margin-bottom:6px;overflow:hidden}
 .offer li:before{content:"";position:absolute;left:2px;top:7px;width:8px;height:8px;border-radius:50%;background:#c0392b}
 .card{background:#fff;border:1px solid #e4ddcf;border-radius:16px;padding:16px;box-shadow:0 2px 8px rgba(20,40,63,.06)}
-.card h2{font-size:20px;margin:0 0 4px}.card .lead{margin:0 0 16px;font-size:14px;color:#4a5a6c}
+.card h2{font-size:20px;margin:0 0 4px}.card .lead{margin:0 0 16px;font-size:14px;color:#4a5a6c}.card .bonus{margin:-8px 0 16px;padding:10px 12px;background:#f3f7fb;border-left:3px solid #1a3a5c;border-radius:4px;font:600 13.5px/1.45 Arial,sans-serif;color:#1a3a5c}
 label{display:block;font:600 14px Arial,sans-serif;margin:0 0 4px}
 input[type=text],input[type=email],input:not([type]){width:100%;min-height:48px;padding:12px 14px;margin:0;border:1px solid #b9c3cf;border-radius:8px;font-size:16px;background:#fff;color:#1b2430}
 input:focus{outline:3px solid #ffcf33;outline-offset:1px;border-color:#1a3a5c}
@@ -116,6 +116,7 @@ export function renderLanding(v) {
     : '';
   const form = `<form class=card id=signup method=post action=/subscribe novalidate>
 <h2>Get your free copy</h2><p class=lead>It arrives in your email in a minute.</p>
+${C.bonus ? `<p class=bonus>${esc(C.bonus)}</p>` : ''}
 ${v.error ? `<div class=err role=alert>${esc(v.error)}</div>` : ''}
 <div class=f><label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h value="${esc(val.name || '')}"><span class=hint id=name-h aria-live=polite></span></div>
 <div class=f><label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 aria-describedby=email-h value="${esc(val.email || '')}"><span class=hint id=email-h aria-live=polite></span></div>
@@ -157,10 +158,10 @@ export function renderThanks(v) {
   const body = `<main class=w><div class="narrow card" style="position:static">
 <span class=eyebrow>One last step</span><h1 style="font-size:27px">Check your email to get your free copy</h1>
 ${v.notice?.ok ? `<p class=ok role=status>${esc(v.notice.ok)}</p>` : ''}${v.notice?.err ? `<p class=err role=alert>${esc(v.notice.err)}</p>` : ''}
-<p style="margin:12px 0 0">We have sent a confirmation link to <b>${esc(v.email)}</b>. Click the button in that email and your manual is yours.</p>
+<p style="margin:12px 0 0">We have sent a confirmation link to <b>${esc(v.email)}</b>. Click the button in that email and your book is yours.</p>
 <div class=mail>${app ? `<a class=btn href="${esc(app.url)}" target=_blank rel=noopener>Open ${esc(app.name)}</a>` : ''}</div>
 <b>Cannot find it?</b><ul class=tips>
-<li>Look in <b>Promotions</b>, <b>Updates</b> or <b>Spam</b>. If it is there, move it to your inbox so you receive the manual.</li>
+<li>Look in <b>Promotions</b>, <b>Updates</b> or <b>Spam</b>. If it is there, move it to your inbox so you receive the book.</li>
 <li>It comes from <b>${esc(fromAddress(v.from))}</b> with the subject "${esc(v.subject)}".</li>
 <li>It can take a minute or two to arrive.</li></ul>
 <form method=post action=/resend style="margin:6px 0 0"><input type=hidden name=email value="${esc(v.email)}"><input type=hidden name=ts value="${esc(v.resend.ts)}"><input type=hidden name=sig value="${esc(v.resend.sig)}"><button class="btn alt">Send the email again</button></form>

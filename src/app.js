@@ -130,10 +130,10 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   if (!name) return fail('Please enter your first name.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please enter a valid email address, for example name@gmail.com.');
   if (!country) return fail('Please enter your country.');
-  if (tick && !b.consent) return fail('Please tick the box to agree to receive emails, so we can send you the manual.');
+  if (tick && !b.consent) return fail('Please tick the box to agree to receive emails, so we can send you the book.');
   { const [lp, dom] = email.split('@');
     if (TYPOS[dom]) { email = lp + '@' + TYPOS[dom]; return fail(`Did you mean ${email}? We have corrected it below. Press the button again to continue.`); }
-    if (DISPOSABLE.has(dom)) return fail('Please use a permanent email address. Temporary addresses stop working before the manual arrives.'); }
+    if (DISPOSABLE.has(dom)) return fail('Please use a permanent email address. Temporary addresses stop working before the book arrives.'); }
   // Robots and floods (botcheck.js): suspicious signups are asked to tick "I am human"; nobody real is turned away.
   { const turnstile = !!(E.TURNSTILE_SITE && E.TURNSTILE_SECRET), token = b['cf-turnstile-response'];
     const human = turnstile && !!token && await verifyTurnstile(token, E.TURNSTILE_SECRET, ip);
@@ -173,7 +173,7 @@ app.post('/resend', express.urlencoded({ extended: false }), async (req, res) =>
     AND coalesce(confirm_sends,0) < 4 AND (confirm_sent_at IS NULL OR confirm_sent_at < now() - interval '2 minutes') RETURNING *`, [email]);
   if (s) { let sent = false; try { sent = await sendConfirm(s, firstName(s.name)); } catch (e) { console.error(e); return res.send(thanks(email, { err: 'We could not send it just now. Please try again in a few minutes.' })); } return res.send(thanks(email, { ok: sent ? 'Sent again. Please check your inbox, Promotions and Spam.' : 'Your email is in the queue and will arrive shortly. Please check your inbox, Promotions and Spam.' })); }
   const { rows: [x] } = await q('SELECT status, confirm_sends FROM subscribers WHERE email=$1', [email]);
-  const why = x?.status === 'subscribed' ? 'This email address is already confirmed. Check your inbox for the manual.' : x && +x.confirm_sends >= 4 ? 'We have already sent it several times. Please check Promotions and Spam, or sign up with a different address.' : 'We just sent it. Please wait two minutes before asking again.';
+  const why = x?.status === 'subscribed' ? 'This email address is already confirmed. Check your inbox for the book.' : x && +x.confirm_sends >= 4 ? 'We have already sent it several times. Please check Promotions and Spam, or sign up with a different address.' : 'We just sent it. Please wait two minutes before asking again.';
   res.send(thanks(email, { ok: why }));
 });
 
