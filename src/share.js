@@ -2,6 +2,9 @@
 // Signups through it are tagged utm_source=referral (never counted as ad results); utm_content holds a short
 // code for the person who shared, and the new person's referred_by is set to that sharer (Admin > Sharers).
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+export const GIFT_PATH = new URL('../files/gift.pdf', import.meta.url).pathname;
+export const giftFile = () => fs.existsSync(GIFT_PATH);
 const E = process.env;
 export const refCode = id => crypto.createHash('sha256').update(String(E.CLICK_SECRET || '') + '|ref|' + id).digest('hex').slice(0, 10);
 // No id (a test email): a plain link to the book, so nobody is wrongly credited.
@@ -28,7 +31,8 @@ let REWARD = { on: false, goal: 3, gift: '', url: '' };
 export const reward = () => REWARD;
 export async function loadReward(q) {
   const { rows } = await q(`SELECT key, value FROM ad_settings WHERE key LIKE 'referral_%'`), v = Object.fromEntries(rows.map(r => [r.key, r.value]));
-  const goal = Math.min(20, Math.max(1, parseInt(v.referral_goal) || 3)), url = /^https:\/\/\S+$/.test(v.referral_gift_url || '') ? v.referral_gift_url : '';
+  // No link set: the gift file built into the system (files/gift.pdf), sent as a personal link only the sharer can open.
+  const goal = Math.min(20, Math.max(1, parseInt(v.referral_goal) || 3)), url = /^https:\/\/\S+$/.test(v.referral_gift_url || '') ? v.referral_gift_url : giftFile() ? 'file' : '';
   REWARD = { on: v.referral_on === '1' && !!url && !!plain(v.referral_gift), goal, gift: plain(v.referral_gift), url };
   return REWARD;
 }
@@ -37,14 +41,14 @@ export const rewardLine = () => REWARD.on ? `<p style="margin:0 0 14px;font-size
 export async function rewardSharer(q, friendId) {
   const R = await loadReward(q);
   if (!R.on) return null;
-  const { rows: [f] } = await q(`SELECT f.name, f.country, p.id pid, p.status FROM subscribers f JOIN subscribers p ON p.id=f.referred_by WHERE f.id=$1`, [friendId]);
+  const { rows: [f] } = await q(`SELECT f.name, f.country, p.id pid, p.status, p.token ptoken FROM subscribers f JOIN subscribers p ON p.id=f.referred_by WHERE f.id=$1`, [friendId]);
   if (!f || f.status !== 'subscribed') return null;
   const { rows: [c] } = await q(`SELECT count(*)::int n FROM subscribers WHERE referred_by=$1 AND confirmed_at IS NOT NULL`, [f.pid]);
   const who = plain(f.name) || 'A pastor', from = plain(f.country), n = c.n, SIG = '\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church';
   const queue = (subject, body) => q(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'notice',$2,$3)`, [f.pid, subject, `Beloved {{FirstName}},\n\n${body}${SIG}`]);
   if (n >= R.goal) {
     const { rowCount } = await q(`INSERT INTO referral_rewards(sharer_id, gift) VALUES($1,$2) ON CONFLICT DO NOTHING`, [f.pid, R.gift]);
-    if (rowCount) { await queue(`Your gift: ${R.gift}`, `${R.goal} pastors and leaders now have "23 Signs" because you passed it on. The latest is ${who}${from ? ' from ' + from : ''}.\n\nThank you. As I promised, here is your gift, ${R.gift}:\n${R.url}\n\nEvery Church that gets stronger through your sharing is fruit on your account.`); return 'gift'; }
+    if (rowCount) { await queue(`Your gift: ${R.gift}`, `${R.goal} pastors and leaders now have "23 Signs" because you passed it on. The latest is ${who}${from ? ' from ' + from : ''}.\n\nThank you. As I promised, here is your gift, ${R.gift}:\n${R.url === 'file' ? `${E.SITE_URL}/gift/${f.ptoken}` : R.url}\n\nEvery Church that gets stronger through your sharing is fruit on your account.`); return 'gift'; }
     const { rows: [recent] } = await q(`SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='notice' AND subject LIKE '%through you%' AND scheduled_at > now()-interval '1 day' LIMIT 1`, [f.pid]);
     if (recent) return null; // at most one thank-you a day after the gift
     await queue(`${who} got the book through you`, `${who}${from ? ' from ' + from : ''} has just received "23 Signs" because you passed it on. That makes ${n} so far.\n\nThank you for helping another Church get stronger.`); return 'thanks';

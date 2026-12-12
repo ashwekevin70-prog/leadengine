@@ -5,7 +5,7 @@ import SnsValidator from 'sns-validator';
 import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { shareBox, findSharer, rewardSharer, loadReward, SETTLED_DAYS } from './share.js';
+import { shareBox, findSharer, rewardSharer, loadReward, reward, giftFile, GIFT_PATH, SETTLED_DAYS } from './share.js';
 import { makeScorecard } from './scorecard.js';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
@@ -205,6 +205,12 @@ app.get('/download/:t', async (req, res) => { // permanent email link, short-liv
   if (!E.S3_BUCKET && /^https?:\/\//.test(E.LEAD_MAGNET_URL || '') && !/PASTE/.test(E.LEAD_MAGNET_URL)) return res.redirect(E.LEAD_MAGNET_URL);
   if (!E.S3_BUCKET) return res.download(LOCAL_FILE, E.S3_FILENAME || 'download.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>'))); // the manual kept on this server
   res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
+});
+// The thank-you gift for sharers (share.js): only a pastor who has earned it can open their link.
+app.get('/gift/:t', async (req, res) => {
+  const s = await subByToken(req.params.t), ok = s && (await q('SELECT 1 FROM referral_rewards WHERE sharer_id=$1', [s.id])).rowCount;
+  if (!ok) return res.status(403).send(page('<p>This gift link is not active. Gifts are sent to pastors after friends they shared the free book with have confirmed.</p>'));
+  res.download(GIFT_PATH, (reward().gift || 'Gift').replace(/[^\w .,'-]/g, '') + ' - Kevin Ashwe.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>')));
 });
 const unsub = async (req, res) => { if (isUuid(req.params.t)) { await q(`UPDATE subscribers SET status='unsubscribed', unsubscribed_at=now() WHERE token=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {});
     await q('UPDATE event_registrations SET emails_off=true WHERE token=$1', [req.params.t]).catch(() => {}); // event reminders use the registration's own link
@@ -546,8 +552,8 @@ app.get('/admin/sharers', admin, async (_, r) => {
 <label class=c style="font:600 14px Arial;display:flex;gap:8px"><input type=checkbox name=on value=1 style="width:auto"${R.on ? ' checked' : ''}> Send a free gift when a pastor's friends get the book</label>
 <label>How many friends must confirm to earn the gift</label><input name=goal type=number min=1 max=20 value="${R.goal}">
 <label>Gift name (shown in the share box and the emails)</label><input name=gift maxlength=120 value="${esc(R.giftRaw)}" placeholder="e.g. The Faithful Church Worker (ebook)">
-<label>Gift link (https, e.g. a download link)</label><input name=url maxlength=500 value="${esc(R.urlRaw)}" placeholder="https://">
-<button>Save gift</button></form><p class=k style="font:13px Arial">${R.on ? `On. ${gifts.n} gift${+gifts.n === 1 ? '' : 's'} sent so far.` : 'Off. The gift starts only when it is ticked and has a name and an https link.'} Each time a friend confirms, the sharer gets a short thank-you email with their progress.</p>
+<label>Gift link (optional, https). Leave empty to send the book stored in the system${giftFile() ? ' (Crushing Lateness to Church Meetings)' : ''} as a personal download link.</label><input name=url maxlength=500 value="${esc(R.urlRaw)}" placeholder="https://">
+<button>Save gift</button></form><p class=k style="font:13px Arial">${R.on ? `On. ${gifts.n} gift${+gifts.n === 1 ? '' : 's'} sent so far.` : 'Off. The gift starts when it is ticked and has a name (and a link, unless a gift file is stored in the system).'} Each time a friend confirms, the sharer gets a short thank-you email with their progress.</p>
 <h3>Top sharers</h3>${top.length ? `<table style="border-collapse:collapse;font:14px Arial"><tr><th align=left>Sharer</th><th>Joined</th><th>Confirmed</th><th>Bought</th><th>Last</th><th>Gift</th></tr>${top.map(x => `<tr><td ${td}>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td ${td} align=center>${x.joined}</td><td ${td} align=center>${x.confirmed}</td><td ${td} align=center>${x.bought}</td><td ${td}>${d(x.last)}</td><td ${td}>${x.gift ? 'Sent ' + d(x.gift) : ''}</td></tr>`).join('')}</table>` : '<p>No one has joined through a share yet.</p>'}
 ${recent.length ? `<h3>Latest people who joined through a share</h3><table style="border-collapse:collapse;font:14px Arial"><tr><th align=left>New person</th><th align=left>Shared by</th><th>Joined</th><th>Confirmed</th></tr>${recent.map(x => `<tr><td ${td}>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td ${td}>${esc(x.pname)}<br><small>${esc(x.pemail)}</small></td><td ${td}>${d(x.created_at)}</td><td ${td}>${x.confirmed_at ? 'Yes' : 'Not yet'}</td></tr>`).join('')}</table>` : ''}`));
 });
@@ -557,7 +563,7 @@ app.post('/admin/sharers/reward', admin, express.urlencoded({ extended: false })
   const v = { referral_on: b.on === '1' ? '1' : '0', referral_goal: String(Math.min(20, Math.max(1, parseInt(b.goal) || 3))), referral_gift: gift, referral_gift_url: url };
   for (const [k, x] of Object.entries(v)) await q(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, x]);
   const R = await loadReward(q);
-  res.send(page(`${NAV}<p>${R.on ? `Saved. The gift is on: ${esc(R.gift)} after ${R.goal} friends confirm.` : b.on === '1' ? 'Saved, but the gift stays off until it has a name and an https link.' : 'Saved. The gift is off.'} <a href=/admin/sharers>Back to Sharers</a></p>`));
+  res.send(page(`${NAV}<p>${R.on ? `Saved. The gift is on: ${esc(R.gift)} after ${R.goal} friends confirm.` : b.on === '1' ? 'Saved, but the gift stays off until it has a name and a link.' : 'Saved. The gift is off.'} <a href=/admin/sharers>Back to Sharers</a></p>`));
 });
 app.get('/admin/tags', admin, async (_, r) => { const { rows } = await q('SELECT t, count(*) FROM subscribers, unnest(tags) t GROUP BY t ORDER BY 2 DESC');
   r.send(page(`${NAV}<h2>Tags</h2><pre>${rows.map(x => esc(x.t) + ': ' + x.count).join('\n') || 'No tags yet'}</pre><form method=post action=/admin/tags><label>Emails (one per line)</label><textarea name=emails rows=8 style="width:100%"></textarea><label>Tag</label><input name=tag placeholder="e.g. customer" required><label>Action</label><select name=mode style="width:100%;padding:12px;margin:6px 0 12px"><option value=add>Add tag</option><option value=remove>Remove tag</option></select><button>Apply</button></form>`, 'Tags')); });
