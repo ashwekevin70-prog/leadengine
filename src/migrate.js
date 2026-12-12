@@ -14,7 +14,10 @@ const ps = await fixMonthTwoPs(pool); if (ps) console.log(`Two-month P.S. lines:
 const sb = await addShareBox(pool); if (sb) console.log(`Pass it on box: added to ${sb.letters} follow-ups (${sb.queued} waiting emails); ${sb.linked} earlier signups linked to who shared.`);
 const lv = await upgradeLetters(pool); if (lv) console.log(`Stronger letters: ${lv.upgraded} rewritten, ${lv.kept.length} left as edited.`);
 const ll = await fixLetterLines(pool); if (ll) console.log(`Letter wording: ${ll.steps} letters, ${ll.queued} waiting emails updated.`);
-// The sharers' thank-you gift: "Crushing Lateness to Church Meetings" (files/gift.pdf) after 3 confirmed friends. Only set if you have not set it yourself.
-{ const r = await pool.query(`INSERT INTO ad_settings(key,value) VALUES ('referral_on','1'),('referral_goal','3'),('referral_gift','Crushing Lateness to Church Meetings') ON CONFLICT DO NOTHING`); if (r.rowCount) console.log('Sharers gift switched on: Crushing Lateness to Church Meetings after 3 confirmed friends.'); }
+// The sharers' thank-you gift: "Crushing Lateness to Church Meetings" (files/gift.pdf) after 5 confirmed friends. Only set if you have not set it yourself.
+{ const r = await pool.query(`INSERT INTO ad_settings(key,value) VALUES ('referral_on','1'),('referral_goal','5'),('referral_gift','Crushing Lateness to Church Meetings') ON CONFLICT DO NOTHING`); if (r.rowCount) console.log('Sharers gift switched on: Crushing Lateness to Church Meetings after 5 confirmed friends.'); }
+// Kevin's choice (Dec 12, 2026): the gift is on, after 5 confirmed friends. Once; later changes in Admin > Sharers stay.
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('sharers-gift-5') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) { for (const [k, v] of [['referral_on', '1'], ['referral_goal', '5']]) await pool.query(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, v]); console.log('Sharers gift: on, after 5 confirmed friends.'); } }
 const { seedStore } = await import('./store.js'); const ss = await seedStore(pool); if (ss) console.log(`Added ${ss} store products as drafts (add prices in Admin > Store).`);
 console.log('Database ready'); await pool.end();
