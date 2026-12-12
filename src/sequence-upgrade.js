@@ -106,3 +106,51 @@ export async function refreshBuyerVersions(pool) {
   }
   return n;
 }
+
+// One-time (Dec 2026): merge the Six Roots series (sequence-v3.js) for the updated book with the scorecard.
+// Only emails still exactly as they were written are retired, moved or reworded. Anything you edited in
+// Admin > Drip sequence stays as it is, and is listed on that page so you can decide. Runs once ever (app_flags).
+// People already in the sequence get each new email only if its day is still ahead of them. Imported contacts
+// (on hold until you switch them on) get the whole series, timed from the day you switch them on.
+import { SIX_ROOTS, RETIRE_V2, MOVE_V2, FELIX } from './sequence-v3.js';
+const same = (a, b) => norm(a).toLowerCase() === norm(b).toLowerCase();
+export async function addSixRoots(pool) {
+  const c = await pool.connect(); const report = { retired: [], moved: [], kept: [], added: 0 };
+  try {
+    await c.query('BEGIN');
+    const { rowCount: first } = await c.query(`INSERT INTO app_flags(name) VALUES('six-roots-2026-12') ON CONFLICT DO NOTHING`);
+    if (!first) { await c.query('ROLLBACK'); return null; }
+    const { rows } = await c.query('SELECT id, day_offset, subject, body FROM sequence_steps FOR UPDATE');
+    const find = v => rows.find(r => r.subject.trim().toLowerCase() === v.subject.trim().toLowerCase());
+    for (const day of RETIRE_V2) {
+      const v = STEPS_V2.find(x => x.day === day), r = v && find(v); if (!r) continue;
+      if (!same(r.body, v.body)) { report.kept.push(r.subject); continue; }
+      await c.query(`UPDATE email_queue SET status='skipped' WHERE step_id=$1 AND status='queued'`, [r.id]);
+      await c.query('DELETE FROM sequence_steps WHERE id=$1', [r.id]); report.retired.push(r.subject);
+    }
+    for (const [from, to] of Object.entries(MOVE_V2)) {
+      const v = STEPS_V2.find(x => x.day === +from), r = v && find(v); if (!r) continue;
+      if (!same(r.body, v.body)) { report.kept.push(r.subject); continue; }
+      const felix = +from === 5, subject = felix ? FELIX.subject : r.subject, body = felix ? FELIX.body : r.body;
+      await c.query('UPDATE sequence_steps SET day_offset=$2, subject=$3, body=$4 WHERE id=$1', [r.id, to, subject, body]);
+      await c.query(`UPDATE email_queue e SET subject=$2, html=$3, scheduled_at=s.confirmed_at+make_interval(days=>$4) FROM subscribers s
+        WHERE e.subscriber_id=s.id AND e.step_id=$1 AND e.status='queued'`, [r.id, subject, body, to]);
+      report.moved.push(`${subject} (now day ${to})`);
+    }
+    const have = new Set((await c.query('SELECT lower(trim(subject)) s FROM sequence_steps')).rows.map(r => r.s));
+    for (const s of SIX_ROOTS) {
+      if (have.has(s.subject.trim().toLowerCase())) continue;
+      const { rows: [st] } = await c.query('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag,buyer_subject,buyer_body,preheader) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id', [s.day, s.subject, s.body, s.skip_tag, s.buyer_subject, s.buyer_body, s.preheader]);
+      await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id,preheader) SELECT id,'drip',$2,$3,confirmed_at+make_interval(days=>$4),$1,$5 FROM subscribers
+        WHERE status='subscribed' AND confirmed_at IS NOT NULL AND (confirmed_at+make_interval(days=>$4) > now()
+          OR (source='import' AND EXISTS (SELECT 1 FROM email_queue q WHERE q.subscriber_id=subscribers.id AND q.status='queued')))`, [st.id, s.subject, s.body, s.day, s.preheader]);
+      report.added++;
+    }
+    const text = `Six Roots series added on ${new Date().toISOString().slice(0, 10)}: ${report.added} new emails.`
+      + (report.moved.length ? ` Moved after the series: ${report.moved.join('; ')}.` : '')
+      + (report.retired.length ? ` Retired because the Six Roots now teach the same thing: ${report.retired.join('; ')}.` : '')
+      + (report.kept.length ? ` You had edited these, so they were left exactly as they are. Check whether you still want them: ${report.kept.join('; ')}.` : '');
+    await c.query(`INSERT INTO ad_settings(key,value) VALUES('six_roots_report',$1) ON CONFLICT(key) DO UPDATE SET value=$1, updated_at=now()`, [text]);
+    await c.query('COMMIT'); return report;
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
