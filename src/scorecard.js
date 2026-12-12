@@ -85,7 +85,8 @@ export function makeScorecard({ q, site, brand, notify }) {
   r.get('/scorecard/:t', async (req, res) => {
     const s = await owner(req.params.t); if (!s) return res.status(404).send(shell('<p>This scorecard link has expired. <a href="/scorecard">Take the scorecard here.</a></p>', 'Scorecard'));
     const ps = await people(s.id), me = ps.find(p => !p.leader_name);
-    if (!me || req.query.again) return res.send(shell(form(`/scorecard/${s.token}`, `<p class=k>${esc(brand)}</p><h1>Church Structure Scorecard</h1><p>${esc(String(s.name || '').trim() || 'Pastor')}, do this alone first, with honesty. No one else sees your answers. Score the Church you led last Sunday, not the one you hope for.</p>`, '', me?.answers || []), 'Your Church Structure Scorecard'));
+    const waiting = ps.filter(p => p.leader_name).length, note = !me && waiting ? `<p class=card style="border-left:6px solid #1f8f4e;margin-top:0"><b>${waiting} of your leaders ${waiting === 1 ? 'has' : 'have'} already answered.</b> Take yours first, on your own. As soon as you finish, their answers appear next to yours.</p>` : '';
+    if (!me || req.query.again) return res.send(shell(form(`/scorecard/${s.token}`, `${note}<p class=k>${esc(brand)}</p><h1>Church Structure Scorecard</h1><p>${esc(String(s.name || '').trim() || 'Pastor')}, do this alone first, with honesty. No one else sees your answers. Score the Church you led last Sunday, not the one you hope for.</p>`, '', me?.answers || []), 'Your Church Structure Scorecard'));
     const res0 = score(me.answers), leaders = ps.filter(p => p.leader_name), all = [{ who: 'You', answers: me.answers }, ...leaders.map(p => ({ who: p.leader_name, answers: p.answers }))];
     const g = gaps(all);
     res.send(shell(`<p class=k>${esc(brand)}</p><h1>Your scorecard</h1><p class=k>Taken ${new Date(me.created_at).toDateString()}. <a class=np href="?again=1">Take it again</a></p>${meaning(res0)}
