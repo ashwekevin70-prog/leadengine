@@ -246,3 +246,34 @@ export async function addShareBox(pool) {
     return { letters: ids.length, queued, linked };
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
 }
+
+// Stronger two-month letters (sequence-v5.js). Each replaces its first version only where that letter is still word
+// for word as first sent (a "Pass it on" box at the end is kept). Edited letters stay as they are and are listed.
+import { LETTERS } from './sequence-v5.js';
+export async function upgradeLetters(pool) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rowCount: first } = await c.query(`INSERT INTO app_flags(name) VALUES('letters-v5-2026-12') ON CONFLICT DO NOTHING`);
+    if (!first) { await c.query('ROLLBACK'); return null; }
+    const BOX = '\n\n{{SHARE_BOX}}', strip = t => String(t ?? '').endsWith(BOX) ? [String(t).slice(0, -BOX.length), BOX] : [String(t ?? ''), ''];
+    const upgraded = [], kept = [];
+    for (const n of LETTERS) {
+      const o = MONTH_TWO.find(x => x.day === n.day); if (!o) continue;
+      for (const st of (await c.query(`SELECT * FROM sequence_steps WHERE subject=$1`, [o.subject])).rows) {
+        const [body, box] = strip(st.body);
+        if (body !== o.body) { kept.push(st.subject); continue; }
+        const [bb, bbox] = strip(st.buyer_body), buyer = n.buyer_body && (!st.buyer_body || bb === o.buyer_body) ? n.buyer_body + bbox : st.buyer_body;
+        await c.query(`UPDATE sequence_steps SET subject=$2, preheader=$3, body=$4, buyer_body=$5 WHERE id=$1`, [st.id, n.subject, n.preheader, n.body + box, buyer]);
+        await c.query(`UPDATE email_queue SET subject=$2, preheader=$3, html=CASE WHEN html=$4 THEN $5 ELSE $6 END
+          WHERE step_id=$1 AND kind='drip' AND status IN ('queued','held') AND html IN ($4, $7)`, [st.id, n.subject, n.preheader, o.body, n.body, n.body + BOX, o.body + BOX]);
+        upgraded.push(n.subject);
+      }
+    }
+    const report = `Stronger follow-up letters set up on ${new Date().toISOString().slice(0, 10)}: ${upgraded.length} letters rewritten with deeper teaching, and the first letter now sends the online scorecard.`
+      + (kept.length ? ` Left as you edited them: ${kept.join('; ')}.` : '');
+    await c.query(`INSERT INTO ad_settings(key,value) VALUES('letters_v5_report',$1) ON CONFLICT(key) DO UPDATE SET value=$1, updated_at=now()`, [report]);
+    await c.query('COMMIT');
+    return { upgraded: upgraded.length, kept };
+  } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+}
