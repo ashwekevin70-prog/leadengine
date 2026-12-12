@@ -1,5 +1,5 @@
 import { q } from './db.js';
-import { loadReward } from './share.js';
+import { loadReward, placeShareBox } from './share.js';
 import { send, merge, toHtml, getQuota, alertAdmin, sesConfigured } from './mail.js';
 import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
@@ -35,7 +35,7 @@ async function tick() {
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
      AND scheduled_at<=now() AND ($2 OR NOT EXISTS (SELECT 1 FROM subscribers x WHERE x.id=email_queue.subscriber_id AND x.source='import'))
      AND ($3 OR kind = ANY($4)) ORDER BY (kind = ANY($4)) DESC, scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader, scheduled_at, registration_id, order_id)
-   SELECT j.*, s.email, s.name, s.country, s.token, s.tz, st.buyer_subject, st.buyer_body, s.status AS sub_status, s.source AS sub_source, s.created_at AS signed_up,
+   SELECT j.*, s.email, s.name, s.country, s.token, s.tz, s.confirmed_at, st.day_offset, st.buyer_subject, st.buyer_body, s.status AS sub_status, s.source AS sub_source, s.created_at AS signed_up,
      EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '6 hours')) AS confirm_pending,
      coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought,
      (SELECT max(r.sent_at) FROM email_queue r WHERE r.subscriber_id=j.subscriber_id AND r.kind IN ('welcome','drip','broadcast') AND r.sent_at > now()-interval '1 day') AS last_sent,
@@ -79,7 +79,7 @@ async function tick() {
     // Newsletters always go to buyers too.
     if (!ok || j.bought) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
     const s = { id: j.kind === 'event' || j.kind === 'order' ? null : j.subscriber_id, email: j.email, name: j.name, country: j.country, token: j.token };
-    try { await send(s.email, merge(j.subject, s, true), merge(toHtml(j.html), s), s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '' }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
+    try { await send(s.email, merge(j.subject, s, true), merge(placeShareBox(toHtml(j.html), { kind: j.kind, day: j.day_offset, confirmedAt: j.confirmed_at }), s), s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '' }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
     catch (e) {
       // The service is busy or today's allowance is used up: try again in 15 minutes without counting it as a failure,
       // so a confirmation email is never given up on just because of a limit.

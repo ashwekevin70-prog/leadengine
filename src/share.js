@@ -52,3 +52,17 @@ export async function rewardSharer(q, friendId) {
   await queue(`${who} got the book through you`, `Good news. ${who}${from ? ' from ' + from : ''} has just received "23 Signs" because you passed it on.\n\nThat is ${n} of ${R.goal}. When ${R.goal} pastors or leaders get their copy through your link, I will send you ${R.gift} free, as my thank you.\n\n{{SHARE_BOX}}`);
   return 'progress';
 }
+
+// ---- When the "Pass it on" box appears ----
+// Only once readers have settled in: follow-ups from day 14, and newsletters to people who joined 14 or more days ago.
+// From then on every such email gets the box at the bottom (unless it already has {{SHARE_BOX}} in it). Before that,
+// the welcome email and early follow-ups never show it, even if {{SHARE_BOX}} was typed into them.
+export const SETTLED_DAYS = 14;
+const TAG_RE = /(?:<br\s*\/?>\s*)*{{\s*SHARE_BOX\s*}}/gi;
+export function placeShareBox(html, { kind, day, confirmedAt, now = Date.now() }) {
+  if (!['welcome', 'drip', 'broadcast'].includes(kind)) return html;
+  const age = confirmedAt ? (now - new Date(confirmedAt).getTime()) / 864e5 : 0;
+  const settled = kind === 'drip' ? (day ?? age) >= SETTLED_DAYS : kind === 'broadcast' ? age >= SETTLED_DAYS : false;
+  if (!settled) return html.replace(TAG_RE, '');
+  return /{{\s*SHARE_BOX\s*}}/i.test(html) ? html : html + '{{SHARE_BOX}}';
+}
