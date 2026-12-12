@@ -1,4 +1,5 @@
 import { q } from './db.js';
+import { loadReward } from './share.js';
 import { send, merge, toHtml, getQuota, alertAdmin, sesConfigured } from './mail.js';
 import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
@@ -88,6 +89,8 @@ async function tick() {
 }
 // One tick at a time: if SES is slow and a tick takes longer than a second, the next one waits instead of
 // running alongside it (two at once could send at double your rate limit).
+// The thank-you gift line inside share boxes (share.js), kept fresh from Admin > Sharers.
+loadReward(q).catch(() => {}); setInterval(() => loadReward(q).catch(() => {}), 120000);
 let busy = false;
 setInterval(async () => { if (busy) return; busy = true; try { await tick(); } catch (e) { console.error(e); } finally { busy = false; } }, 1000);
 console.log('Worker running at', RATE, 'emails/second');

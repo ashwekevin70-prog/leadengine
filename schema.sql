@@ -126,3 +126,5 @@ CREATE INDEX IF NOT EXISTS subs_referred_by ON subscribers(referred_by) WHERE re
 -- Online Church Structure Scorecard (scorecard.js). leader_name NULL = the pastor himself; answers[1..23] = signs 1 to 23.
 CREATE TABLE IF NOT EXISTS scorecards(id SERIAL PRIMARY KEY, owner_id INT NOT NULL, leader_name TEXT, answers SMALLINT[] NOT NULL, total INT, top_root TEXT, created_at TIMESTAMPTZ DEFAULT now());
 CREATE INDEX IF NOT EXISTS scorecards_owner ON scorecards(owner_id, id);
+-- Referral reward given (share.js): one gift per sharer.
+CREATE TABLE IF NOT EXISTS referral_rewards(sharer_id INT PRIMARY KEY, gift TEXT, given_at TIMESTAMPTZ DEFAULT now());

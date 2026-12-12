@@ -5,7 +5,7 @@ import SnsValidator from 'sns-validator';
 import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { shareBox, findSharer } from './share.js';
+import { shareBox, findSharer, rewardSharer, loadReward } from './share.js';
 import { makeScorecard } from './scorecard.js';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
@@ -192,6 +192,7 @@ app.get('/confirm/:t', async (req, res) => {
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
     if (first) onConfirmed(s.id).catch(console.error); // tell Meta and Google this person is a real, confirmed lead
+    if (first && s.referred_by) rewardSharer(q, s.id).catch(console.error); // thank the pastor who shared (and the gift at the goal)
   }
   res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>${shareBox(s)}`));
 });
@@ -532,15 +533,31 @@ const BOUGHT = `EXISTS (SELECT 1 FROM unnest(f.tags) t WHERE t='customer' OR t L
 app.get('/admin/sharers', admin, async (_, r) => {
   const td = 'style="padding:6px 12px 6px 0;border-bottom:1px solid #eee"';
   const [{ rows: top }, { rows: recent }, { rows: [tot] }] = await Promise.all([
-    q(`SELECT p.name, p.email, count(*) joined, count(f.confirmed_at) confirmed, count(*) FILTER (WHERE ${BOUGHT}) bought, max(f.created_at) last
+    q(`SELECT p.name, p.email, count(*) joined, count(f.confirmed_at) confirmed, count(*) FILTER (WHERE ${BOUGHT}) bought, max(f.created_at) last, (SELECT given_at FROM referral_rewards WHERE sharer_id=p.id) gift
        FROM subscribers f JOIN subscribers p ON p.id=f.referred_by GROUP BY p.id ORDER BY count(f.confirmed_at) DESC, count(*) DESC LIMIT 200`),
     q(`SELECT f.name, f.email, f.created_at, f.confirmed_at, p.name pname, p.email pemail FROM subscribers f JOIN subscribers p ON p.id=f.referred_by ORDER BY f.created_at DESC LIMIT 50`),
     q(`SELECT count(*) FILTER (WHERE referred_by IS NOT NULL) linked, count(*) FILTER (WHERE referred_by IS NULL) unknown, count(DISTINCT referred_by) sharers FROM subscribers WHERE lower(utm_source)='referral'`)]);
   const d = x => x ? new Date(x).toISOString().slice(0, 10) : '';
+  const raw = Object.fromEntries((await q(`SELECT key, value FROM ad_settings WHERE key LIKE 'referral_%'`)).rows.map(x => [x.key, x.value]));
+  const R = { ...(await loadReward(q)), giftRaw: raw.referral_gift || '', urlRaw: raw.referral_gift_url || '' }, { rows: [gifts] } = await q('SELECT count(*) n FROM referral_rewards');
   r.send(page(`${NAV}<h2>Sharers</h2><p>Pastors who passed the free book on with their "Pass it on" link. The box is on the Confirmed page, in the welcome email and in three follow-ups. Put <code>{{SHARE_BOX}}</code> in any email or newsletter to add it there too.</p>
 <p><b>${tot.linked}</b> ${+tot.linked === 1 ? 'person' : 'people'} joined through a share, from <b>${tot.sharers}</b> ${+tot.sharers === 1 ? 'sharer' : 'sharers'}.${+tot.unknown ? ` ${tot.unknown} more came through a share link we could not match to a person.` : ''}</p>
-<h3>Top sharers</h3>${top.length ? `<table style="border-collapse:collapse;font:14px Arial"><tr><th align=left>Sharer</th><th>Joined</th><th>Confirmed</th><th>Bought</th><th>Last</th></tr>${top.map(x => `<tr><td ${td}>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td ${td} align=center>${x.joined}</td><td ${td} align=center>${x.confirmed}</td><td ${td} align=center>${x.bought}</td><td ${td}>${d(x.last)}</td></tr>`).join('')}</table>` : '<p>No one has joined through a share yet.</p>'}
+<h3>Thank-you gift for sharers</h3><form method=post action=/admin/sharers/reward style="max-width:520px">
+<label class=c style="font:600 14px Arial;display:flex;gap:8px"><input type=checkbox name=on value=1 style="width:auto"${R.on ? ' checked' : ''}> Send a free gift when a pastor's friends get the book</label>
+<label>How many friends must confirm to earn the gift</label><input name=goal type=number min=1 max=20 value="${R.goal}">
+<label>Gift name (shown in the share box and the emails)</label><input name=gift maxlength=120 value="${esc(R.giftRaw)}" placeholder="e.g. The Faithful Church Worker (ebook)">
+<label>Gift link (https, e.g. a download link)</label><input name=url maxlength=500 value="${esc(R.urlRaw)}" placeholder="https://">
+<button>Save gift</button></form><p class=k style="font:13px Arial">${R.on ? `On. ${gifts.n} gift${+gifts.n === 1 ? '' : 's'} sent so far.` : 'Off. The gift starts only when it is ticked and has a name and an https link.'} Each time a friend confirms, the sharer gets a short thank-you email with their progress.</p>
+<h3>Top sharers</h3>${top.length ? `<table style="border-collapse:collapse;font:14px Arial"><tr><th align=left>Sharer</th><th>Joined</th><th>Confirmed</th><th>Bought</th><th>Last</th><th>Gift</th></tr>${top.map(x => `<tr><td ${td}>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td ${td} align=center>${x.joined}</td><td ${td} align=center>${x.confirmed}</td><td ${td} align=center>${x.bought}</td><td ${td}>${d(x.last)}</td><td ${td}>${x.gift ? 'Sent ' + d(x.gift) : ''}</td></tr>`).join('')}</table>` : '<p>No one has joined through a share yet.</p>'}
 ${recent.length ? `<h3>Latest people who joined through a share</h3><table style="border-collapse:collapse;font:14px Arial"><tr><th align=left>New person</th><th align=left>Shared by</th><th>Joined</th><th>Confirmed</th></tr>${recent.map(x => `<tr><td ${td}>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td ${td}>${esc(x.pname)}<br><small>${esc(x.pemail)}</small></td><td ${td}>${d(x.created_at)}</td><td ${td}>${x.confirmed_at ? 'Yes' : 'Not yet'}</td></tr>`).join('')}</table>` : ''}`));
+});
+app.post('/admin/sharers/reward', admin, express.urlencoded({ extended: false }), async (req, res) => {
+  const b = req.body, url = String(b.url || '').trim(), gift = String(b.gift || '').replace(/[{}<>]/g, '').trim().slice(0, 120);
+  if (url && !/^https:\/\/\S+$/.test(url)) return res.send(page(`${NAV}<p>The gift link must start with https://. <a href=/admin/sharers>Back</a></p>`));
+  const v = { referral_on: b.on === '1' ? '1' : '0', referral_goal: String(Math.min(20, Math.max(1, parseInt(b.goal) || 3))), referral_gift: gift, referral_gift_url: url };
+  for (const [k, x] of Object.entries(v)) await q(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, x]);
+  const R = await loadReward(q);
+  res.send(page(`${NAV}<p>${R.on ? `Saved. The gift is on: ${esc(R.gift)} after ${R.goal} friends confirm.` : b.on === '1' ? 'Saved, but the gift stays off until it has a name and an https link.' : 'Saved. The gift is off.'} <a href=/admin/sharers>Back to Sharers</a></p>`));
 });
 app.get('/admin/tags', admin, async (_, r) => { const { rows } = await q('SELECT t, count(*) FROM subscribers, unnest(tags) t GROUP BY t ORDER BY 2 DESC');
   r.send(page(`${NAV}<h2>Tags</h2><pre>${rows.map(x => esc(x.t) + ': ' + x.count).join('\n') || 'No tags yet'}</pre><form method=post action=/admin/tags><label>Emails (one per line)</label><textarea name=emails rows=8 style="width:100%"></textarea><label>Tag</label><input name=tag placeholder="e.g. customer" required><label>Action</label><select name=mode style="width:100%;padding:12px;margin:6px 0 12px"><option value=add>Add tag</option><option value=remove>Remove tag</option></select><button>Apply</button></form>`, 'Tags')); });
@@ -560,6 +577,7 @@ async function joinList({ name, email, country, tz, ip }) {
 }
 { const ev = makeEvents({ page, NAV, detectCountry, limited, joinList }); app.use(ev.pub); app.use('/admin/events', admin, ev.adm); }
 // The store (store.js): books and training resources, Paystack checkout, downloads.
+loadReward(q).catch(() => {}); setInterval(() => loadReward(q).catch(() => {}), 120000); // the gift line in share boxes
 // The online scorecard (scorecard.js). When a leader finishes, the pastor gets a short email with the link to compare.
 app.use(makeScorecard({ q, site: SITE, brand: E.BRAND, notify: (s, leader) => q(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'notice',$2,$3)`,
   [s.id, `${leader} finished the scorecard`, `Beloved {{FirstName}},\n\n${leader} has scored your Church on the 23 signs. Their answers are now next to yours, with the signs where you see things most differently.\n\nSee them here:\n{{SCORECARD_LINK}}\n\nStart your conversation with the sign where your scores differ most.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church`]) }));
