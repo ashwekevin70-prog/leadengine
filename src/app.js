@@ -5,7 +5,7 @@ import SnsValidator from 'sns-validator';
 import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { findSharer, rewardSharer, loadReward, SETTLED_DAYS } from './share.js';
+import { shareBox, findSharer, rewardSharer, loadReward, SETTLED_DAYS } from './share.js';
 import { makeScorecard } from './scorecard.js';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
@@ -194,7 +194,7 @@ app.get('/confirm/:t', async (req, res) => {
     if (first) onConfirmed(s.id).catch(console.error); // tell Meta and Google this person is a real, confirmed lead
     if (first && s.referred_by) rewardSharer(q, s.id).catch(console.error); // thank the pastor who shared (and the gift at the goal)
   }
-  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>`));
+  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>${shareBox(s)}`));
 });
 
 const LOCAL_FILE = new URL('../files/' + (E.LOCAL_FILE || '23-signs.pdf').replace(/[^\w.-]/g, ''), import.meta.url).pathname;
@@ -540,7 +540,7 @@ app.get('/admin/sharers', admin, async (_, r) => {
   const d = x => x ? new Date(x).toISOString().slice(0, 10) : '';
   const raw = Object.fromEntries((await q(`SELECT key, value FROM ad_settings WHERE key LIKE 'referral_%'`)).rows.map(x => [x.key, x.value]));
   const R = { ...(await loadReward(q)), giftRaw: raw.referral_gift || '', urlRaw: raw.referral_gift_url || '' }, { rows: [gifts] } = await q('SELECT count(*) n FROM referral_rewards');
-  r.send(page(`${NAV}<h2>Sharers</h2><p>Pastors who passed the free book on with their "Pass it on" link. The box appears once readers have settled in: at the bottom of every follow-up from day ${SETTLED_DAYS}, and of newsletters to people who joined ${SETTLED_DAYS} or more days ago.</p>
+  r.send(page(`${NAV}<h2>Sharers</h2><p>Pastors who passed the free book on with their "Pass it on" link. The box is on the Confirmed page right after signup, and in emails once readers have settled in: at the bottom of every follow-up from day ${SETTLED_DAYS}, and of newsletters to people who joined ${SETTLED_DAYS} or more days ago.</p>
 <p><b>${tot.linked}</b> ${+tot.linked === 1 ? 'person' : 'people'} joined through a share, from <b>${tot.sharers}</b> ${+tot.sharers === 1 ? 'sharer' : 'sharers'}.${+tot.unknown ? ` ${tot.unknown} more came through a share link we could not match to a person.` : ''}</p>
 <h3>Thank-you gift for sharers</h3><form method=post action=/admin/sharers/reward style="max-width:520px">
 <label class=c style="font:600 14px Arial;display:flex;gap:8px"><input type=checkbox name=on value=1 style="width:auto"${R.on ? ' checked' : ''}> Send a free gift when a pastor's friends get the book</label>
