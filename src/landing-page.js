@@ -19,6 +19,8 @@ h1{font-size:28px}
 .offer ul{margin:0;padding:0;list-style:none;font-size:15px;line-height:1.45}.offer li{padding-left:20px;position:relative;margin-bottom:6px;overflow:hidden}
 .offer li:before{content:"";position:absolute;left:2px;top:7px;width:8px;height:8px;border-radius:50%;background:#c0392b}
 .card{background:#fff;border:1px solid #e4ddcf;border-radius:16px;padding:16px;box-shadow:0 2px 8px rgba(20,40,63,.06)}
+#signup{border:2px solid #1a3a5c;border-top:8px solid #ffcf33;padding:20px 16px;box-shadow:0 14px 36px rgba(20,40,63,.22),0 2px 6px rgba(20,40,63,.08)}
+#signup h2{font-size:23px;color:#14283f}
 .card h2{font-size:20px;margin:0 0 4px}.card .lead{margin:0 0 16px;font-size:14px;color:#4a5a6c}.card .bonus{margin:-8px 0 16px;padding:10px 12px;background:#f3f7fb;border-left:3px solid #1a3a5c;border-radius:4px;font:600 13.5px/1.45 Arial,sans-serif;color:#1a3a5c}
 label{display:block;font:600 14px Arial,sans-serif;margin:0 0 4px}
 input[type=text],input[type=email],input:not([type]){width:100%;min-height:48px;padding:12px 14px;margin:0;border:1px solid #b9c3cf;border-radius:8px;font-size:16px;background:#fff;color:#1b2430}
