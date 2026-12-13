@@ -34,6 +34,7 @@ export const SITE_CONTENT = {
     bundleTitle: 'The Efficient Church Structure and System Bundle',
     bundle: '9 vital books, 11 bonus structure books and 52+ forms and templates. Everything you need to diagnose your structure, close the back door and run your Church with order.',
     bundleButton: 'See the bundle',
+    bundleItems: ['Diagnose and fix a weak Church structure', 'Close the back door and keep your members', 'Match your structure to your Church size', 'Standard operating procedures for departments', 'Codes of conduct for leaders and department heads', 'Protect your Church in a crisis'],
     quote: 'Every Church needs a structure that works even when the pastor is not in the room.',
   },
 
@@ -74,6 +75,7 @@ export const SITE_CONTENT = {
       'The Church began in Wusasa, Zaria, and is now based in Bwari, Abuja.',
       'Everything I teach other pastors, we first live out here: clear structure, faithful workers, sound teaching and a warm welcome for every new person.',
     ],
+    facts: [['Pastors', 'Kevin and Franca Ashwe'], ['Location', 'Bwari, Abuja, Nigeria'], ['Formerly', 'WORDLife Assembly'], ['Service times', 'Send us a message and we will share them']],
     valuesTitle: 'What you will find here',
     values: [
       ['The Word taught plainly', 'Bible teaching you can understand and live by during the week.'],

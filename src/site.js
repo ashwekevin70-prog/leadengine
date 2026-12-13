@@ -143,7 +143,7 @@ export function homePage() {
 <section class=navy><div class=w><div class=book><picture><source srcset="/static/cover.webp" type="image/webp"><img src="/static/cover.jpg" alt="Cover of 23 Signs Your Church Structure or System Is Broken" width=400 height=600 loading=lazy></picture>
 <div><span class=eyebrow style="color:#ffcf33">Free</span><h2>${esc(H.bookTitle)}</h2><p>${esc(H.book)}</p><div class=btns><a class="btn gold" href="${esc(freeBook())}">${esc(H.bookButton)}</a></div></div></div></div></section>
 <section><div class=w><div class="split wide"><div><span class=eyebrow>Flagship resource</span><h2>${esc(H.bundleTitle)}</h2><p>${esc(H.bundle)}</p><div class=btns><a class=btn href="/store">${esc(H.bundleButton)}</a></div></div>
-<div class=photo>${pic('teaching', 'Kevin Ashwe teaching at a Church leadership conference', { w: 700, h: 824 })}</div></div></div></section>
+<div class=card><h3>Inside the bundle</h3><ul class=ticks style="columns:1">${H.bundleItems.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div></div></section>
 <section class=navy><div class=w><blockquote>${esc(H.quote)}</blockquote><p style="margin-top:16px">Kevin Ashwe</p></div></section>
 <section class=alt><div class=w><div class=split><div class=photo>${pic('kevin-desk', 'Kevin Ashwe at his desk', { w: 600, h: 600 })}</div>
 <div><span class=eyebrow>About</span><h2>Pastor, trainer and author</h2><p>${esc(C.about.story[0])}</p><p>${esc(C.about.story[4])}</p><div class=btns><a class=btn href="/about">Read my story</a><a class="btn line" href="/church">Gracedale Church</a></div></div></div></div></section>` });
@@ -165,7 +165,7 @@ export function churchPage() {
   return layout({ path: '/church', title: G.title, description: G.description, body: `
 <section class=hero><div class=w><div><span class=eyebrow>Our Church</span><h1>${esc(G.h1)}</h1><p class=lead style="margin-top:14px">${esc(G.lead)}</p>
 <div class=btns><a class="btn gold" href="/contact?topic=church">${esc(G.visitButton)}</a><a class="btn line" href="https://wa.me/${C.whatsapp}">WhatsApp us</a></div></div>
-<div class=portrait>${pic('kevin-suit', 'Pastor Kevin Ashwe', { w: 900, h: 900, eager: true })}</div></div></section>
+<div class=card style="border-top:8px solid #ffcf33"><ul class=list>${G.facts.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul></div></div></section>
 <section class=alt><div class=w><div class=split><div>${G.story.map(p => `<p>${esc(p)}</p>`).join('')}</div>
 <div><h2>${esc(G.valuesTitle)}</h2><ul class=list>${G.values.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul></div></div></div></section>
 <section class=navy><div class=w><h2>${esc(G.visitTitle)}</h2><p>${esc(G.visit)}</p>
@@ -181,7 +181,7 @@ export function trainingPage() {
 <section class=alt><div class=w><div class="split wide"><div><h2>${esc(T.schoolTitle)}</h2>${T.school.map(p => `<p>${esc(p)}</p>`).join('')}</div>
 <div><h2>${esc(T.booksTitle)}</h2><p>${esc(T.books)}</p><div class=btns><a class=btn href="/store">${esc(T.booksButton)}</a></div></div></div></div></section>
 <section id=events><div class=w><div class=split><div><h2>${esc(T.eventsTitle)}</h2><p>${esc(T.events)}</p><div class=btns><a class="btn gold" href="/contact?topic=training">${esc(T.eventsButton)}</a></div></div>
-<div class=gallery><div class=big>${pic('teaching', 'Kevin Ashwe at the Awka Strategic Church Leadership Conference', { w: 700, h: 824 })}</div>${pic('certificate-1', 'A participant receives a certificate from Kevin Ashwe', { w: 700, h: 851 })}${pic('certificate-2', 'A young worker receives a certificate of participation', { w: 700, h: 851 })}</div></div></div></section>
+<div class=gallery>${pic('certificate-1', 'A participant receives a certificate from Kevin Ashwe', { w: 700, h: 851 })}${pic('certificate-2', 'A young worker receives a certificate of participation', { w: 700, h: 851 })}</div></div></div></section>
 <section class=alt id=consulting><div class=w><h2>${esc(T.consultingTitle)}</h2><p class=lead>${esc(T.consultingLead)}</p>
 <div class="cards four">${T.consulting.map(([t, d]) => `<div class=card><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div>
 <div class=btns><a class=btn href="/contact?topic=consulting">${esc(T.consultingButton)}</a></div></div></section>
