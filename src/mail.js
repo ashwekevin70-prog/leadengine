@@ -2,19 +2,21 @@ import { SESv2Client, SendEmailCommand, GetAccountCommand } from '@aws-sdk/clien
 import crypto from 'node:crypto';
 import { esc, toHtml, merge, toText } from './util.js';
 import { resendConfigured, resendSend } from './resend.js';
+import { brevoConfigured, brevoSend } from './brevo.js';
 export { esc, toHtml, merge };
 // The manual's name appears in subjects and emails; never let a missing setting show as "undefined".
 process.env.LEAD_MAGNET_NAME ||= '23 Signs Your Church Structure or System Is Broken';
 const ses = new SESv2Client({ region: process.env.AWS_REGION });
 const sesKeys = (e = process.env) => !!(e.AWS_REGION && e.AWS_ACCESS_KEY_ID && e.AWS_SECRET_ACCESS_KEY && e.FROM);
-// Which service sends the emails: Amazon SES or Resend. EMAIL_PROVIDER in .env decides; without it, whichever has keys (Amazon first).
+// Which service sends the emails: Amazon SES, Resend or Brevo. EMAIL_PROVIDER in .env decides; without it, whichever has keys (Amazon, then Resend, then Brevo).
 export function provider(e = process.env) {
   const p = String(e.EMAIL_PROVIDER || '').trim().toLowerCase();
   if (p === 'ses') return sesKeys(e) ? 'ses' : '';
   if (p === 'resend') return resendConfigured(e) ? 'resend' : '';
-  return sesKeys(e) ? 'ses' : resendConfigured(e) ? 'resend' : '';
+  if (p === 'brevo') return brevoConfigured(e) ? 'brevo' : '';
+  return sesKeys(e) ? 'ses' : resendConfigured(e) ? 'resend' : brevoConfigured(e) ? 'brevo' : '';
 }
-// False until email is set up in .env (Amazon SES or Resend). Until then nothing is sent: emails wait in the queue instead of failing.
+// False until email is set up in .env (Amazon SES, Resend or Brevo). Until then nothing is sent: emails wait in the queue instead of failing.
 // (The old name is kept because many parts of the app use it.)
 export const sesConfigured = (e = process.env) => !!provider(e);
 export const emailConfigured = sesConfigured;
@@ -22,6 +24,7 @@ const q = async (...a) => (await import('./db.js')).q(...a); // loaded on first 
 // One place that hands an email to whichever service is in use.
 async function deliver({ to, subject, html, text, replyTo, headers = {} }) {
   if (provider() === 'resend') return resendSend({ from: process.env.FROM, to, replyTo, subject, html, text, headers });
+  if (provider() === 'brevo') return brevoSend({ from: process.env.FROM, to, replyTo, subject, html, text, headers });
   return ses.send(new SendEmailCommand({
     FromEmailAddress: process.env.FROM, ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Destination: { ToAddresses: [to] },
     ...(Object.keys(headers).length && process.env.SES_CONFIG_SET ? { ConfigurationSetName: process.env.SES_CONFIG_SET } : {}),
@@ -32,6 +35,12 @@ export const SITE = process.env.SITE_URL;
 let qc = { t: 0, v: null };
 export async function getQuota() { // real sending limits, cached for 60s
   if (Date.now() - qc.t < 60000) return qc.v;
+  if (provider() === 'brevo') { // Brevo: no limit of our own unless BREVO_DAILY_LIMIT is set; if Brevo says no, the email simply tries again later.
+    try { const { rows: [r] } = await q(`SELECT count(*) n FROM email_queue WHERE status='sent' AND sent_at > now() - interval '1 day'`);
+      qc = { t: Date.now(), v: { max: +process.env.BREVO_DAILY_LIMIT || Infinity, sent: +r.n, rate: +process.env.BREVO_RATE || 5, brevo: true } }; }
+    catch { qc = { t: Date.now(), v: null }; }
+    return qc.v;
+  }
   if (provider() === 'resend') { // Resend does not report a quota. No limit of our own unless RESEND_DAILY_LIMIT is set; if Resend says no, the email simply tries again later.
     try { const { rows: [r] } = await q(`SELECT count(*) n FROM email_queue WHERE status='sent' AND sent_at > now() - interval '1 day'`);
       qc = { t: Date.now(), v: { max: +process.env.RESEND_DAILY_LIMIT || Infinity, sent: +r.n, rate: +process.env.RESEND_RATE || 2, resend: true } }; }

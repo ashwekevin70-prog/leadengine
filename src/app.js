@@ -9,6 +9,7 @@ import { shareBox, findSharer, rewardSharer, loadReward, reward, giftFile, GIFT_
 import { makeScorecard } from './scorecard.js';
 import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
+import { verifyBrevoWebhook, brevoSuppressions } from './brevo.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
 import { tidyName, firstName, TYPOS, DISPOSABLE, clientIp, sameOrigin, isUuid, safeEqual, secretProblems, makeLimiter } from './util.js';
 import { readPurchase } from './purchase.js';
@@ -252,6 +253,14 @@ app.post('/webhook/resend', express.raw({ type: '*/*', limit: '1mb' }), async (r
   res.sendStatus(200);
 });
 
+// Brevo bounces and complaints (Brevo > Transactional > Settings > Webhook, events Hard bounce, Invalid email and Marked as spam).
+// The webhook URL is https://join.kevinashwe.com/webhook/brevo?key= followed by BREVO_WEBHOOK_SECRET from .env.
+app.post('/webhook/brevo', express.json({ type: '*/*', limit: '1mb' }), async (req, res) => {
+  if (!verifyBrevoWebhook({ key: req.query.key, authorization: req.get('authorization') }, E.BREVO_WEBHOOK_SECRET)) return res.sendStatus(403);
+  for (const { email, why } of brevoSuppressions(req.body)) await q(`UPDATE subscribers SET status='suppressed', suppressed_reason=$2, suppressed_at=now() WHERE lower(email)=$1 AND status<>'suppressed'`, [email, why]);
+  res.sendStatus(200);
+});
+
 // Admin login. After 10 wrong passwords from one address in 15 minutes, that address must wait (stops password guessing).
 const adminFails = new Map(); setInterval(() => adminFails.clear(), 900e3);
 const admin = (req, res, next) => { const ip = clientIp(req), fails = adminFails.get(ip) || 0;
@@ -264,10 +273,11 @@ app.get('/admin', admin, async (_, r) => {
   const br = await breakerState(), rm = await reminderStats(), warn = [];
   if (br.paused) warn.push(`<b>Sending is PAUSED by the circuit breaker.</b> Since ${esc(new Date(br.since).toLocaleString('en-GB'))}: ${br.sent} sent, ${br.b} bounces, ${br.c} complaints (limits: 2% bounces, 0.05% complaints). Fix the cause first (usually a bad imported list), then resume. Resuming starts the count again from now.<form method=post action=/admin/breaker/resume onsubmit="return confirm('Resume sending? Only do this after fixing the cause of the bounces or complaints.')"><button style="background:#a33;margin-top:8px">Resume sending</button></form>`);
   const { rows: [dl] } = await q(`SELECT count(*) FILTER (WHERE confirmed_at > now()-interval '30 days') conf, count(*) FILTER (WHERE confirmed_at > now()-interval '30 days' AND downloaded_at IS NOT NULL) dl FROM subscribers`);
-  const quota = await getQuota(), via = provider(), sesReady = via === 'resend' || !!quota || !!SNS_TOPICS.length; // before email is set up, one plain note instead of technical warnings
+  const quota = await getQuota(), via = provider(), sesReady = via === 'resend' || via === 'brevo' || !!quota || !!SNS_TOPICS.length; // before email is set up, one plain note instead of technical warnings
   const bk = backupStatus(); if (bk.visible && !bk.ok) warn.push(`<b>Backups need attention.</b> ${esc(backupText(bk))} See <a href=/admin/backups>Backups</a>.`);
-  if (!sesReady) warn.unshift('<b>Email sending is not connected yet.</b> It starts once Amazon (AWS) or Resend is set up. Until then nothing is sent, and new signups wait safely in the queue.');
+  if (!sesReady) warn.unshift('<b>Email sending is not connected yet.</b> It starts once Amazon (AWS), Resend or Brevo is set up. Until then nothing is sent, and new signups wait safely in the queue.');
   else if (via === 'resend') { if (!E.RESEND_WEBHOOK_SECRET) warn.push('<b>Resend bounce alerts are not connected.</b> Add the webhook in Resend and put its signing secret in RESEND_WEBHOOK_SECRET in .env, so bounced addresses stop getting emails.'); }
+  else if (via === 'brevo') { if (!E.BREVO_WEBHOOK_SECRET) warn.push('<b>Brevo bounce alerts are not connected.</b> Put a long random BREVO_WEBHOOK_SECRET in .env and add the webhook in Brevo, so bounced addresses stop getting emails.'); }
   else if (!SNS_TOPICS.length) warn.push('<b>SNS_TOPIC_ARN is not set.</b> Put your bounce topic ARN in .env so bounce messages from other Amazon accounts are refused.');
   const { rows: [cl] } = await q(`SELECT count(*) clicks, count(DISTINCT subscriber_id) people FROM clicks WHERE at>now()-interval '7 days'`); const { rows } = await q(`SELECT status, count(*) FROM subscribers GROUP BY 1`), { rows: [qq] } = await q(`SELECT count(*) FILTER (WHERE status='queued') queued, count(*) FILTER (WHERE status='sent') sent, count(*) FILTER (WHERE status='failed') failed FROM email_queue`);
   r.send(page(`${NAV}<h2>Dashboard</h2><p style="font:12px Arial;color:#667">Version ${esc(E.APP_VERSION || 'unknown')}. Updates install by themselves within about 5 minutes.</p>${warn.map(w => `<div style="background:#fff3f3;border:1px solid #e0b4b4;padding:12px;border-radius:8px;margin:10px 0;font:14px Arial">${w}</div>`).join('')}<pre style="white-space:pre-wrap;word-break:break-word">${rows.map(x => x.status + ': ' + x.count).join('\n')}\n\nQueued: ${qq.queued}  Sent: ${qq.sent}  Failed: ${qq.failed}\nClicks (7 days): ${cl.clicks} from ${cl.people} people\nDownloaded the manual (confirmed in the last 30 days): ${dl.dl} of ${dl.conf}${+dl.conf ? ' (' + Math.round(100 * dl.dl / dl.conf) + '%)' : ''}\nConfirmation reminders (30 days): ${rm.reminded} sent, ${rm.confirmed_after} confirmed after it${rm.reminded ? ' (' + Math.round(100 * rm.confirmed_after / rm.reminded) + '%)' : ''}\n\n${via === 'resend' ? 'Sending with: Resend. ' + (quota ? quota.sent + ' sent in 24h' + (quota.max === Infinity ? '' : ' of ' + quota.max + ' allowed (RESEND_DAILY_LIMIT)') : '') : 'SES: ' + (quota ? quota.sent + ' sent in 24h of ' + quota.max + ' allowed, max ' + quota.rate + ' per second' : (sesReady ? 'quota unavailable (add ses:GetAccount permission)' : 'not connected yet'))}</pre>
@@ -343,7 +353,7 @@ app.get('/admin/sequence', admin, async (req, r) => {
 <p style="font:14px Arial;margin:0 0 10px;background:#e6f2e6;padding:8px;border-radius:6px">Confirmation and welcome emails always go out straight away and first in line, so no new lead waits. They do not count against these numbers.</p>
 <p style="font:15px Arial;margin:12px 0 4px"><b>1. Follow-ups and newsletters</b> (sent in the last 24 hours: <b>${im.allToday}</b>)</p>
 ${radio('all', 'all', IM.all, 100)}
-<p style="font:13px Arial;color:#667;margin:4px 0 12px">Your email service also has its own limit (Resend free plan: 100 a day). The lower number always wins.</p>
+<p style="font:13px Arial;color:#667;margin:4px 0 12px">Your email service also has its own limit (Resend free plan: 100 a day, Brevo free plan: 300 a day). The lower number always wins.</p>
 <p style="font:15px Arial;margin:16px 0 4px"><b>2. Your imported contacts</b> (people you uploaded)</p>
 <p style="font:14px Arial;margin:0 0 8px">Waiting: <b>${im.waiting}</b> emails for <b>${im.people}</b> people. Sent in the last 24 hours: <b>${im.today}</b>. Now: <b>${IM.on ? 'ON, ' + (IM.daily === Infinity ? 'all' : 'up to ' + IM.daily + ' a day') : 'OFF (they get nothing)'}</b>.</p>
 <div class=c><input type=checkbox name=on value=1 ${IM.on ? 'checked' : ''} style="width:auto"><span>Send to imported contacts</span></div>
