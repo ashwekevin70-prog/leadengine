@@ -14,95 +14,169 @@ export const SITE_PAGES = ['/about', '/church', '/training', '/contact', '/store
 // Paths that belong on the main address (the store and what it needs).
 const KEEP = /^\/(blog(\/|$)|llms\.txt$|[a-f0-9]{32}\.txt$|store(\/|$)|store-assets\/|thank-?you\/?$|static\/|media\/covers\/|site\/|robots\.txt$|sitemap\.xml$|favicon\.ico$|health$|webhook\/)/;
 
-const CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
-body{margin:0;background:#f6f3ec;color:#1b2430;font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-a{color:#1a3a5c;text-underline-offset:3px}
-h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.2;margin:0;color:#14283f}
-h1{font-size:32px}h2{font-size:26px;margin-bottom:14px}h3{font-size:19px;margin-bottom:6px}
-p{margin:0 0 14px}
+const FONTS = `@font-face{font-family:Spectral;font-style:normal;font-weight:500;font-display:swap;src:url(/site/fonts/spectral-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Spectral;font-style:normal;font-weight:600;font-display:swap;src:url(/site/fonts/spectral-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Spectral;font-style:italic;font-weight:400;font-display:swap;src:url(/site/fonts/spectral-latin-400-italic.woff2) format("woff2")}`;
+
+// Design: ink and antique gold on white and cool stone. Spectral (a book face) for headings, the phone's own sans for reading.
+// The one bold element is the arch: the shape of a Church window, used for the portrait on Home and About, and as the mark on the Church page.
+const CSS = `${FONTS}
+:root{--ink:#0f1e33;--royal:#1f3e6e;--gold:#b8912a;--gold-lt:#e2c46a;--stone:#eceef1;--line:#d6dbe2;--text:#1c2633;--muted:#55606e;--serif:Spectral,Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--text);font:17px/1.65 var(--sans)}
+a{color:var(--royal);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--ink)}
+h1,h2,h3{font-family:var(--serif);font-weight:500;color:var(--ink);margin:0;letter-spacing:-.01em}
+h1{font-size:38px;line-height:1.08}
+h2{font-size:30px;line-height:1.15;margin-bottom:18px}
+h3{font-size:22px;line-height:1.25;margin-bottom:8px;font-weight:600}
+p{margin:0 0 16px}
 img{max-width:100%;height:auto;display:block}
-.w{max-width:1080px;margin:0 auto;padding:0 18px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.w{max-width:1120px;margin:0 auto;padding:0 20px}
+.measure{max-width:64ch}
 .skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;background:#fff;padding:8px 12px;z-index:9}
-header{background:#14283f;color:#fff;position:sticky;top:0;z-index:5}
-header .w{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
-.brand{color:#fff;text-decoration:none;font:700 19px Georgia,serif;letter-spacing:.01em;white-space:nowrap}
-.brand span{color:#ffcf33}
-nav ul{list-style:none;margin:0;padding:0;display:flex;gap:4px;flex-wrap:wrap}
-nav a{color:#e9eef4;text-decoration:none;font:600 15px Arial,sans-serif;padding:10px 10px;border-radius:6px;display:block}
-nav a:hover,nav a[aria-current]{color:#fff;background:rgba(255,255,255,.1)}
-nav a[aria-current]{box-shadow:inset 0 -3px 0 #ffcf33}
-details.menu{display:none}
-@media (max-width:820px){nav.full{display:none}details.menu{display:block;position:relative}
- details.menu summary{list-style:none;cursor:pointer;color:#fff;font:600 15px Arial,sans-serif;padding:10px 14px;border:1px solid rgba(255,255,255,.35);border-radius:8px;min-height:44px;display:flex;align-items:center}
- details.menu summary::-webkit-details-marker{display:none}
- details.menu ul{position:absolute;right:0;top:52px;background:#14283f;border-radius:10px;padding:8px;min-width:220px;display:block;box-shadow:0 12px 30px rgba(0,0,0,.3)}
- details.menu a{padding:12px 14px;font-size:16px}}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 22px;border-radius:8px;background:#1a3a5c;color:#fff;text-decoration:none;font:700 16px Arial,sans-serif;border:0;cursor:pointer}
-.btn:hover{background:#14283f}
-.btn.gold{background:#ffcf33;color:#14283f}.btn.gold:hover{background:#f2c02a}
-.btn.line{background:transparent;color:#1a3a5c;box-shadow:inset 0 0 0 2px #1a3a5c}
-.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.eyebrow{display:inline-block;font:700 12px/1 Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#1a3a5c;border-bottom:3px solid #ffcf33;padding-bottom:5px;margin-bottom:14px}
-.lead{font-size:19px;color:#2a3f57;max-width:60ch}
-section{padding:44px 0}
-section.alt{background:#fff}
-section.navy{background:#14283f;color:#e9eef4}section.navy h2,section.navy h3{color:#fff}section.navy .card h3{color:#14283f}section.navy a:not(.btn){color:#ffcf33}
-.hero{padding:36px 0 40px}
-.hero .w{display:grid;gap:26px;align-items:center}
-@media (min-width:820px){.hero .w{grid-template-columns:1.25fr 1fr}h1{font-size:42px}}
-.portrait{border-radius:14px;overflow:hidden;box-shadow:0 2px 4px rgba(20,40,63,.1),0 18px 40px rgba(20,40,63,.22);border-bottom:8px solid #ffcf33;max-width:440px;justify-self:center;width:100%}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:26px}
-@media (min-width:820px){.stats{grid-template-columns:repeat(4,1fr)}}
-.stat{background:#fff;border-radius:10px;padding:14px;border-top:4px solid #1a3a5c}
-.stat b{display:block;font:700 22px Georgia,serif;color:#14283f}.stat span{font-size:14px;color:#4a5a6c}
-.cards{display:grid;gap:16px}
-@media (min-width:700px){.cards{grid-template-columns:repeat(2,1fr)}}
-@media (min-width:1000px){.cards.four{grid-template-columns:repeat(4,1fr)}}
-.card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 2px rgba(20,40,63,.08),0 6px 18px rgba(20,40,63,.08);display:flex;flex-direction:column}
-section.alt .card{background:#f6f3ec;box-shadow:none}
-.card p{color:#2a3f57;font-size:16px;flex:1}
-.card a.more{font:700 15px Arial,sans-serif;text-decoration:none}.card a.more:after{content:" \\2192"}
-.split{display:grid;gap:26px;align-items:start}
-@media (min-width:820px){.split{grid-template-columns:1fr 1fr}.split.wide{grid-template-columns:1.4fr 1fr}}
-.photo{border-radius:12px;overflow:hidden;box-shadow:0 10px 28px rgba(20,40,63,.18)}
-.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.gallery .big{grid-column:1/-1}
-.gallery img{border-radius:10px;width:100%;height:100%;object-fit:cover}
-.list{list-style:none;margin:0;padding:0}
-.list li{padding:12px 0;border-bottom:1px solid #e4ddcf}.list li:last-child{border:0}
-.list b{display:block;color:#14283f}.list span{color:#4a5a6c;font-size:15px}
-.ticks{list-style:none;margin:0;padding:0;columns:2;column-gap:24px}
-.ticks li{padding-left:24px;position:relative;margin-bottom:8px;break-inside:avoid;font-size:16px}
-.ticks li:before{content:"";position:absolute;left:2px;top:9px;width:10px;height:10px;border-radius:50%;background:#ffcf33;box-shadow:0 0 0 2px #1a3a5c}
-@media (max-width:520px){.ticks{columns:1}}
-blockquote{margin:0;font:italic 600 24px/1.35 Georgia,serif;color:#fff;max-width:30ch}
-blockquote:before{content:"\\201C";color:#ffcf33;font-size:60px;line-height:0;vertical-align:-24px;margin-right:4px}
-.book{display:grid;gap:20px;align-items:center}
-@media (min-width:700px){.book{grid-template-columns:200px 1fr}}
-.book img{border-radius:6px;box-shadow:0 10px 28px rgba(0,0,0,.35);max-width:200px}
-.track h3{font-size:17px}.track ul{margin:6px 0 0;padding-left:20px;font-size:15px;color:#2a3f57}
-form.contact{background:#fff;border-radius:12px;padding:22px;box-shadow:0 1px 2px rgba(20,40,63,.08),0 8px 24px rgba(20,40,63,.1);border-top:8px solid #ffcf33}
-label{display:block;font:700 15px Arial,sans-serif;margin:0 0 6px;color:#14283f}
-label small{font-weight:400;color:#66727f}
-input,select,textarea{width:100%;padding:13px;margin:0 0 14px;border:1px solid #b9c3ce;border-radius:8px;font:16px Arial,sans-serif;background:#fff;color:#1b2430}
-input:focus,select:focus,textarea:focus,.btn:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ffcf33;outline-offset:2px}
-textarea{min-height:140px;resize:vertical}
+
+/* header */
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);backdrop-filter:saturate(1.4) blur(6px)}
+.top .w{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px}
+.mark{font:600 22px/1 var(--serif);color:var(--ink);text-decoration:none;letter-spacing:-.01em;white-space:nowrap}
+.mark:hover{color:var(--ink)}
+.nav ul{list-style:none;margin:0;padding:0;display:flex;gap:2px}
+.nav a{display:block;padding:10px 11px;color:var(--muted);text-decoration:none;font:500 15px var(--sans)}
+.nav a:hover{color:var(--ink)}
+.nav a[aria-current]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--gold)}
+.menu{display:none}
+@media (max-width:900px){.nav.full{display:none}.menu{display:block;position:relative}
+ .menu summary{list-style:none;cursor:pointer;font:600 15px var(--sans);color:var(--ink);padding:10px 16px;border:1px solid var(--line);border-radius:4px;min-height:44px;display:flex;align-items:center}
+ .menu summary::-webkit-details-marker{display:none}
+ .menu[open] summary{border-color:var(--ink)}
+ .menu ul{position:absolute;right:0;top:54px;display:block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px;min-width:230px;box-shadow:0 18px 40px rgba(15,30,51,.16)}
+ .menu a{padding:12px 14px;font-size:16px;color:var(--ink)}}
+
+/* buttons and links */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:12px 24px;border-radius:4px;background:var(--ink);color:#fff;text-decoration:none;font:600 16px var(--sans);border:0;cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--royal);color:#fff}
+.btn.gold{background:var(--gold-lt);color:var(--ink)}.btn.gold:hover{background:#d8b650;color:var(--ink)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}.btn.ghost:hover{background:var(--ink);color:#fff}
+.on-ink .btn.ghost{color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}.on-ink .btn.ghost:hover{background:#fff;color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.go{font:600 16px var(--sans);color:var(--ink);text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:5px}
+.go:hover{color:var(--royal)}
+
+/* sections */
+.sec{padding:64px 0}
+.sec.stone{background:var(--stone)}
+.on-ink{background:var(--ink);color:#d9dfe8}.on-ink h2,.on-ink h3{color:#fff}.on-ink a:not(.btn){color:var(--gold-lt)}
+.rule{width:56px;height:2px;background:var(--gold);border:0;margin:0 0 22px}
+.lead{font-size:19px;line-height:1.6;color:#3a4656;max-width:58ch}
+@media (min-width:900px){.sec{padding:96px 0}h1{font-size:58px}h2{font-size:38px}}
+
+/* hero with the arch */
+.hero{padding:44px 0 56px}
+.hero .w{display:grid;gap:40px;align-items:center}
+@media (min-width:900px){.hero{padding:72px 0 96px}.hero .w{grid-template-columns:1.15fr .85fr;gap:64px}}
+.hero h1{max-width:15ch}
+.hero .lead{margin-top:20px}
+.arch{position:relative;max-width:420px;width:88%;justify-self:center;margin:0 18px 18px 0}
+.arch:before{content:"";position:absolute;inset:18px -18px -18px 18px;border:1.5px solid var(--gold);border-radius:50% 50% 0 0/36% 36% 0 0}
+.arch .frame{position:relative;border-radius:50% 50% 0 0/36% 36% 0 0;overflow:hidden;aspect-ratio:4/5;background:var(--stone)}
+.arch img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}
+@media (prefers-reduced-motion:no-preference){
+ .arch .frame{animation:rise 1.1s cubic-bezier(.2,.7,.2,1) both}
+ .arch:before{animation:line 1.4s .35s cubic-bezier(.2,.7,.2,1) both}
+ @keyframes rise{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
+ @keyframes line{from{opacity:0;transform:translate(-10px,-10px)}to{opacity:1;transform:none}}}
+
+/* a line of record */
+.record{font:italic 400 22px/1.5 var(--serif);color:var(--ink);max-width:44ch;margin:0 auto;text-align:center}
+@media (min-width:900px){.record{font-size:28px}}
+
+/* ledger: hairline-ruled items, not cards */
+.ledger{display:grid;gap:0 56px}
+@media (min-width:760px){.ledger{grid-template-columns:1fr 1fr}}
+.ledger>div{border-top:1px solid var(--line);padding:26px 0 30px}
+.ledger p{color:var(--muted);margin-bottom:14px}
+.steps{counter-reset:s}
+.steps>div h3:before{counter-increment:s;content:counter(s) ". ";color:var(--gold)}
+
+/* free book */
+.book{display:grid;gap:36px;align-items:center}
+@media (min-width:760px){.book{grid-template-columns:240px 1fr;gap:64px}}
+.book img{max-width:220px;border-radius:3px;transform:rotate(-3deg);box-shadow:0 2px 4px rgba(0,0,0,.3),0 26px 50px rgba(0,0,0,.45)}
+.book p{max-width:52ch;font-size:18px}
+
+/* lists */
+.diamonds{list-style:none;margin:0;padding:0}
+.diamonds li{position:relative;padding:12px 0 12px 26px;border-bottom:1px solid var(--line)}
+.diamonds li:last-child{border-bottom:0}
+.diamonds li:before{content:"";position:absolute;left:3px;top:21px;width:8px;height:8px;background:var(--gold);transform:rotate(45deg)}
+.facts{list-style:none;margin:0;padding:0}
+.facts li{display:grid;gap:2px;padding:16px 0;border-bottom:1px solid var(--line)}
+.facts li:first-child{border-top:1px solid var(--line)}
+.facts b{font:600 15px var(--sans);color:var(--ink)}.facts span{color:var(--muted)}
+.on-ink .facts li{border-color:rgba(255,255,255,.16)}.on-ink .facts b{color:#fff}.on-ink .facts span{color:#c3ccd8}
+
+.split{display:grid;gap:40px;align-items:start}
+@media (min-width:900px){.split{grid-template-columns:1fr 1fr;gap:72px}.split.wide{grid-template-columns:1.35fr 1fr}.split.mid{align-items:center}}
+
+/* quote */
+.quote{margin:0 auto;border-left:2px solid var(--gold);padding:4px 0 4px 26px;max-width:860px}
+.quote p{max-width:26ch}
+.quote p{font:italic 400 30px/1.3 var(--serif);color:var(--ink);margin:0 0 14px}
+.quote cite{font:600 15px var(--sans);font-style:normal;color:var(--muted)}
+@media (min-width:900px){.quote p{font-size:40px}}
+
+/* photos */
+.photo img{width:100%;border-radius:2px}
+.photo.framed{position:relative;margin:0 16px 16px 0}
+.photo.framed:before{content:"";position:absolute;inset:16px -16px -16px 16px;border:1.5px solid var(--gold)}
+.photo.framed img{position:relative}
+figure{margin:0}figcaption{font-size:14px;color:var(--muted);margin-top:28px}
+
+/* page heads (inner pages) */
+.head{padding:52px 0 8px}
+@media (min-width:900px){.head{padding:88px 0 16px}}
+.head h1{max-width:18ch}
+.head .lead{margin-top:18px}
+.glyph{width:64px;height:80px;margin-bottom:24px;display:block}
+
+/* academy tracks */
+.tracks{display:grid;gap:0 48px}
+@media (min-width:900px){.tracks{grid-template-columns:repeat(3,1fr)}}
+.tracks>div{border-top:1px solid rgba(255,255,255,.2);padding:22px 0}
+.tracks ul{margin:6px 0 0;padding-left:18px;color:#c3ccd8}.tracks li{margin-bottom:6px}
+
+/* contact */
+form.contact{display:grid;gap:4px}
+label{font:600 15px var(--sans);color:var(--ink);margin-top:10px}
+label small{font-weight:400;color:var(--muted)}
+input,select,textarea{width:100%;padding:13px 14px;border:1px solid #b9c2cd;border-radius:4px;font:16px var(--sans);background:#fff;color:var(--text);margin-top:6px}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:2px solid var(--gold-lt);outline-offset:1px}
+textarea{min-height:150px;resize:vertical}
+form.contact .btn{margin-top:18px;width:100%}
 .hp{position:absolute;left:-9999px}
-.err{background:#fdecea;color:#8a1f12;border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:15px}
-.ok{background:#e8f4ec;color:#1d5c34;border-radius:12px;padding:20px;font-size:17px}
-.ways a{font-weight:700}
-footer{background:#0f1f33;color:#b9c6d4;padding:34px 0 24px;font-size:15px}
-footer .w{display:grid;gap:20px}
-@media (min-width:820px){footer .w{grid-template-columns:1.3fr 1fr 1fr}}
-footer h3{color:#fff;font-size:16px;font-family:Arial,sans-serif;margin-bottom:10px}
-footer a{color:#e9eef4}footer ul{list-style:none;padding:0;margin:0}footer li{margin-bottom:6px}
-footer .fine{grid-column:1/-1;border-top:1px solid #24384f;padding-top:16px;font-size:13px}`;
+.err{background:#fbeceb;color:#8a1f12;border-left:3px solid #8a1f12;padding:12px 14px;font-size:15px;margin-bottom:6px}
+.ok{border-left:3px solid var(--gold);padding:8px 0 8px 20px;font:italic 400 22px/1.45 var(--serif);color:var(--ink)}
+
+/* footer */
+.foot{background:var(--ink);color:#b8c3d1;padding:56px 0 28px;font-size:15px}
+.foot .w{display:grid;gap:32px}
+@media (min-width:900px){.foot .w{grid-template-columns:1.4fr 1fr 1fr}}
+.foot .mark{color:#fff;font-size:24px;display:inline-block;margin-bottom:12px}
+.foot h3{font:600 14px var(--sans);color:#fff;margin-bottom:12px}
+.foot ul{list-style:none;margin:0;padding:0}.foot li{margin-bottom:8px}
+.foot a{color:#e3e8ef;text-decoration:none}.foot a:hover{color:var(--gold-lt);text-decoration:underline}
+.foot .fine{grid-column:1/-1;border-top:1px solid #24384f;padding-top:20px;font-size:13px;color:#8796a8}`;
 
 const pic = (name, alt, { w, h, eager = false } = {}) => `<picture><source srcset="/site/${name}.webp" type="image/webp"><img src="/site/${name}.jpg" alt="${esc(alt)}" width="${w}" height="${h}"${eager ? ' fetchpriority=high' : ' loading=lazy'} decoding=async></picture>`;
+const arch = (name, alt, w, h) => `<div class=arch><div class=frame>${pic(name, alt, { w, h, eager: true })}</div></div>`;
+// The arch as a small mark (Church page), drawn in gold.
+const GLYPH = `<svg class=glyph viewBox="0 0 64 80" aria-hidden=true><path d="M4 79V32a28 28 0 0 1 56 0v47" fill=none stroke="#b8912a" stroke-width="2"/><path d="M16 79V36a16 16 0 0 1 32 0v43" fill=none stroke="#b8912a" stroke-width="1.2" opacity=".6"/></svg>`;
 const NAV = [['/', 'Home'], ['/about', 'About'], ['/church', 'Our Church'], ['/training', 'Training'], ['/blog', 'Blog'], ['/store', 'Resources'], ['/contact', 'Contact']];
 const navList = cur => `<ul>${NAV.map(([h, t]) => `<li><a href="${h}"${h === cur ? ' aria-current=page' : ''}>${t}</a></li>`).join('')}</ul>`;
 const freeBook = () => String(E.SITE_URL || 'https://join.kevinashwe.com').replace(/\/+$/, '');
+const tel = p => p.replace(/\s/g, '');
 
 const ld = (path) => {
   const base = MAIN() || 'https://kevinashwe.com';
@@ -113,22 +187,23 @@ const ld = (path) => {
     address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressCountry: 'NG' }, email: C.email, telephone: C.phones[0] };
   const church = { '@type': 'Church', '@id': base + '/#church', name: 'Gracedale Church', url: base + '/church',
     address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressRegion: 'FCT', addressCountry: 'NG' } };
-  return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [person, school, church, { '@type': 'WebPage', url: base + (path === '/' ? '/' : path), name: '' }] }).replace(/</g, '\\u003c')}</script>`;
+  return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [person, school, church] }).replace(/</g, '\\u003c')}</script>`;
 };
 
 export function layout({ path, title, description, body, image = 'kevin-suit' }) {
   const base = MAIN() || 'https://kevinashwe.com', url = base + (path === '/' ? '/' : path);
   return `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name=description content="${esc(description)}"><link rel=canonical href="${esc(url)}">
+<link rel=preload href="/site/fonts/spectral-latin-500-normal.woff2" as=font type="font/woff2" crossorigin>
 <meta property="og:type" content=website><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(base)}/site/${image}.jpg"><meta name="twitter:card" content=summary_large_image>
-<meta name=theme-color content="#14283f"><link rel=icon href="/static/icon.png"><link rel=apple-touch-icon href="/static/apple-touch-icon.png">
+<meta name=theme-color content="#0f1e33"><link rel=icon href="/static/icon.png"><link rel=apple-touch-icon href="/static/apple-touch-icon.png">
 <style>${CSS}</style>${ld(path)}</head><body><a class=skip href="#main">Skip to content</a>
-<header><div class=w><a class=brand href="/">Kevin <span>Ashwe</span></a><nav class=full aria-label=Main>${navList(path)}</nav>
-<details class=menu><summary aria-label="Open menu">Menu</summary><nav aria-label=Main>${navList(path)}</nav></details></div></header>
+<header class=top><div class=w><a class=mark href="/">Kevin Ashwe</a><nav class="nav full" aria-label=Main>${navList(path)}</nav>
+<details class=menu><summary>Menu</summary><nav class=nav aria-label=Main>${navList(path)}</nav></details></div></header>
 <main id=main>${body}</main>
-<footer><div class=w><div><h3>Kevin Ashwe</h3><p>${esc(C.tagline)} Senior Pastor of Gracedale Church and founder of The School of the Local Church, Wuse, Abuja, Nigeria.</p></div>
-<div><h3>Visit</h3><ul><li><a href="/about">About</a></li><li><a href="/church">Gracedale Church</a></li><li><a href="/training">Training and consulting</a></li><li><a href="/blog">Blog</a></li><li><a href="/store">Books and resources</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
-<div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${p.replace(/\s/g, '')}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
+<footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe</a><p>${esc(C.tagline)} Senior Pastor of Gracedale Church and founder of The School of the Local Church, Wuse, Abuja, Nigeria.</p></div>
+<div><h3>Explore</h3><ul><li><a href="/about">About</a></li><li><a href="/church">Gracedale Church</a></li><li><a href="/training">Training and consulting</a></li><li><a href="/blog">Blog</a></li><li><a href="/store">Books and resources</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
+<div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${tel(p)}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
 <p class=fine>&copy; ${new Date().getFullYear()} The School of the Local Church. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer></body></html>`;
 }
 
@@ -136,63 +211,62 @@ export function layout({ path, title, description, body, image = 'kevin-suit' })
 export function homePage() {
   const H = C.home;
   return layout({ path: '/', title: H.title, description: H.description, body: `
-<section class=hero><div class=w><div><span class=eyebrow>${esc(H.eyebrow)}</span><h1>${esc(H.h1)}</h1><p class=lead style="margin-top:14px">${esc(H.lead)}</p>
-<div class=btns><a class="btn gold" href="${esc(freeBook())}">${esc(H.bookButton)}</a><a class="btn line" href="/contact?topic=training">Invite me to train</a></div>
-<div class=stats>${H.stats.map(([b, s]) => `<div class=stat><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}</div></div>
-<div class=portrait>${pic('kevin-suit', 'Kevin Ashwe', { w: 900, h: 900, eager: true })}</div></div></section>
-<section class=alt><div class=w><h2>${esc(H.helpTitle)}</h2><div class="cards four">${H.help.map(([t, d, href, more]) => `<div class=card><h3>${esc(t)}</h3><p>${esc(d)}</p><a class=more href="${esc(href)}">${esc(more)}</a></div>`).join('')}</div></div></section>
-<section class=navy><div class=w><div class=book><picture><source srcset="/static/cover.webp" type="image/webp"><img src="/static/cover.jpg" alt="Cover of 23 Signs Your Church Structure or System Is Broken" width=400 height=600 loading=lazy></picture>
-<div><span class=eyebrow style="color:#ffcf33">Free</span><h2>${esc(H.bookTitle)}</h2><p>${esc(H.book)}</p><div class=btns><a class="btn gold" href="${esc(freeBook())}">${esc(H.bookButton)}</a></div></div></div></div></section>
-<section><div class=w><div class="split wide"><div><span class=eyebrow>Flagship resource</span><h2>${esc(H.bundleTitle)}</h2><p>${esc(H.bundle)}</p><div class=btns><a class=btn href="/store">${esc(H.bundleButton)}</a></div></div>
-<div class=card><h3>Inside the bundle</h3><ul class=ticks style="columns:1">${H.bundleItems.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div></div></section>
-<section class=navy><div class=w><blockquote>${esc(H.quote)}</blockquote><p style="margin-top:16px">Kevin Ashwe</p></div></section>
-<section class=alt><div class=w><div class=split><div class=photo>${pic('kevin-desk', 'Kevin Ashwe at his desk', { w: 600, h: 600 })}</div>
-<div><span class=eyebrow>About</span><h2>Pastor, trainer and author</h2><p>${esc(C.about.story[0])}</p><p>${esc(C.about.story[4])}</p><div class=btns><a class=btn href="/about">Read my story</a><a class="btn line" href="/church">Gracedale Church</a></div></div></div></div></section>` });
+<section class=hero><div class=w><div><h1>${esc(H.h1)}</h1><p class=lead>${esc(H.lead)}</p>
+<div class=acts><a class=btn href="/contact?topic=training">Invite me to train</a><a class="btn ghost" href="${esc(freeBook())}">${esc(H.bookButton)}</a></div></div>
+${arch('kevin-suit', 'Kevin Ashwe', 900, 900)}</div></section>
+<section class="sec stone"><div class=w><p class=record>${esc(H.record)}</p></div></section>
+<section class=sec><div class=w><h2>${esc(H.helpTitle)}</h2><hr class=rule><div class=ledger>${H.help.map(([t, d, href, more]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p><a class=go href="${esc(href)}">${esc(more)}</a></div>`).join('')}</div></div></section>
+<section class="sec on-ink"><div class=w><div class=book><picture><source srcset="/static/cover.webp" type="image/webp"><img src="/static/cover.jpg" alt="Cover of 23 Signs Your Church Structure or System Is Broken" width=400 height=600 loading=lazy></picture>
+<div><h2>${esc(H.bookTitle)}</h2><p>${esc(H.book)}</p><div class=acts><a class="btn gold" href="${esc(freeBook())}">${esc(H.bookButton)}</a></div></div></div></div></section>
+<section class=sec><div class=w><div class="split wide mid"><div><h2>${esc(H.bundleTitle)}</h2><p class=lead>${esc(H.bundle)}</p><div class=acts><a class=btn href="/store">${esc(H.bundleButton)}</a></div></div>
+<div><h3>Inside the bundle</h3><ul class=diamonds>${H.bundleItems.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div></div></section>
+<section class="sec stone"><div class=w><blockquote class=quote><p>${esc(H.quote)}</p><cite>Kevin Ashwe</cite></blockquote></div></section>
+<section class=sec><div class=w><div class="split mid"><div class="photo framed">${pic('kevin-desk', 'Kevin Ashwe at his desk', { w: 600, h: 600 })}</div>
+<div><h2>Pastor, trainer and author</h2><p>${esc(C.about.story[0])}</p><p>${esc(C.about.story[4])}</p><div class=acts><a class=btn href="/about">Read my story</a><a class="btn ghost" href="/church">Visit Gracedale Church</a></div></div></div></div></section>` });
 }
 
 export function aboutPage() {
   const A = C.about;
   return layout({ path: '/about', title: A.title + ' | Pastor, trainer and author', description: A.description, image: 'kevin-desk', body: `
-<section class=hero><div class=w><div><span class=eyebrow>About</span><h1>${esc(A.h1)}</h1><p class=lead style="margin-top:14px">${esc(A.lead)}</p></div>
-<div class=portrait>${pic('kevin-desk', 'Kevin Ashwe at his desk', { w: 600, h: 600, eager: true })}</div></div></section>
-<section class=alt><div class=w><div class="split wide"><div>${A.story.map(p => `<p>${esc(p)}</p>`).join('')}<div class=btns><a class=btn href="/contact">Contact me</a><a class="btn line" href="/training">Our training mission</a></div></div>
-<div><h2>${esc(A.rolesTitle)}</h2><ul class=list>${A.roles.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul>
-<h2 style="margin-top:26px">${esc(A.eduTitle)}</h2><ul class=list>${A.edu.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul></div></div></div></section>
-<section><div class=w><h2>${esc(A.writeTitle)}</h2><ul class=ticks>${A.write.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class=btns><a class=btn href="/store">See the books and manuals</a></div></div></section>` });
+<section class=hero><div class=w><div><h1>${esc(A.h1)}</h1><p class=lead>${esc(A.lead)}</p></div>${arch('kevin-desk', 'Kevin Ashwe at his desk', 600, 600)}</div></section>
+<section class="sec stone"><div class=w><div class="split wide"><div class=measure>${A.story.map(p => `<p>${esc(p)}</p>`).join('')}<div class=acts><a class=btn href="/contact">Contact me</a><a class="btn ghost" href="/training">Our training mission</a></div></div>
+<div><h2>${esc(A.rolesTitle)}</h2><ul class=facts>${A.roles.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul>
+<h2 style="margin-top:40px">${esc(A.eduTitle)}</h2><ul class=facts>${A.edu.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul></div></div></div></section>
+<section class=sec><div class=w><h2>${esc(A.writeTitle)}</h2><hr class=rule><ul class=diamonds style="max-width:640px">${A.write.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class=acts><a class=btn href="/store">See the books and manuals</a></div></div></section>` });
 }
 
 export function churchPage() {
   const G = C.church;
   return layout({ path: '/church', title: G.title, description: G.description, body: `
-<section class=hero><div class=w><div><span class=eyebrow>Our Church</span><h1>${esc(G.h1)}</h1><p class=lead style="margin-top:14px">${esc(G.lead)}</p>
-<div class=btns><a class="btn gold" href="/contact?topic=church">${esc(G.visitButton)}</a><a class="btn line" href="https://wa.me/${C.whatsapp}">WhatsApp us</a></div></div>
-<div class=card style="border-top:8px solid #ffcf33"><ul class=list>${G.facts.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul></div></div></section>
-<section class=alt><div class=w><div class=split><div>${G.story.map(p => `<p>${esc(p)}</p>`).join('')}</div>
-<div><h2>${esc(G.valuesTitle)}</h2><ul class=list>${G.values.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul></div></div></div></section>
-<section class=navy><div class=w><h2>${esc(G.visitTitle)}</h2><p>${esc(G.visit)}</p>
-<div class=btns><a class="btn gold" href="/contact?topic=church">${esc(G.visitButton)}</a><a class="btn line" style="color:#fff;box-shadow:inset 0 0 0 2px #fff" href="tel:${C.phones[0].replace(/\s/g, '')}">Call ${esc(C.phones[0])}</a></div></div></section>` });
+<section class=head><div class=w>${GLYPH}<h1>${esc(G.h1)}</h1><p class=lead>${esc(G.lead)}</p>
+<div class=acts><a class=btn href="/contact?topic=church">${esc(G.visitButton)}</a><a class="btn ghost" href="https://wa.me/${C.whatsapp}">WhatsApp us</a></div></div></section>
+<section class=sec><div class=w><div class="split wide"><div class=measure>${G.story.map(p => `<p>${esc(p)}</p>`).join('')}</div>
+<ul class=facts>${G.facts.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul></div></div></section>
+<section class="sec stone"><div class=w><h2>${esc(G.valuesTitle)}</h2><hr class=rule><div class=ledger>${G.values.map(([b, s]) => `<div><h3>${esc(b)}</h3><p>${esc(s)}</p></div>`).join('')}</div></div></section>
+<section class="sec on-ink"><div class=w><h2>${esc(G.visitTitle)}</h2><p class=lead style="color:#d9dfe8">${esc(G.visit)}</p>
+<div class=acts><a class="btn gold" href="/contact?topic=church">${esc(G.visitButton)}</a><a class="btn ghost" href="tel:${tel(C.phones[0])}">Call ${esc(C.phones[0])}</a></div></div></section>` });
 }
 
 export function trainingPage() {
   const T = C.training;
   return layout({ path: '/training', title: T.title, description: T.description, image: 'training-group', body: `
-<section class=hero><div class=w><div><span class=eyebrow>Training mission</span><h1>${esc(T.h1)}</h1><p class=lead style="margin-top:14px">${esc(T.lead)}</p>
-<div class=btns><a class="btn gold" href="/contact?topic=training">${esc(T.eventsButton)}</a><a class="btn line" href="#consulting">Consulting</a><a class="btn line" href="#academy">The Academy</a></div></div>
-<div class=photo>${pic('training-group', 'Church workers and leaders with Kevin Ashwe after a training', { w: 1024, h: 768, eager: true })}</div></div></section>
-<section class=alt><div class=w><div class="split wide"><div><h2>${esc(T.schoolTitle)}</h2>${T.school.map(p => `<p>${esc(p)}</p>`).join('')}</div>
-<div><h2>${esc(T.booksTitle)}</h2><p>${esc(T.books)}</p><div class=btns><a class=btn href="/store">${esc(T.booksButton)}</a></div></div></div></div></section>
-<section id=events><div class=w><div><div style="max-width:720px"><h2>${esc(T.eventsTitle)}</h2><p>${esc(T.events)}</p><div class=btns><a class="btn gold" href="/contact?topic=training">${esc(T.eventsButton)}</a></div></div></div></div></section>
-<section class=alt id=consulting><div class=w><h2>${esc(T.consultingTitle)}</h2><p class=lead>${esc(T.consultingLead)}</p>
-<div class="cards four">${T.consulting.map(([t, d]) => `<div class=card><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div>
-<div class=btns><a class=btn href="/contact?topic=consulting">${esc(T.consultingButton)}</a></div></div></section>
-<section class=navy id=academy><div class=w><h2>${esc(T.academyTitle)}</h2><p class=lead style="color:#e9eef4">${esc(T.academy)}</p>
-<div class=cards style="margin-top:18px">${T.tracks.map(([t, list]) => `<div class="card track"><h3>${esc(t)}</h3><ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
-<div class=btns><a class="btn gold" href="${esc(C.academy)}">${esc(T.academyButton)}</a></div></div></section>` });
+<section class=head><div class=w><h1>${esc(T.h1)}</h1><p class=lead>${esc(T.lead)}</p>
+<div class=acts><a class=btn href="/contact?topic=training">${esc(T.eventsButton)}</a></div></div></section>
+<section class=sec style="padding-top:40px"><div class=w><figure><div class="photo framed">${pic('training-group', 'Church workers and leaders with Kevin Ashwe after a training', { w: 1024, h: 768 })}</div><figcaption>Church workers and leaders after a training with Kevin Ashwe.</figcaption></figure></div></section>
+<section class="sec stone"><div class=w><div class="split wide"><div class=measure><h2>${esc(T.schoolTitle)}</h2>${T.school.map(p => `<p>${esc(p)}</p>`).join('')}</div>
+<div><h2>${esc(T.eventsTitle)}</h2><p>${esc(T.events)}</p><a class=go href="/contact?topic=training">${esc(T.eventsButton)}</a></div></div></div></section>
+<section class=sec id=consulting><div class=w><h2>${esc(T.consultingTitle)}</h2><p class=lead>${esc(T.consultingLead)}</p><hr class=rule style="margin-top:26px">
+<div class="ledger steps">${T.consulting.map(([t, d]) => `<div><h3>${esc(t.replace(/^\d+\.\s*/, ''))}</h3><p>${esc(d)}</p></div>`).join('')}</div>
+<div class=acts><a class=btn href="/contact?topic=consulting">${esc(T.consultingButton)}</a></div></div></section>
+<section class="sec on-ink" id=academy><div class=w><h2>${esc(T.academyTitle)}</h2><p class=lead style="color:#d9dfe8">${esc(T.academy)}</p>
+<div class=tracks style="margin-top:32px">${T.tracks.map(([t, list]) => `<div><h3>${esc(t)}</h3><ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
+<div class=acts><a class="btn gold" href="${esc(C.academy)}">${esc(T.academyButton)}</a></div></div></section>
+<section class=sec><div class=w><div class="split mid"><div><h2>${esc(T.booksTitle)}</h2><p class=lead>${esc(T.books)}</p></div><div><a class=btn href="/store">${esc(T.booksButton)}</a></div></div></div></section>` });
 }
 
 export function contactPage({ values = {}, error = '', sent = false } = {}) {
   const K = C.contact, v = k => esc(values[k] || '');
-  const formHtml = sent ? `<div class=ok role=status>${esc(K.thanks)}</div>` : `<form class=contact method=post action="/contact" novalidate>
+  const formHtml = sent ? `<p class=ok role=status>${esc(K.thanks)}</p>` : `<form class=contact method=post action="/contact" novalidate>
 ${error ? `<div class=err role=alert>${esc(error)}</div>` : ''}
 <label for=name>Your name</label><input id=name name=name autocomplete=name required value="${v('name')}">
 <label for=email>Email</label><input id=email name=email type=email autocomplete=email inputmode=email required value="${v('email')}">
@@ -200,16 +274,16 @@ ${error ? `<div class=err role=alert>${esc(error)}</div>` : ''}
 <label for=topic>What is it about?</label><select id=topic name=topic>${K.topics.map(([k, t]) => `<option value="${k}"${values.topic === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
 <label for=message>Your message</label><textarea id=message name=message required>${v('message')}</textarea>
 <div class=hp aria-hidden=true><label for=website>Leave this empty</label><input id=website name=website tabindex=-1 autocomplete=off></div>
-<button class="btn gold" type=submit style="width:100%">Send message</button></form>`;
+<button class=btn type=submit>Send message</button></form>`;
   return layout({ path: '/contact', title: K.title, description: K.description, body: `
-<section class=hero style="padding-bottom:10px"><div class=w style="display:block"><span class=eyebrow>Contact</span><h1>${esc(K.h1)}</h1><p class=lead style="margin-top:14px">${esc(K.lead)}</p></div></section>
-<section style="padding-top:10px"><div class=w><div class="split wide"><div>${formHtml}</div>
-<div class=ways><h2>Other ways to reach us</h2><ul class=list>
+<section class=head><div class=w><h1>${esc(K.h1)}</h1><p class=lead>${esc(K.lead)}</p></div></section>
+<section class=sec style="padding-top:40px"><div class=w><div class="split wide"><div>${formHtml}</div>
+<div><h2>Other ways to reach us</h2><ul class=facts>
 <li><b>Email</b><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>
-<li><b>Phone</b>${C.phones.map(p => `<a href="tel:${p.replace(/\s/g, '')}">${esc(p)}</a>`).join('<br>')}</li>
+<li><b>Phone</b><span>${C.phones.map(p => `<a href="tel:${tel(p)}">${esc(p)}</a>`).join('<br>')}</span></li>
 <li><b>WhatsApp</b><a href="https://wa.me/${C.whatsapp}">Message us on WhatsApp</a></li>
 <li><b>Location</b><span>Wuse, Abuja, Nigeria</span></li>
-<li><b>Follow</b>${C.social.map(([n, u]) => `<a href="${esc(u)}" rel="me noopener">${esc(n)}</a>`).join(' &middot; ')}</li></ul></div></div></div></section>` });
+<li><b>Follow</b><span>${C.social.map(([n, u]) => `<a href="${esc(u)}" rel="me noopener">${esc(n)}</a>`).join(', ')}</span></li></ul></div></div></div></section>` });
 }
 
 // ---------- the contact form ----------
