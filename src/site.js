@@ -9,8 +9,8 @@ import { SITE_CONTENT as C } from './site-content.js';
 const E = process.env;
 export const MAIN = () => String(E.STORE_URL || '').replace(/\/+$/, '');
 export const mainHost = () => { try { return new URL(MAIN()).host; } catch { return ''; } };
-const PAGES = ['/', '/about', '/church', '/training', '/contact'];
-export const SITE_PAGES = ['/about', '/church', '/training', '/contact']; // for the sitemap (src/blog.js)
+const PAGES = ['/', '/about', '/church', '/training', '/consulting', '/contact'];
+export const SITE_PAGES = ['/about', '/church', '/training', '/consulting', '/contact']; // for the sitemap (src/blog.js)
 // Paths that belong on the main address (the store and what it needs).
 const KEEP = /^\/(blog(\/|$)|llms\.txt$|[a-f0-9]{32}\.txt$|store(\/|$)|store-assets\/|thank-?you\/?$|static\/|media\/covers\/|site\/|robots\.txt$|sitemap\.xml$|favicon\.ico$|health$|webhook\/)/;
 
@@ -148,6 +148,23 @@ figure{margin:0}figcaption{font-size:14px;color:var(--muted);margin-top:28px}
 .tracks>div{border-top:1px solid rgba(255,255,255,.2);padding:22px 0}
 .tracks ul{margin:6px 0 0;padding-left:18px;color:#c3ccd8}.tracks li{margin-bottom:6px}
 
+/* ministries family: one parent, five arms */
+.family{list-style:none;margin:30px 0 0;padding:0 0 0 2px;border-left:1.5px solid var(--gold)}
+.family li{position:relative;padding:22px 0 22px 30px;border-bottom:1px solid var(--line)}
+.family li:last-child{border-bottom:0}
+.family li:before{content:"";position:absolute;left:0;top:37px;width:18px;border-top:1.5px solid var(--gold)}
+.family h3{margin:0 0 6px}.family p{color:var(--muted);margin:0 0 10px}
+@media (min-width:900px){.family li{display:grid;grid-template-columns:290px 1fr 190px;gap:36px;align-items:baseline}.family .go{justify-self:end}.family p{margin:0}.family li:before{top:36px}}
+.kicker{font:italic 400 19px var(--serif);color:var(--gold);margin:0 0 10px}
+.on-ink .kicker{color:var(--gold-lt)}
+/* the School band */
+.school{padding:80px 0}
+.school h2{font-size:clamp(36px,7vw,60px);line-height:1.05;max-width:16ch;margin:0 0 18px}
+.school .lead{color:#d9dfe8;max-width:34em}
+.school .facts{margin-top:8px}
+@media (min-width:900px){.school{padding:112px 0}}
+.cols2{columns:1}@media (min-width:760px){.cols2{columns:2;column-gap:56px}.cols2 li{break-inside:avoid}}
+
 /* contact */
 form.contact{display:grid;gap:4px}
 label{font:600 15px var(--sans);color:var(--ink);margin-top:10px}
@@ -175,7 +192,7 @@ const pic = (name, alt, { w, h, eager = false } = {}) => `<picture><source srcse
 const arch = (name, alt, w, h) => `<div class=arch><div class=frame>${pic(name, alt, { w, h, eager: true })}</div></div>`;
 // The arch as a small mark (Church page), drawn in gold.
 const GLYPH = `<svg class=glyph viewBox="0 0 64 80" aria-hidden=true><path d="M4 79V32a28 28 0 0 1 56 0v47" fill=none stroke="#b8912a" stroke-width="2"/><path d="M16 79V36a16 16 0 0 1 32 0v43" fill=none stroke="#b8912a" stroke-width="1.2" opacity=".6"/></svg>`;
-const NAV = [['/', 'Home'], ['/about', 'About'], ['/church', 'Our Church'], ['/training', 'Training'], ['/blog', 'Blog'], [C.materials, 'Resources'], ['/contact', 'Contact']];
+const NAV = [['/about', 'About'], ['/training', 'The School'], ['/consulting', 'Consulting'], ['/church', 'Our Church'], ['/blog', 'Blog'], [C.materials, 'Resources'], ['/contact', 'Contact']];
 const navList = cur => `<ul>${NAV.map(([h, t]) => `<li><a href="${h}"${h === cur ? ' aria-current=page' : ''}>${t}</a></li>`).join('')}</ul>`;
 const freeBook = () => String(E.SITE_URL || 'https://join.kevinashwe.com').replace(/\/+$/, '');
 const tel = p => p.replace(/\s/g, '');
@@ -205,7 +222,7 @@ export function layout({ path, title, description, body, image = 'kevin-suit' })
 <details class=menu><summary>Menu</summary><nav class=nav aria-label=Main>${navList(path)}</nav></details></div></header>
 <main id=main>${body}</main>
 <footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe Ministries</a><p>Raising pastors, Church leaders and workers who build Churches that work, grow, and last.</p><p class=where>The School of the Local Church and Gracedale Church<br>Wuse, Abuja, Nigeria</p></div>
-<div><h3>Explore</h3><ul><li><a href="/about">About</a></li><li><a href="/church">Gracedale Church</a></li><li><a href="/training">Training and consulting</a></li><li><a href="/blog">Blog</a></li><li><a href="${esc(C.materials)}">Books and resources</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
+<div><h3>Our ministries</h3><ul><li><a href="/training">The School of the Local Church</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(C.materials)}">Books and Publications</a></li><li><a href="/consulting">Church Structure Consulting</a></li><li><a href="/church">Gracedale Church</a></li></ul><h3 style="margin-top:26px">More</h3><ul><li><a href="/about">About Kevin Ashwe</a></li><li><a href="/blog">Blog</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
 <div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${tel(p)}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
 <p class=fine>&copy; ${new Date().getFullYear()} Kevin Ashwe Ministries. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer></body></html>`;
 }
@@ -218,9 +235,14 @@ export function homePage() {
 <div class=acts><a class=btn href="/contact?topic=training">Invite me to train</a><a class="btn ghost" href="${esc(freeBook())}">${esc(H.bookButton)}</a></div></div>
 ${arch('kevin-suit', 'Kevin Ashwe', 900, 900)}</div></section>
 <section class="sec stone"><div class=w><p class=record>${esc(H.record)}</p></div></section>
-<section class=sec><div class=w><h2>${esc(H.helpTitle)}</h2><hr class=rule><div class=ledger>${H.help.map(([t, d, href, more]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p><a class=go href="${esc(href)}">${esc(more)}</a></div>`).join('')}</div></div></section>
-<section class="sec stone"><div class=w><div class="split mid"><div><h2>${esc(H.schoolTitle)}</h2><hr class=rule></div>
-<div><p class=lead>${esc(H.school)}</p><div class=acts><a class=btn href="/training">${esc(H.schoolButton)}</a></div></div></div></div></section>
+<section class=sec><div class=w><h2>${esc(H.familyTitle)}</h2><p class=lead>${esc(H.familyLead)}</p>
+<ul class=family>${H.family.map(([t, d, href, more]) => `<li><h3>${esc(t)}</h3><p>${esc(d)}</p><a class=go href="${esc(href)}">${esc(more)}</a></li>`).join('')}</ul></div></section>
+<section class="on-ink school"><div class=w><div class="split mid"><div><p class=kicker>${esc(H.schoolSince)}</p><h2>${esc(H.schoolTitle)}</h2><p class=lead>${esc(H.school)}</p>
+<div class=acts><a class="btn gold" href="/training">${esc(H.schoolButton)}</a><a class="btn ghost" href="/contact?topic=training">Invite us to train</a></div></div>
+<ul class=facts>${H.schoolFacts.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul></div></div></section>
+<section class="sec stone"><div class=w><div class="split mid"><div><p class=kicker>${esc(H.consultKicker)}</p><h2>${esc(H.consultTitle)}</h2><p class=lead>${esc(H.consult)}</p>
+<div class=acts><a class=btn href="/consulting#request">${esc(C.consulting.cta)}</a></div></div>
+<div><ul class=diamonds>${H.consultItems.map(t => `<li>${esc(t)}</li>`).join('')}</ul><p style="margin-top:14px"><a class=go href="/consulting">${esc(H.consultMore)}</a></p></div></div></div></section>
 <section class="sec on-ink"><div class=w><div class=book><picture><source srcset="/static/cover.webp" type="image/webp"><img src="/static/cover.jpg" alt="Cover of 23 Signs Your Church Structure or System Is Broken" width=400 height=600 loading=lazy></picture>
 <div><h2>${esc(H.bookTitle)}</h2><p>${esc(H.book)}</p><div class=acts><a class="btn gold" href="${esc(freeBook())}">${esc(H.bookButton)}</a></div></div></div></div></section>
 <section class=sec><div class=w><div class="split wide mid"><div><h2>${esc(H.bundleTitle)}</h2><p class=lead>${esc(H.bundle)}</p><div class=acts><a class=btn href="${esc(C.bundleLink)}">${esc(H.bundleButton)}</a></div></div>
@@ -260,15 +282,54 @@ export function trainingPage() {
 <section class=sec style="padding-top:40px"><div class=w><figure><div class="photo framed">${pic('training-group', 'Church workers and leaders with Kevin Ashwe after a training', { w: 1024, h: 768 })}</div><figcaption>Church workers and leaders after a training with Kevin Ashwe.</figcaption></figure></div></section>
 <section class="sec stone"><div class=w><div class="split wide"><div class=measure><h2>${esc(T.schoolTitle)}</h2>${T.school.map(p => `<p>${esc(p)}</p>`).join('')}</div>
 <div><h2>${esc(T.eventsTitle)}</h2><p>${esc(T.events)}</p><a class=go href="/contact?topic=training">${esc(T.eventsButton)}</a></div></div></div></section>
-<section class=sec id=consulting><div class=w><h2>${esc(T.consultingTitle)}</h2><p class=lead>${esc(T.consultingLead)}</p><hr class=rule style="margin-top:26px">
-<div class="ledger steps">${T.consulting.map(([t, d]) => `<div><h3>${esc(t.replace(/^\d+\.\s*/, ''))}</h3><p>${esc(d)}</p></div>`).join('')}</div>
-<div class=acts><a class=btn href="/contact?topic=consulting">${esc(T.consultingButton)}</a></div></div></section>
+<section class=sec id=consulting><div class=w><div class="split mid"><div><p class=kicker>Our flagship service</p><h2>${esc(T.consultingTitle)}</h2></div>
+<div><p class=lead>${esc(T.consultingLead)}</p><div class=acts><a class=btn href="/consulting">${esc(T.consultingButton)}</a></div></div></div></div></section>
 <section class="sec on-ink" id=academy><div class=w><h2>${esc(T.academyTitle)}</h2><p class=lead style="color:#d9dfe8">${esc(T.academy)}</p>
 <div class=tracks style="margin-top:32px">${T.tracks.map(([t, list]) => `<div><h3>${esc(t)}</h3><ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
 <div class=acts><a class="btn gold" href="${esc(C.academy)}">${esc(T.academyButton)}</a></div></div></section>
 <section class=sec><div class=w><div class="split mid"><div><h2>${esc(T.booksTitle)}</h2><p class=lead>${esc(T.books)}</p></div><div><a class=btn href="${esc(C.materials)}">${esc(T.booksButton)}</a></div></div></div></section>` });
 }
 
+export function consultingPage({ values = {}, error = '', sent = false } = {}) {
+  const K = C.consulting, v = k => esc(values[k] || '');
+  const formHtml = sent ? `<p class=ok role=status>${esc(K.thanks)}</p>` : `<form class=contact method=post action="/consulting#request" novalidate>
+${error ? `<div class=err role=alert>${esc(error)}</div>` : ''}
+<label for=name>Your name</label><input id=name name=name autocomplete=name required value="${v('name')}">
+<label for=email>Email</label><input id=email name=email type=email autocomplete=email inputmode=email required value="${v('email')}">
+<label for=phone>Phone or WhatsApp</label><input id=phone name=phone type=tel autocomplete=tel required value="${v('phone')}">
+<label for=church>Name of your Church</label><input id=church name=church required value="${v('church')}">
+<label for=place>City and country</label><input id=place name=place autocomplete=address-level2 value="${v('place')}">
+<label for=size>Size of your Church</label><select id=size name=size>${K.sizes.map(t => `<option${values.size === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
+<label for=message>What would you like help with?</label><textarea id=message name=message required>${v('message')}</textarea>
+<div class=hp aria-hidden=true><label for=website>Leave this empty</label><input id=website name=website tabindex=-1 autocomplete=off></div>
+<button class=btn type=submit>${esc(K.cta)}</button></form>`;
+  return layout({ path: '/consulting', title: K.title, description: K.description, image: 'training-group', body: `
+<section class=head><div class=w><p class=kicker>${esc(K.kicker)}</p><h1>${esc(K.h1)}</h1><p class=lead>${esc(K.lead)}</p>
+<div class=acts><a class=btn href="#request">${esc(K.cta)}</a></div></div></section>
+<section class="sec stone" style="margin-top:48px"><div class=w><div class=split><div><h2>${esc(K.problemsTitle)}</h2><hr class=rule><ul class=diamonds>${K.problems.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+<div><h2>${esc(K.forTitle)}</h2><hr class=rule><ul class=diamonds>${K.forList.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div></div></section>
+<section class=sec><div class=w><h2>${esc(K.servicesTitle)}</h2><hr class=rule><div class=ledger>${K.services.map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></div></section>
+<section class="sec on-ink"><div class=w><h2>${esc(K.processTitle)}</h2><hr class=rule><div class="ledger steps">${K.process.map(([t, d]) => `<div style="border-color:rgba(255,255,255,.16)"><h3>${esc(t)}</h3><p style="color:#c3ccd8">${esc(d)}</p></div>`).join('')}</div></div></section>
+<section class=sec><div class=w><div class=split><div><h2>${esc(K.receiveTitle)}</h2><hr class=rule><ul class=diamonds>${K.receive.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+<div><h2>${esc(K.implTitle)}</h2><hr class=rule>${K.impl.map(p => `<p>${esc(p)}</p>`).join('')}</div></div></div></section>
+<section class="sec stone" id=request><div class=w><div class="split wide"><div><h2>${esc(K.formTitle)}</h2><p class=lead>${esc(K.formLead)}</p>${formHtml}</div>
+<div><h2>Prefer to talk first?</h2><ul class=facts>
+<li><b>Phone</b><span>${C.phones.map(p => `<a href="tel:${tel(p)}">${esc(p)}</a>`).join('<br>')}</span></li>
+<li><b>WhatsApp</b><a href="https://wa.me/${C.whatsapp}">Message us on WhatsApp</a></li>
+<li><b>Email</b><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li></ul></div></div></div></section>` });
+}
+export function checkAssessment(b = {}) {
+  const t = (k, n) => String(b[k] || '').trim().slice(0, n);
+  const values = { name: t('name', 120), email: t('email', 200).toLowerCase(), phone: t('phone', 40), church: t('church', 160), place: t('place', 120),
+    size: C.consulting.sizes.includes(b.size) ? b.size : C.consulting.sizes[0], message: t('message', 5000) };
+  if (String(b.website || '').trim()) return { values, spam: true };
+  if (!values.name) return { values, error: 'Please tell us your name.' };
+  if (!EMAIL_RE.test(values.email)) return { values, error: 'Please check your email address. We need it to reply to you.' };
+  if (values.phone.replace(/\D/g, '').length < 7) return { values, error: 'Please add a phone or WhatsApp number, so we can call you about the assessment.' };
+  if (!values.church) return { values, error: 'Please tell us the name of your Church.' };
+  if (values.message.length < 5) return { values, error: 'Please tell us briefly what you would like help with.' };
+  return { values };
+}
 export function contactPage({ values = {}, error = '', sent = false } = {}) {
   const K = C.contact, v = k => esc(values[k] || '');
   const formHtml = sent ? `<p class=ok role=status>${esc(K.thanks)}</p>` : `<form class=contact method=post action="/contact" novalidate>
@@ -320,6 +381,21 @@ export function makeSite({ q, emailAdmin, limited, clientIp }) {
   r.get('/about', only((req, res) => send(res, aboutPage())));
   r.get('/church', only((req, res) => send(res, churchPage())));
   r.get('/training', only((req, res) => send(res, trainingPage())));
+  r.get('/consulting', only((req, res) => send(res, consultingPage())));
+  r.post('/consulting', only(form), only(async (req, res, next) => {
+    try {
+      const { values, error, spam } = checkAssessment(req.body), ip = clientIp(req);
+      const nostore = (h, st = 200) => res.status(st).set('Cache-Control', 'no-store').type('html').send(h);
+      if (spam) return nostore(consultingPage({ sent: true }));
+      if (error) return nostore(consultingPage({ values, error }), 400);
+      if (limited(ip, values.email)) return nostore(consultingPage({ values, error: 'Too many requests in a short time. Please wait a little, or send us a WhatsApp message.' }), 429);
+      const message = `Church: ${values.church}\nCity and country: ${values.place || '-'}\nSize: ${values.size}\n\n${values.message}`;
+      await q('INSERT INTO site_messages(name,email,phone,topic,message,ip) VALUES($1,$2,$3,$4,$5,$6)', [values.name, values.email, values.phone, 'assessment', message, ip]);
+      const text = `New Church Structure Assessment request from kevinashwe.com\n\nName: ${values.name}\nEmail: ${values.email}\nPhone: ${values.phone}\n${message}\n\nReply to this email to answer ${values.name}.`;
+      emailAdmin(`Assessment request: ${values.church} (${values.name})`, `<pre style="font:15px/1.5 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>`, text, undefined, values.email).catch(e => console.error('Assessment email failed', e.message));
+      nostore(consultingPage({ sent: true }));
+    } catch (e) { next(e); }
+  }));
   r.get('/contact', only((req, res) => send(res, contactPage({ values: { topic: String(req.query.topic || '') } }))));
   r.post('/contact', only(form), only(async (req, res, next) => {
     try {
