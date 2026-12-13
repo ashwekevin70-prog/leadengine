@@ -10,8 +10,9 @@ const E = process.env;
 export const MAIN = () => String(E.STORE_URL || '').replace(/\/+$/, '');
 export const mainHost = () => { try { return new URL(MAIN()).host; } catch { return ''; } };
 const PAGES = ['/', '/about', '/church', '/training', '/contact'];
+export const SITE_PAGES = ['/about', '/church', '/training', '/contact', '/store']; // for the sitemap (src/blog.js)
 // Paths that belong on the main address (the store and what it needs).
-const KEEP = /^\/(store(\/|$)|store-assets\/|thank-?you\/?$|static\/|media\/covers\/|site\/|robots\.txt$|sitemap\.xml$|favicon\.ico$|health$|webhook\/)/;
+const KEEP = /^\/(blog(\/|$)|llms\.txt$|[a-f0-9]{32}\.txt$|store(\/|$)|store-assets\/|thank-?you\/?$|static\/|media\/covers\/|site\/|robots\.txt$|sitemap\.xml$|favicon\.ico$|health$|webhook\/)/;
 
 const CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
@@ -99,7 +100,7 @@ footer a{color:#e9eef4}footer ul{list-style:none;padding:0;margin:0}footer li{ma
 footer .fine{grid-column:1/-1;border-top:1px solid #24384f;padding-top:16px;font-size:13px}`;
 
 const pic = (name, alt, { w, h, eager = false } = {}) => `<picture><source srcset="/site/${name}.webp" type="image/webp"><img src="/site/${name}.jpg" alt="${esc(alt)}" width="${w}" height="${h}"${eager ? ' fetchpriority=high' : ' loading=lazy'} decoding=async></picture>`;
-const NAV = [['/', 'Home'], ['/about', 'About'], ['/church', 'Our Church'], ['/training', 'Training'], ['/store', 'Resources'], ['/contact', 'Contact']];
+const NAV = [['/', 'Home'], ['/about', 'About'], ['/church', 'Our Church'], ['/training', 'Training'], ['/blog', 'Blog'], ['/store', 'Resources'], ['/contact', 'Contact']];
 const navList = cur => `<ul>${NAV.map(([h, t]) => `<li><a href="${h}"${h === cur ? ' aria-current=page' : ''}>${t}</a></li>`).join('')}</ul>`;
 const freeBook = () => String(E.SITE_URL || 'https://join.kevinashwe.com').replace(/\/+$/, '');
 
@@ -126,7 +127,7 @@ export function layout({ path, title, description, body, image = 'kevin-suit' })
 <details class=menu><summary aria-label="Open menu">Menu</summary><nav aria-label=Main>${navList(path)}</nav></details></div></header>
 <main id=main>${body}</main>
 <footer><div class=w><div><h3>Kevin Ashwe</h3><p>${esc(C.tagline)} Senior Pastor of Gracedale Church and founder of The School of the Local Church, Wuse, Abuja, Nigeria.</p></div>
-<div><h3>Visit</h3><ul><li><a href="/about">About</a></li><li><a href="/church">Gracedale Church</a></li><li><a href="/training">Training and consulting</a></li><li><a href="/store">Books and resources</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
+<div><h3>Visit</h3><ul><li><a href="/about">About</a></li><li><a href="/church">Gracedale Church</a></li><li><a href="/training">Training and consulting</a></li><li><a href="/blog">Blog</a></li><li><a href="/store">Books and resources</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
 <div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${p.replace(/\s/g, '')}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
 <p class=fine>&copy; ${new Date().getFullYear()} The School of the Local Church. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer></body></html>`;
 }
@@ -228,7 +229,8 @@ export function makeSite({ q, emailAdmin, limited, clientIp }) {
   const onMain = req => !!mainHost() && req.get('host') === mainHost();
   const send = (res, html, status = 200) => res.status(status).set('Cache-Control', 'public, max-age=300').type('html').send(html);
   r.use((req, res, next) => {
-    if (!onMain(req)) return next();
+    // The blog lives on the main address: old links to the leads site's blog move there.
+    if (!onMain(req)) return mainHost() && (req.method === 'GET' || req.method === 'HEAD') && /^\/(blog(\/|$)|llms\.txt$)/.test(req.path) ? res.redirect(301, MAIN() + req.originalUrl) : next();
     if (PAGES.includes(req.path) || KEEP.test(req.path)) return next();
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     res.redirect(301, freeBook() + req.originalUrl); // everything else (blog, scorecard, downloads...) lives on the leads site
@@ -253,7 +255,5 @@ export function makeSite({ q, emailAdmin, limited, clientIp }) {
       res.status(200).set('Cache-Control', 'no-store').type('html').send(contactPage({ sent: true }));
     } catch (e) { next(e); }
   }));
-  r.get('/robots.txt', only((req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${MAIN()}/sitemap.xml\n`)));
-  r.get('/sitemap.xml', only((req, res) => res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${PAGES.concat('/store').map(p => `<url><loc>${esc(MAIN() + (p === '/' ? '/' : p))}</loc></url>`).join('')}</urlset>`)));
   return r;
 }

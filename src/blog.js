@@ -4,6 +4,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { q } from './db.js';
 import { esc, SITE } from './mail.js';
+import { MAIN, mainHost, SITE_PAGES } from './site.js';
+// The blog lives on the main address (kevinashwe.com/blog) when STORE_URL is set; the sign-up links still go to the leads site.
+const BASE = () => MAIN() || SITE;
 import { getSettings, setSetting } from './ads/settings.js';
 import { writeArticle, aiConfigured } from './ads/brain.js';
 import { trackingFields, trackingScripts } from './ads/tracking.js';
@@ -25,10 +28,10 @@ export const sniffImage = b => b?.length > 12 && (b[0] === 0x89 && b[1] === 0x50
 async function indexNowKey() { const s = await getSettings().catch(() => ({})); if (/^[a-f0-9]{32}$/.test(s.indexnow_key || '')) return s.indexnow_key;
   const k = crypto.randomBytes(16).toString('hex'); await setSetting('indexnow_key', k); return k; }
 async function announce(paths) {
-  try { const u = new URL(SITE); if (u.protocol !== 'https:' || /localhost|127\.0\.0\.1/.test(u.hostname)) return;
+  try { const u = new URL(BASE()); if (u.protocol !== 'https:' || /localhost|127\.0\.0\.1/.test(u.hostname)) return;
     const key = await indexNowKey();
     await fetch('https://api.indexnow.org/indexnow', { method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' }, signal: AbortSignal.timeout(10000),
-      body: JSON.stringify({ host: u.hostname, key, keyLocation: `${SITE}/${key}.txt`, urlList: paths.map(p => SITE + p) }) });
+      body: JSON.stringify({ host: u.hostname, key, keyLocation: `${BASE()}/${key}.txt`, urlList: paths.map(p => BASE() + p) }) });
   } catch (e) { console.error('indexnow', e.message); }
 }
 
@@ -49,7 +52,7 @@ export async function seedBlogPosts(dir = new URL('./blog-posts/', import.meta.u
 export function makeBlog({ page, NAV, admin, detectCode, regionName, needsTick, CONTENT }) {
   const pub = express.Router(), adm = express.Router();
   const wrap = f => (req, res, next) => Promise.resolve(f(req, res, next)).catch(next);
-  const v = () => ({ site: SITE, brand: E.BRAND, address: E.ADDRESS, magnet: E.LEAD_MAGNET_NAME });
+  const v = () => ({ site: BASE(), join: BASE() === SITE ? '' : SITE, brand: E.BRAND, address: E.ADDRESS, magnet: E.LEAD_MAGNET_NAME });
   const live = (n = 200, off = 0) => q(`${SELECT} WHERE ${LIVE} ORDER BY p.published_at DESC LIMIT $1 OFFSET $2`, [n, off]).then(r => r.rows);
   const html = (res, s, st = 200) => res.status(st).set('Cache-Control', 'public, max-age=60').type('html').send(s);
 
@@ -73,7 +76,7 @@ export function makeBlog({ page, NAV, admin, detectCode, regionName, needsTick, 
   }));
   const one = (slug, any = false) => q(`${SELECT} WHERE p.slug=$1 ${any ? '' : `AND ${LIVE}`}`, [slug]).then(r => r.rows[0]);
   pub.get(/^\/blog\/([a-z0-9-]+)\.md$/, wrap(async (req, res, next) => { const p = await one(req.params[0]); if (!p) return next();
-    res.type('text/markdown; charset=utf-8').set('Cache-Control', 'public, max-age=300').send(postMd(SITE, p)); }));
+    res.type('text/markdown; charset=utf-8').set('Cache-Control', 'public, max-age=300').send(postMd(BASE(), p)); }));
   async function article(req, res, p, preview) {
     const code = await detectCode(req), country = code ? regionName(code) : '';
     const related = (await q(`${SELECT} WHERE ${LIVE} AND p.id<>$1 ORDER BY p.published_at DESC LIMIT 3`, [p.id])).rows;
@@ -89,9 +92,12 @@ export function makeBlog({ page, NAV, admin, detectCode, regionName, needsTick, 
     const { rows: [old] } = await q(`SELECT slug FROM blog_posts p WHERE ${LIVE} AND $1=ANY(old_slugs)`, [slug]).catch(() => ({ rows: [] }));
     return old ? res.redirect(301, '/blog/' + old.slug) : next();
   }));
-  pub.get('/sitemap.xml', wrap(async (_, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=600').send(await cached('sitemap', async () =>
-    sitemap(SITE, await live(5000), (await q(`SELECT DISTINCT a.slug FROM blog_authors a JOIN blog_posts p ON p.author=a.slug WHERE ${LIVE}`)).rows)))));
-  pub.get('/robots.txt', (_, res) => res.type('text/plain').send(robots(SITE)));
+  // Each address gets its own sitemap and robots.txt: the main address lists its pages and the blog, the leads site only its page.
+  const onMain = req => BASE() === SITE || req.get('host') === mainHost();
+  pub.get('/sitemap.xml', wrap(async (req, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=600').send(onMain(req) ? await cached('sitemap', async () =>
+    sitemap(BASE(), await live(5000), (await q(`SELECT DISTINCT a.slug FROM blog_authors a JOIN blog_posts p ON p.author=a.slug WHERE ${LIVE}`)).rows, BASE() === SITE ? [] : SITE_PAGES))
+    : `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(SITE)}/</loc></url></urlset>`)));
+  pub.get('/robots.txt', (req, res) => res.type('text/plain').send(robots(onMain(req) ? BASE() : SITE)));
   pub.get('/llms.txt', wrap(async (_, res) => res.type('text/plain; charset=utf-8').send(await cached('llms', async () => llms(v(), await live(200))))));
   pub.get(/^\/([a-f0-9]{32})\.txt$/, wrap(async (req, res, next) => { const s = await getSettings().catch(() => ({})); s.indexnow_key && s.indexnow_key === req.params[0] ? res.type('text/plain').send(s.indexnow_key) : next(); }));
 
@@ -124,7 +130,7 @@ ${rows.length ? `<table class=t><tr><th>Article</th><th>Status</th><th>Sign-ups<
     return view(req, `<p><a href=/admin/blog>&larr; All articles</a></p><h2>${p.id ? 'Edit article' : 'New article'} ${p.id ? (live ? '<span class="pill live">Live</span>' : '<span class=pill>Draft</span>') : ''}</h2>
 <form method=post action=/admin/blog/save id=ed><input type=hidden name=id value="${p.id || ''}">
 <label for=title>Title</label><input id=title name=title required maxlength=140 value="${esc(p.title || '')}">
-<label for=slug>Web address</label><input id=slug name=slug maxlength=80 pattern="[a-z0-9-]*" value="${esc(p.slug || '')}" placeholder="made from the title if empty"><div class=mini style="margin:-6px 0 12px">${esc(SITE)}/blog/<span id=sl>${esc(p.slug || '')}</span>${live ? '. Changing it on a live article keeps the old address working.' : ''}</div>
+<label for=slug>Web address</label><input id=slug name=slug maxlength=80 pattern="[a-z0-9-]*" value="${esc(p.slug || '')}" placeholder="made from the title if empty"><div class=mini style="margin:-6px 0 12px">${esc(BASE())}/blog/<span id=sl>${esc(p.slug || '')}</span>${live ? '. Changing it on a live article keeps the old address working.' : ''}</div>
 <label for=excerpt>Short summary (shown on Google and when shared, about 150 characters)</label><textarea id=excerpt name=excerpt rows=2 maxlength=300>${esc(p.excerpt || '')}</textarea><div class=mini id=xc></div>
 <label for=author>Author</label><select id=author name=author>${as.map(a => `<option value="${esc(a.slug)}" ${a.slug === (p.author || 'kevin-ashwe') ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
 <label>Cover picture (optional, wide pictures look best, 1200 x 630)</label><input type=hidden name=cover id=cover value="${esc(p.cover || '')}">
@@ -201,7 +207,7 @@ ${(await authors()).map(a => `<form method=post action=/admin/blog/authors class
   });
   post('/:id/newsletter', async (req, res) => {
     const p = await load(req.params.id); if (!p) return back(res);
-    const link = `${SITE}/blog/${p.slug}`, body = `Beloved {{FirstName}},\n\n${summary(p)}\n\nI wrote about it this week. Read it here:\n${link}\n\nIt takes about ${readMinutes(p.body)} minutes.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church`;
+    const link = `${BASE()}/blog/${p.slug}`, body = `Beloved {{FirstName}},\n\n${summary(p)}\n\nI wrote about it this week. Read it here:\n${link}\n\nIt takes about ${readMinutes(p.body)} minutes.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church`;
     const { rows: [n] } = await q(`INSERT INTO newsletters(subject,body) VALUES($1,$2) RETURNING id`, [p.title.slice(0, 120), body]);
     res.redirect(`/admin/newsletters/${n.id}?m=` + encodeURIComponent(`Newsletter draft made from "${p.title}". Change anything, send yourself a test, then send.${p.status !== 'published' ? ' Publish the article before you send, so the link works.' : ''}`));
   });
