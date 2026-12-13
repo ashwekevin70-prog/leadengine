@@ -8,7 +8,7 @@ Every pastor wants a Church that works.
 
 Few pastors have one.
 
-In many of our Churches, nothing moves until the pastor moves. Every decision waits for him. Every problem lands on his desk. Every department looks to him for direction, money, approval and correction.
+In many of our Churches, nothing moves until the pastor moves. Every decision waits for the pastor. Every problem lands on the pastor's desk. Every department looks to the pastor for direction, money, approval and correction.
 
 The Church is busy. The pastor is busier.
 

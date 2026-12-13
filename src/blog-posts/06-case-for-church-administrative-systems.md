@@ -10,7 +10,7 @@ They fear that policies, records and procedures will turn the Church into a comp
 
 That fear is understandable. Nobody wants a cold Church run by paperwork.
 
-But the opposite is also true. A Church without systems is not more spiritual. It is more fragile. It loses visitors, wastes money, burns out workers and depends on one tired man.
+But the opposite is also true. A Church without systems is not more spiritual. It is more fragile. It loses visitors, wastes money, burns out workers and depends on one tired pastor.
 
 This article makes the case, from Scripture and from practice, that administrative systems are not against the Spirit. They are a tool the Spirit uses to build the house of God.
 
@@ -74,7 +74,7 @@ When Paul collected money for the saints in Jerusalem, he did not handle it alon
 
 > "Providing for honest things, not only in the sight of the Lord, but also in the sight of men." 2 Corinthians 8:21
 
-Financial systems are not a sign that the pastor is not trusted. They are how the pastor protects his integrity before God and men.
+Financial systems are not a sign that the pastor is not trusted. They are how the pastor protects their integrity before God and people.
 
 ## The practical case
 
@@ -88,7 +88,7 @@ Beyond Scripture, the practical case is clear. Look at what happens without syst
 
 **Knowledge leaves with people.** When a faithful secretary or department head moves away, everything they knew leaves with them, because nothing was written.
 
-**The pastor becomes the bottleneck.** Every decision and every problem lands on him, because there is no agreed way for others to handle it.
+**The pastor becomes the bottleneck.** Every decision and every problem lands on the pastor's desk, because there is no agreed way for others to handle it.
 
 **Growth stalls.** A Church that cannot manage two hundred people well will not be trusted by God or people with two thousand.
 

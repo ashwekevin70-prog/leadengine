@@ -8,7 +8,7 @@ A Church of 100 and a Church of 1,000 are not the same Church with more chairs.
 
 They need different structures.
 
-Many Churches stop growing not because the Word is weak or the pastor is unfaithful, but because the structure that worked at one size cannot carry the next. The pastor keeps leading a Church of 500 the way he led a Church of 80, and the Church stalls.
+Many Churches stop growing not because the Word is weak or the pastor is unfaithful, but because the structure that worked at one size cannot carry the next. The pastor keeps leading a Church of 500 the same way they led a Church of 80, and the Church stalls.
 
 This article shows how to organize your Church at three stages, and what must change as you move from one to the next.
 
@@ -67,7 +67,7 @@ At 100 members, you can still personally visit, counsel, decide and fix. But eve
 
 The pastor no longer knows everyone. New faces appear every week, and some leave before anyone learns their names. Departments are bigger. Programmes are more frequent. The pastor's phone never stops.
 
-This is the stage where many Churches stall. The pastor is still trying to be personally involved in everything, and there is simply not enough of him.
+This is the stage where many Churches stall. The pastor is still trying to be personally involved in everything, and there is simply not enough of the pastor to go round.
 
 ### What the structure should look like
 

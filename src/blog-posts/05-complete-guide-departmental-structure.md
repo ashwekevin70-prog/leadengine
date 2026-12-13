@@ -10,7 +10,7 @@ Before the first song, someone opened the building. Someone cleaned it. Someone 
 
 That work is done by departments.
 
-When departments are strong, the Church feels ordered, warm and alive. When departments are weak, the pastor spends Sunday morning solving problems that should never have reached him.
+When departments are strong, the Church feels ordered, warm and alive. When departments are weak, the pastor spends Sunday morning solving problems that should never have reached the pastor.
 
 This guide walks you through how to build departments that work.
 

@@ -42,7 +42,13 @@ export async function seedBlogPosts(dir = new URL('./blog-posts/', import.meta.u
   for (const f of files) {
     const t = fs.readFileSync(new URL(f, dir), 'utf8').replace(/\r/g, ''), m = /^---\n([\s\S]*?)\n---\n+/.exec(t); if (!m) continue;
     const fm = Object.fromEntries(m[1].split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim().replace(/^"(.*)"$/, '$1')]));
-    const slug = slugify(fm.slug || fm.title); if (!slug || s['blog_seed_' + slug]) continue;
+    const slug = slugify(fm.slug || fm.title); if (!slug) continue;
+    if (s['blog_seed_' + slug]) {
+      // A shipped draft that Kevin has never saved in the editor follows later fixes to its file. Anything he has saved or published is left alone.
+      const u = await q(`UPDATE blog_posts SET title=$2, excerpt=$3, body=$4 WHERE slug=$1 AND status='draft' AND updated_at - created_at < interval '2 seconds' AND (body<>$4 OR title<>$2 OR excerpt<>$3)`,
+        [slug, fm.title || slug, fm.excerpt || '', t.slice(m[0].length).trim()]);
+      n += u.rowCount; continue;
+    }
     const category = CATEGORIES.some(c => c[0] === fm.category) ? fm.category : '';
     const r = await q(`INSERT INTO blog_posts(slug,title,excerpt,body,status,category) VALUES($1,$2,$3,$4,'draft',$5) ON CONFLICT(slug) DO NOTHING`, [slug, fm.title || slug, fm.excerpt || '', t.slice(m[0].length).trim(), category]);
     await setSetting('blog_seed_' + slug, '1'); n += r.rowCount;

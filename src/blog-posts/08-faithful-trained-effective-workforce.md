@@ -36,7 +36,7 @@ Paul's charge to Timothy is the foundation of every workforce:
 
 > "And the things that thou hast heard of me among many witnesses, the same commit thou to faithful men, who shall be able to teach others also." 2 Timothy 2:2
 
-Look at the order. First, faithful men. Then, those faithful men are trained. Then, they are able to teach others.
+Look at the order. First, faithful people. Then, those faithful people are trained. Then, they are able to teach others.
 
 Faithfulness is the qualification. Training is the investment. Multiplication is the result.
 
