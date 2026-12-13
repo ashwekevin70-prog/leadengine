@@ -15,7 +15,7 @@ export const SITE_CONTENT = {
   academy: 'https://churchworkersacademy.com',
 
   home: {
-    title: 'Kevin Ashwe | Training pastors, Church leaders and workers',
+    title: 'Kevin Ashwe Ministries | Training pastors, Church leaders and workers',
     description: 'Kevin Ashwe is a pastor, trainer and author in Abuja, Nigeria. He helps pastors build Churches with clear structure, faithful workers and healthy systems.',
     eyebrow: 'Pastor, trainer and author',
     h1: 'Helping pastors build Churches that work, grow and last',
