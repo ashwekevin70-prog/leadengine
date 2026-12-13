@@ -38,6 +38,9 @@ test('Brevo errors are reported, and 429 counts as busy so the worker retries la
   await assert.rejects(brevoSend({ from: 'a@b.c', to: 'b', subject: 's', text: 't' }, { key: 'k', fetchFn }), /Brevo 429: Too many requests/);
   const { busyError } = await import('../src/imports.js');
   assert.equal(busyError('Brevo 429: Too many requests'), true);
+  // Out of credits: wait and retry, never give up on the email.
+  assert.equal(busyError('Brevo 402: You do not have enough credits'), true);
+  assert.equal(busyError('Brevo 400: invalid email'), false);
 });
 
 test('webhook: only the right secret passes', () => {

@@ -12,7 +12,7 @@ import { queueEventEmails } from './event-mail.js';
 import { queueCartReminders } from './store.js';
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 const RATE = +process.env.SES_RATE || 10;
-let lastAlert = 0, lastFail = 0, br = { t: 0, paused: false };
+let lastAlert = 0, lastFail = 0, lastCredit = 0, br = { t: 0, paused: false };
 process.on('unhandledRejection', e => console.error('Unhandled', e));
 async function paused() { // circuit breaker, checked once a minute (not every second) because the counts are heavy
   if (Date.now() - br.t < 60000) return br.paused;
@@ -83,6 +83,7 @@ async function tick() {
     catch (e) {
       // The service is busy or today's allowance is used up: try again in 15 minutes without counting it as a failure,
       // so a confirmation email is never given up on just because of a limit.
+      if (/Brevo 402|not enough credit/i.test(e.message) && Date.now() - lastCredit > 6 * 3600e3) { lastCredit = Date.now(); alertAdmin('Brevo is out of email credits', 'Brevo refused to send because your email credits for this month are used up. Your emails are waiting and will go out on their own as soon as you add credits or move to a bigger Brevo plan. Nothing is lost.'); }
       if (busyError(e.message)) return q(`UPDATE email_queue SET status='queued', scheduled_at=now()+interval '15 minutes', error=$2 WHERE id=$1`, [j.id, String(e.message).slice(0, 300)]);
       await q(`UPDATE email_queue SET attempts=attempts+1, status=CASE WHEN attempts+1>=6 THEN 'failed' ELSE 'queued' END, scheduled_at=now()+(attempts+1)*(attempts+1)*interval '10 minutes', error=$2 WHERE id=$1`, [j.id, String(e.message).slice(0, 300)]); }
   }));
@@ -108,6 +109,6 @@ setInterval(async () => { try { const { decideSubjectTests } = await import('./n
 setInterval(async () => { // alert if many sends are failing
   try {
     const { rows: [r] } = await q(`SELECT count(*) c FROM email_queue WHERE status='failed' AND picked_at>now()-interval '1 hour'`);
-    if (+r.c > 20 && Date.now() - lastFail > 6 * 3600e3) { lastFail = Date.now(); alertAdmin('Many emails are failing', `${r.c} emails failed in the last hour. Check AWS credentials, SES status and your sending limits.`); }
+    if (+r.c > 20 && Date.now() - lastFail > 6 * 3600e3) { lastFail = Date.now(); alertAdmin('Many emails are failing', `${r.c} emails failed in the last hour. Check your email service (Brevo, Resend or Amazon SES), its keys and your sending limits.`); }
   } catch (e) { console.error('Failure check failed', e.message); }
 }, 600000);

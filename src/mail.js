@@ -67,8 +67,12 @@ export async function send(to, subject, html, token, { nid, pre } = {}) {
     headers: { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
 }
 export async function alertAdmin(subject, text) { // email alert to you
-  try { await deliver({ to: process.env.REPLY_TO, subject: '[Lead Engine] ' + subject, text }); }
-  catch (e) { console.error('alert failed', e.message); }
+  const m = { to: process.env.REPLY_TO, subject: '[Lead Engine] ' + subject, text };
+  try { await deliver(m); }
+  catch (e) {
+    // If Brevo itself is the problem (for example out of credits), send the alert through Resend when it is set up.
+    if (provider() === 'brevo' && resendConfigured()) { try { return await resendSend({ from: process.env.FROM, ...m }); } catch (e2) { console.error('alert failed', e2.message); } }
+    console.error('alert failed', e.message); }
 }
 export async function emailAdmin(subject, html, text, to) { // plain report email to you (no tracking, no unsubscribe footer)
   await deliver({ to: to || process.env.REPLY_TO, subject, html, text });

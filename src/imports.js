@@ -10,7 +10,7 @@ export const IMPORTS = { defaultDaily: 200 };
 export const PRIORITY = ['confirm', 'welcome', 'already', 'reminder', 'order', 'event', 'notice'];
 export const limited = kind => !PRIORITY.includes(kind);
 // "Slow down" or "limit reached" answers from Resend, Brevo or Amazon: not the email's fault, so try again later.
-export const busyError = m => /Resend 429|Brevo 429|rate limit|too many requests|throttl|quota|maximum sending rate|daily message/i.test(String(m || ''));
+export const busyError = m => /Resend 429|Brevo 429|Brevo 402|not enough credit|rate limit|too many requests|throttl|quota|maximum sending rate|daily message/i.test(String(m || ''));
 export const ALL = 'all';
 // A daily setting is a whole number from 1 up, or "all" (no limit of your own).
 export const parseDaily = (v, dflt) => String(v).trim().toLowerCase() === ALL ? Infinity : Math.max(1, Math.round(+v || dflt));
