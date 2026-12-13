@@ -10,7 +10,7 @@ const BASE = () => MAIN() || SITE;
 import { getSettings, setSetting } from './ads/settings.js';
 import { writeArticle, aiConfigured } from './ads/brain.js';
 import { trackingFields, trackingScripts } from './ads/tracking.js';
-import { renderList, renderPost, postMd, rss, sitemap, robots, llms, slugify, summary, longDate, readMinutes, imgUrl } from './blog-render.js';
+import { CATEGORIES, renderList, renderPost, postMd, rss, sitemap, robots, llms, slugify, summary, longDate, readMinutes, imgUrl } from './blog-render.js';
 
 const E = process.env, PER = 12, MAX_IMG = 3 * 1024 * 1024;
 const SELECT = `SELECT p.*, a.name author_name, a.bio author_bio, a.role author_role FROM blog_posts p LEFT JOIN blog_authors a ON a.slug=p.author`;
@@ -64,6 +64,14 @@ export function makeBlog({ page, NAV, admin, detectCode, regionName, needsTick, 
     html(res, out);
   }));
   pub.get('/blog/rss.xml', wrap(async (_, res) => res.type('application/rss+xml').set('Cache-Control', 'public, max-age=300').send(await cached('rss', async () => rss(v(), await live(30))))));
+  pub.get('/blog/category/:slug', wrap(async (req, res, next) => {
+    const c = CATEGORIES.find(x => x[0] === req.params.slug); if (!c) return next();
+    const pg = Math.max(1, Math.min(500, parseInt(req.query.page) || 1));
+    const out = await cached('cat' + c[0] + pg, async () => { const { rows: [n] } = await q(`SELECT count(*)::int n FROM blog_posts p WHERE ${LIVE} AND p.category=$1`, [c[0]]);
+      const posts = (await q(`${SELECT} WHERE ${LIVE} AND p.category=$1 ORDER BY p.published_at DESC LIMIT $2 OFFSET $3`, [c[0], PER, (pg - 1) * PER])).rows;
+      return renderList({ ...v(), category: c[0], posts, page: pg, pages: Math.max(1, Math.ceil(n.n / PER)) }); });
+    html(res, out);
+  }));
   pub.get('/blog/author/:slug', wrap(async (req, res, next) => {
     const { rows: [a] } = await q('SELECT * FROM blog_authors WHERE slug=$1', [req.params.slug]); if (!a) return next();
     const posts = (await q(`${SELECT} WHERE ${LIVE} AND p.author=$1 ORDER BY p.published_at DESC LIMIT 100`, [a.slug])).rows;
@@ -79,7 +87,7 @@ export function makeBlog({ page, NAV, admin, detectCode, regionName, needsTick, 
     res.type('text/markdown; charset=utf-8').set('Cache-Control', 'public, max-age=300').send(postMd(BASE(), p)); }));
   async function article(req, res, p, preview) {
     const code = await detectCode(req), country = code ? regionName(code) : '';
-    const related = (await q(`${SELECT} WHERE ${LIVE} AND p.id<>$1 ORDER BY p.published_at DESC LIMIT 3`, [p.id])).rows;
+    const related = (await q(`${SELECT} WHERE ${LIVE} AND p.id<>$1 ORDER BY (p.category=$2 AND $2<>'') DESC, p.published_at DESC LIMIT 3`, [p.id, p.category || ''])).rows;
     // Sign-ups from the blog are counted as utm_source=blog, utm_campaign=<article>, unless the reader came from an ad.
     const tf = trackingFields(req).replace('name=utm_source value=""', 'name=utm_source value="blog"').replace('name=utm_medium value=""', 'name=utm_medium value="article"')
       .replace('name=utm_campaign value=""', `name=utm_campaign value="${esc(p.slug.slice(0, 200))}"`);
@@ -95,7 +103,7 @@ export function makeBlog({ page, NAV, admin, detectCode, regionName, needsTick, 
   // Each address gets its own sitemap and robots.txt: the main address lists its pages and the blog, the leads site only its page.
   const onMain = req => BASE() === SITE || req.get('host') === mainHost();
   pub.get('/sitemap.xml', wrap(async (req, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=600').send(onMain(req) ? await cached('sitemap', async () =>
-    sitemap(BASE(), await live(5000), (await q(`SELECT DISTINCT a.slug FROM blog_authors a JOIN blog_posts p ON p.author=a.slug WHERE ${LIVE}`)).rows, BASE() === SITE ? [] : SITE_PAGES))
+    sitemap(BASE(), await live(5000), (await q(`SELECT DISTINCT a.slug FROM blog_authors a JOIN blog_posts p ON p.author=a.slug WHERE ${LIVE}`)).rows, [...(BASE() === SITE ? [] : SITE_PAGES), ...(await q(`SELECT DISTINCT p.category FROM blog_posts p WHERE ${LIVE} AND p.category<>''`)).rows.map(x => '/blog/category/' + x.category)]))
     : `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(SITE)}/</loc></url></urlset>`)));
   pub.get('/robots.txt', (req, res) => res.type('text/plain').send(robots(onMain(req) ? BASE() : SITE)));
   pub.get('/llms.txt', wrap(async (_, res) => res.type('text/plain; charset=utf-8').send(await cached('llms', async () => llms(v(), await live(200))))));
@@ -132,6 +140,7 @@ ${rows.length ? `<table class=t><tr><th>Article</th><th>Status</th><th>Sign-ups<
 <label for=title>Title</label><input id=title name=title required maxlength=140 value="${esc(p.title || '')}">
 <label for=slug>Web address</label><input id=slug name=slug maxlength=80 pattern="[a-z0-9-]*" value="${esc(p.slug || '')}" placeholder="made from the title if empty"><div class=mini style="margin:-6px 0 12px">${esc(BASE())}/blog/<span id=sl>${esc(p.slug || '')}</span>${live ? '. Changing it on a live article keeps the old address working.' : ''}</div>
 <label for=excerpt>Short summary (shown on Google and when shared, about 150 characters)</label><textarea id=excerpt name=excerpt rows=2 maxlength=300>${esc(p.excerpt || '')}</textarea><div class=mini id=xc></div>
+<label for=category>Topic</label><select id=category name=category><option value="">No topic yet</option>${CATEGORIES.map(([s, n]) => `<option value="${s}" ${s === (p.category || '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
 <label for=author>Author</label><select id=author name=author>${as.map(a => `<option value="${esc(a.slug)}" ${a.slug === (p.author || 'kevin-ashwe') ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
 <label>Cover picture (optional, wide pictures look best, 1200 x 630)</label><input type=hidden name=cover id=cover value="${esc(p.cover || '')}">
 <div id=cv>${p.cover ? `<img src="${imgUrl(esc(p.cover))}" style="max-width:100%;max-height:220px;border-radius:8px;display:block">` : ''}</div>
@@ -183,15 +192,16 @@ ${(await authors()).map(a => `<form method=post action=/admin/blog/authors class
     if (!title) return back(res, id || 'new', 'Please give the article a title.');
     for (let n = 2; (await q('SELECT 1 FROM blog_posts WHERE slug=$1 AND id<>$2', [slug, id])).rowCount; n++) slug = slugify(b.slug || title).slice(0, 75) + '-' + n;
     const cover = /^img-[a-z0-9]+\.(png|jpg|webp)$/.test(b.cover || '') ? b.cover : null, author = String(b.author || 'kevin-ashwe').slice(0, 80);
+    const category = CATEGORIES.some(c => c[0] === b.category) ? b.category : '';
     const publish = b.do === 'publish', when = b.when && !isNaN(new Date(b.when)) ? new Date(b.when) : null;
     const at = publish ? (when || (old?.status === 'published' ? old.published_at : new Date())) : (old?.published_at || null);
     const fields = [slug, title, String(b.excerpt || '').trim().replace(/\s+/g, ' ').slice(0, 300), body, cover, author, publish ? 'published' : 'draft', at];
     let pid = id;
-    if (id) await q(`UPDATE blog_posts SET slug=$1,title=$2,excerpt=$3,body=$4,cover=$5,author=$6,status=$7,published_at=$8,updated_at=now(),
-      old_slugs=CASE WHEN slug<>$1 AND status='published' THEN array_append(coalesce(old_slugs,'{}'),slug) ELSE old_slugs END WHERE id=$9`, [...fields, id]);
-    else pid = (await q(`INSERT INTO blog_posts(slug,title,excerpt,body,cover,author,status,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, fields)).rows[0].id;
+    if (id) await q(`UPDATE blog_posts SET slug=$1,title=$2,excerpt=$3,body=$4,cover=$5,author=$6,status=$7,published_at=$8,category=$10,updated_at=now(),
+      old_slugs=CASE WHEN slug<>$1 AND status='published' THEN array_append(coalesce(old_slugs,'{}'),slug) ELSE old_slugs END WHERE id=$9`, [...fields, id, category]);
+    else pid = (await q(`INSERT INTO blog_posts(slug,title,excerpt,body,cover,author,status,published_at,category) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [...fields, category])).rows[0].id;
     clearBlogCache();
-    if (publish && at <= new Date()) announce(['/blog/' + slug, '/blog']);
+    if (publish && at <= new Date()) announce(['/blog/' + slug, '/blog', ...(category ? ['/blog/category/' + category] : [])]);
     back(res, pid, publish ? (at > new Date() ? `Scheduled. It goes live on ${longDate(at)}.` : old?.status === 'published' ? 'Saved. The live article is updated.' : 'Published. It is live on your blog now.') : old?.status === 'published' ? 'Saved and taken offline. It is a draft again.' : 'Draft saved.');
   });
   post('/write', async (req, res) => {

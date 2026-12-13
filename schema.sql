@@ -130,3 +130,8 @@ CREATE INDEX IF NOT EXISTS scorecards_owner ON scorecards(owner_id, id);
 CREATE TABLE IF NOT EXISTS referral_rewards(sharer_id INT PRIMARY KEY, gift TEXT, given_at TIMESTAMPTZ DEFAULT now());
 -- Messages sent through the contact form on kevinashwe.com/contact (src/site.js). Each one is also emailed to you.
 CREATE TABLE IF NOT EXISTS site_messages(id SERIAL PRIMARY KEY, name TEXT, email TEXT, phone TEXT, topic TEXT, message TEXT, ip TEXT, created_at TIMESTAMPTZ DEFAULT now());
+-- Blog categories (topics). The three first articles get theirs once, if they have none yet.
+ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
+UPDATE blog_posts SET category='church-structure-and-systems' WHERE category='' AND title ILIKE 'Can Your Church Run for Two Weeks Without You%';
+UPDATE blog_posts SET category='pastoral-leadership' WHERE category='' AND title ILIKE 'Stop Approving Tissue Paper%';
+UPDATE blog_posts SET category='church-workforce' WHERE category='' AND title ILIKE 'When the Same Few People Do Everything%';

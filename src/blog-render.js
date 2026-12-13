@@ -70,30 +70,47 @@ h1.t{font-size:30px;line-height:1.2}.lede{font-size:19px;line-height:1.5;color:#
 .related{margin:40px 0 0}.related h2{font-size:22px}.related ul{list-style:none;padding:0;margin:12px 0 0}.related li{border-top:1px solid #e4ddcf;padding:12px 0}.related a{font:600 17px/1.35 Georgia,"Times New Roman",serif;color:#14283f}
 .empty{background:#fff;border:1px solid #e4ddcf;border-radius:12px;padding:24px;text-align:center;margin-top:24px}
 .draftnote{background:#fff3cd;border:1px solid #e0c36c;border-radius:8px;padding:12px;font:14px Arial,sans-serif;margin:0 0 16px}
+
+.cats{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0}.cats a{font:600 14px Arial,sans-serif;color:#14283f;text-decoration:none;border:1px solid #d6dbe2;border-radius:999px;padding:9px 14px;background:#fff}
+.cats a[aria-current]{background:#14283f;border-color:#14283f;color:#fff}.cats a:hover{border-color:#14283f}
 @media (min-width:820px){.posts{grid-template-columns:1fr 1fr 1fr}.blog{padding-top:40px}h1.t{font-size:40px}.posts.two{grid-template-columns:1fr 1fr}}`;
+
+// The blog's topics. The slug is the web address (/blog/category/<slug>); keep slugs stable once used.
+export const CATEGORIES = [
+  ['church-structure-and-systems', 'Church Structure & Systems', 'Organization, policies and standard operating procedures that let a Church run with order.'],
+  ['pastoral-leadership', 'Pastoral Leadership', 'Leadership principles and the responsibilities of the pastor.'],
+  ['church-workforce', 'Church Workforce', 'Workers, departments and training: raising a workforce that is faithful, trained and effective.'],
+  ['church-governance', 'Church Governance', 'Boards, elders and accountability.'],
+  ['church-growth-and-retention', 'Church Growth & Retention', 'Discipleship, follow-up and keeping the members God sends.'],
+  ['church-administration', 'Church Administration', 'Finance, operations and management.'],
+];
+export const catName = slug => (CATEGORIES.find(c => c[0] === slug) || [])[1] || '';
+const catNav = (cur = '') => `<nav class=cats aria-label=Topics><a href=/blog${cur ? '' : ' aria-current=page'}>All articles</a>${CATEGORIES.map(([s, n]) => `<a href="/blog/category/${s}"${s === cur ? ' aria-current=page' : ''}>${esc(n)}</a>`).join('')}</nav>`;
 
 const header = v => `<header class=bar><div class=in><a class=logo href=/blog>${esc(v.brand || 'Blog')}</a><nav aria-label=Main>${v.join ? '<a href=/>Home</a>' : ''}<a href=/blog>Articles</a><a class=btn href="${esc(v.join || '')}/">Free book</a></nav></div></header>`;
 const footer = v => `<p class=foot>${esc(v.brand || '')}${v.address ? ', ' + esc(v.address) : ''} &middot; <a href="${esc(v.join || '')}/">Free book</a> &middot; <a href=/blog>Blog</a> &middot; <a href=/blog/rss.xml>RSS</a> &middot; <a href="${esc(v.join || '')}/privacy">Privacy</a></p>`;
 const wrap = (v, title, body, meta) => shell(title, `${header(v)}${body}`, `<style>${CSS}</style>`, { preload: false, rss: v.site + '/blog/rss.xml', ...meta });
 const crumbs = (site, list) => ({ '@type': 'BreadcrumbList', itemListElement: list.map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: site + p })) });
 const org = v => ({ '@type': 'Organization', name: v.brand, url: v.site + '/', logo: v.site + '/static/icon.png' });
-const cardMeta = p => `<p class=meta>${longDate(p.published_at)}${p.author_name ? ` &middot; ${esc(p.author_name)}` : ''} &middot; ${readMinutes(p.body)} min read</p>`;
+const cardMeta = p => `<p class=meta>${catName(p.category) ? `<a href="/blog/category/${esc(p.category)}">${esc(catName(p.category))}</a> &middot; ` : ''}${longDate(p.published_at)}${p.author_name ? ` &middot; ${esc(p.author_name)}` : ''} &middot; ${readMinutes(p.body)} min read</p>`;
 const card = p => `<li class=pc>${p.cover ? `<a href="/blog/${esc(p.slug)}" tabindex=-1 aria-hidden=true><img src="${imgUrl(esc(p.cover))}" alt="" loading=lazy decoding=async width=1200 height=630></a>` : ''}<div class=in>${cardMeta(p)}<h2><a href="/blog/${esc(p.slug)}">${esc(p.title)}</a></h2><p>${esc(summary(p))}</p><a class=more href="/blog/${esc(p.slug)}" aria-label="Read the article: ${esc(p.title)}">Read the article &rarr;</a></div></li>`;
 
 /** v = { site, brand, address, posts, page, pages, author (optional, for the author page) } */
 export function renderList(v) {
-  const a = v.author, path = a ? `/blog/author/${a.slug}` : '/blog', title = a ? `${a.name} | ${v.brand}` : `Blog | ${v.brand}`;
-  const desc = a ? clipDesc(a.bio || `Articles by ${a.name}.`) : `Practical articles for pastors and Church leaders on building Church structures and systems that work, by ${v.brand}.`;
+  const a = v.author, c = !a && CATEGORIES.find(x => x[0] === v.category);
+  const path = a ? `/blog/author/${a.slug}` : c ? `/blog/category/${c[0]}` : '/blog', title = a ? `${a.name} | ${v.brand}` : c ? `${c[1]} | ${v.brand} blog` : `Blog | ${v.brand}`;
+  const desc = a ? clipDesc(a.bio || `Articles by ${a.name}.`) : c ? clipDesc(`${c[2]} Articles for pastors and Church leaders by ${v.brand}.`) : `Practical articles for pastors and Church leaders on building Church structures and systems that work, by ${v.brand}.`;
   const url = v.site + path + (v.page > 1 ? `?page=${v.page}` : '');
-  const body = `<main class="blog wide">${a ? `<p class=crumbs><a href=/blog>Blog</a> &rsaquo; ${esc(a.name)}</p>` : ''}<span class=eyebrow>${a ? esc(a.role || 'Author') : 'Articles'}</span>
-<h1 class=t>${a ? esc(a.name) : 'Build a Church that works'}</h1><p class=lede>${a ? esc(a.bio || '') : 'Practical teaching for pastors, bishops and Church leaders on structures, systems and teams.'}</p>
-${v.posts.length ? `<ul class=posts>${v.posts.map(card).join('')}</ul>` : `<div class=empty><p>New articles are on the way.</p><a class=btn href="${esc(v.join || '')}/" style="max-width:320px;margin:0 auto">Get the free manual</a></div>`}
+  const body = `<main class="blog wide">${a ? `<p class=crumbs><a href=/blog>Blog</a> &rsaquo; ${esc(a.name)}</p>` : c ? `<p class=crumbs><a href=/blog>Blog</a> &rsaquo; ${esc(c[1])}</p>` : ''}<span class=eyebrow>${a ? esc(a.role || 'Author') : c ? 'Topic' : 'Articles'}</span>
+<h1 class=t>${a ? esc(a.name) : c ? esc(c[1]) : 'Build a Church that works'}</h1><p class=lede>${a ? esc(a.bio || '') : c ? esc(c[2]) : 'Practical teaching for pastors, bishops and Church leaders on structures, systems and teams.'}</p>
+${a ? '' : catNav(c ? c[0] : '')}
+${c && !v.posts.length ? `<div class=empty><p>Articles on this topic are on the way.</p><a class=btn href=/blog style="max-width:320px;margin:0 auto">See all articles</a></div>` : v.posts.length ? `<ul class=posts>${v.posts.map(card).join('')}</ul>` : `<div class=empty><p>New articles are on the way.</p><a class=btn href="${esc(v.join || '')}/" style="max-width:320px;margin:0 auto">Get the free manual</a></div>`}
 ${v.pages > 1 ? `<nav class=pager aria-label=Pages>${v.page > 1 ? `<a href="${path}?page=${v.page - 1}">&larr; Newer articles</a>` : '<span></span>'}${v.page < v.pages ? `<a href="${path}?page=${v.page + 1}">Older articles &rarr;</a>` : ''}</nav>` : ''}
 ${footer(v)}</main>`;
-  const ld = { '@context': 'https://schema.org', '@graph': [crumbs(v.site, a ? [['Blog', '/blog'], [a.name, path]] : [['Blog', '/blog']]),
+  const ld = { '@context': 'https://schema.org', '@graph': [crumbs(v.site, a ? [['Blog', '/blog'], [a.name, path]] : c ? [['Blog', '/blog'], [c[1], path]] : [['Blog', '/blog']]),
     a ? { '@type': 'ProfilePage', mainEntity: { '@type': 'Person', name: a.name, jobTitle: a.role || undefined, description: a.bio || undefined, url: v.site + path } }
       : { '@type': 'Blog', name: `${v.brand} blog`, url: v.site + '/blog', publisher: org(v), blogPost: v.posts.map(p => ({ '@type': 'BlogPosting', headline: p.title, url: `${v.site}/blog/${p.slug}`, datePublished: isoDay(p.published_at) })) }] };
-  return wrap(v, title, body, { description: desc, url, ld, noindex: v.page > 1 && !v.posts.length });
+  return wrap(v, title, body, { description: desc, url, ld, noindex: (v.page > 1 || !!c) && !v.posts.length });
 }
 
 /** v = { site, brand, address, post, related, form: { country, eu, consent, note, tracking, button }, preview } */
@@ -112,7 +129,7 @@ ${f.eu ? `<div class=consent><input type=checkbox id=consent name=consent value=
   const a = p.author_name ? `<a href="/blog/author/${esc(p.author)}">${esc(p.author_name)}</a>` : '';
   const updated = p.updated_at && p.published_at && new Date(p.updated_at) - new Date(p.published_at) > 864e5 ? ` &middot; Updated ${longDate(p.updated_at)}` : '';
   const body = `<main class=blog>${v.preview ? `<p class=draftnote><b>Preview.</b> ${p.status === 'published' ? 'This is how the live article looks.' : 'This article is a draft. Only you can see it.'}</p>` : ''}
-<p class=crumbs><a href=/blog>Blog</a> &rsaquo; ${esc(p.title)}</p><article><header><h1 class=t>${esc(p.title)}</h1>
+<p class=crumbs><a href=/blog>Blog</a> &rsaquo; ${catName(p.category) ? `<a href="/blog/category/${esc(p.category)}">${esc(catName(p.category))}</a> &rsaquo; ` : ''}${esc(p.title)}</p><article><header><h1 class=t>${esc(p.title)}</h1>
 <p class=meta>${a ? `By ${a} &middot; ` : ''}${p.published_at ? `<time datetime="${isoDay(p.published_at)}">${longDate(p.published_at)}</time>` : 'Not published yet'}${updated} &middot; ${readMinutes(p.body)} min read</p>
 ${p.excerpt ? `<p class=lede>${esc(p.excerpt)}</p>` : ''}</header>
 ${p.cover ? `<figure class=cover><img src="${imgUrl(esc(p.cover))}" alt="" width=1200 height=630 fetchpriority=high></figure>` : ''}
@@ -122,8 +139,8 @@ ${p.author_name ? `<div class=byline>${p.author === 'kevin-ashwe' ? '<picture><s
 ${sub}
 ${v.related?.length ? `<section class=related><h2>More from the blog</h2><ul>${v.related.map(r => `<li><a href="/blog/${esc(r.slug)}">${esc(r.title)}</a><p class=meta>${longDate(r.published_at)} &middot; ${readMinutes(r.body)} min read</p></li>`).join('')}</ul></section>` : ''}
 ${footer(v)}</main><script>${FORM_JS}</script>${f.scripts || ''}`;
-  const ld = { '@context': 'https://schema.org', '@graph': [crumbs(v.site, [['Blog', '/blog'], [p.title, '/blog/' + p.slug]]),
-    { '@type': 'BlogPosting', headline: p.title, description: desc, url, mainEntityOfPage: url, datePublished: isoDay(p.published_at), dateModified: isoDay(p.updated_at || p.published_at),
+  const ld = { '@context': 'https://schema.org', '@graph': [crumbs(v.site, [['Blog', '/blog'], ...(catName(p.category) ? [[catName(p.category), '/blog/category/' + p.category]] : []), [p.title, '/blog/' + p.slug]]),
+    { '@type': 'BlogPosting', headline: p.title, description: desc, articleSection: catName(p.category) || undefined, url, mainEntityOfPage: url, datePublished: isoDay(p.published_at), dateModified: isoDay(p.updated_at || p.published_at),
       wordCount: plain(p.body).split(' ').length, image: p.cover ? v.site + imgUrl(p.cover) : v.site + '/static/og.jpg',
       author: p.author_name ? { '@type': 'Person', name: p.author_name, url: `${v.site}/blog/author/${p.author}` } : org(v), publisher: org(v), inLanguage: 'en' }] };
   return wrap(v, `${p.title} | ${v.brand}`, body, { description: desc, url, type: 'article', image: p.cover ? imgUrl(p.cover) : '', ld, noindex: !!v.preview });
