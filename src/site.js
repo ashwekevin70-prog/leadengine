@@ -110,7 +110,7 @@ const ld = (path) => {
     sameAs: C.social.map(s => s[1]).concat(C.academy) };
   const school = { '@type': 'EducationalOrganization', '@id': base + '/#school', name: 'The School of the Local Church', foundingDate: '2009', founder: { '@id': base + '/#kevin' }, url: base + '/training',
     address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressCountry: 'NG' }, email: C.email, telephone: C.phones[0] };
-  const church = { '@type': 'Church', '@id': base + '/#church', name: 'Gracedale Church', alternateName: 'WORDLife Assembly', url: base + '/church',
+  const church = { '@type': 'Church', '@id': base + '/#church', name: 'Gracedale Church', url: base + '/church',
     address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressRegion: 'FCT', addressCountry: 'NG' } };
   return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [person, school, church, { '@type': 'WebPage', url: base + (path === '/' ? '/' : path), name: '' }] }).replace(/</g, '\\u003c')}</script>`;
 };
@@ -180,8 +180,7 @@ export function trainingPage() {
 <div class=photo>${pic('training-group', 'Church workers and leaders with Kevin Ashwe after a training', { w: 1024, h: 768, eager: true })}</div></div></section>
 <section class=alt><div class=w><div class="split wide"><div><h2>${esc(T.schoolTitle)}</h2>${T.school.map(p => `<p>${esc(p)}</p>`).join('')}</div>
 <div><h2>${esc(T.booksTitle)}</h2><p>${esc(T.books)}</p><div class=btns><a class=btn href="/store">${esc(T.booksButton)}</a></div></div></div></div></section>
-<section id=events><div class=w><div class=split><div><h2>${esc(T.eventsTitle)}</h2><p>${esc(T.events)}</p><div class=btns><a class="btn gold" href="/contact?topic=training">${esc(T.eventsButton)}</a></div></div>
-<div class=gallery>${pic('certificate-1', 'A participant receives a certificate from Kevin Ashwe', { w: 700, h: 851 })}${pic('certificate-2', 'A young worker receives a certificate of participation', { w: 700, h: 851 })}</div></div></div></section>
+<section id=events><div class=w><div><div style="max-width:720px"><h2>${esc(T.eventsTitle)}</h2><p>${esc(T.events)}</p><div class=btns><a class="btn gold" href="/contact?topic=training">${esc(T.eventsButton)}</a></div></div></div></div></section>
 <section class=alt id=consulting><div class=w><h2>${esc(T.consultingTitle)}</h2><p class=lead>${esc(T.consultingLead)}</p>
 <div class="cards four">${T.consulting.map(([t, d]) => `<div class=card><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div>
 <div class=btns><a class=btn href="/contact?topic=consulting">${esc(T.consultingButton)}</a></div></div></section>

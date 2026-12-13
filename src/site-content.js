@@ -67,15 +67,15 @@ export const SITE_CONTENT = {
 
   church: {
     title: 'Gracedale Church, Wuse, Abuja',
-    description: 'Gracedale Church is a local Church in Wuse, Abuja, pastored by Kevin and Franca Ashwe, where people are taught the Word and encounter the power of the Holy Ghost. Formerly WORDLife Assembly.',
+    description: 'Gracedale Church is a local Church in Wuse, Abuja, pastored by Kevin and Franca Ashwe, where people are taught the Word and encounter the power of the Holy Ghost.',
     h1: 'Gracedale Church',
     lead: 'A local Church in Wuse, Abuja, where people are loved, taught the Word, encounter the Power of the Holy Ghost and are trained to serve the Lord.',
     story: [
-      'Gracedale Church is the local Church I pastor with my wife, Franca Ashwe. It was formerly called WORDLife Assembly.',
+      'Gracedale Church is the local Church I pastor with my wife, Franca Ashwe.',
       'The Church began in Wusasa, Zaria, and is now based in Wuse, Abuja.',
       'Everything I teach other pastors, we first live out here: sound teaching, the power of the Holy Ghost, clear structure, faithful workers and a warm welcome for every new person.',
     ],
-    facts: [['Pastors', 'Kevin and Franca Ashwe'], ['Location', 'Wuse, Abuja, Nigeria'], ['Formerly', 'WORDLife Assembly'], ['Service times', 'Send us a message and we will share them']],
+    facts: [['Pastors', 'Kevin and Franca Ashwe'], ['Location', 'Wuse, Abuja, Nigeria'], ['Service times', 'Send us a message and we will share them']],
     valuesTitle: 'What you will find here',
     values: [
       ['The power of God', 'Experience the power of God and the demonstrations of the Spirit of God in our meetings.'],
@@ -96,11 +96,11 @@ export const SITE_CONTENT = {
     lead: 'Commissioned by God to teach, train and equip believers for effective and efficient service in their local Churches.',
     schoolTitle: 'The School of the Local Church',
     school: [
-      'The School of the Local Church began in 2009 as Church Pillars Institute. It is registered in Nigeria and based in Wuse, Abuja.',
+      'The School of the Local Church began in 2009. It is registered in Nigeria and based in Wuse, Abuja.',
       'We train pastors and Church leaders, and we help them raise faithful workers and build Churches with order. We do this through books and training manuals, seminars and retreats, a community of about 6,000 pastors on WhatsApp and email, and hands-on consulting.',
     ],
     eventsTitle: 'Trainings and conferences',
-    events: 'We train pastors, Church leaders and workers at pastors\' conferences, leadership conferences, retreats, seminars and conventions. At the Awka Strategic Church Leadership Conference, participants received certificates after the training.',
+    events: 'We train pastors, Church leaders and workers at pastors\' conferences, leadership conferences, retreats, seminars and conventions.',
     eventsButton: 'Invite me to train your pastors, leaders or workers',
     consultingTitle: 'Church structure consulting',
     consultingLead: 'For pastors who want help putting structure and systems in place, not just reading about them.',
