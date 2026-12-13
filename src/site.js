@@ -186,7 +186,8 @@ const ld = (path) => {
   const school = { '@type': 'EducationalOrganization', '@id': base + '/#school', name: 'The School of the Local Church', foundingDate: '2009', founder: { '@id': base + '/#kevin' }, url: base + '/training',
     address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressCountry: 'NG' }, email: C.email, telephone: C.phones[0] };
   const church = { '@type': 'Church', '@id': base + '/#church', name: 'Gracedale Church', url: base + '/church',
-    address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressRegion: 'FCT', addressCountry: 'NG' } };
+    address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressRegion: 'FCT', addressCountry: 'NG' },
+    openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: 'Sunday', opens: '08:00' }, { '@type': 'OpeningHoursSpecification', dayOfWeek: 'Wednesday', opens: '18:00' }] };
   return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [person, school, church] }).replace(/</g, '\\u003c')}</script>`;
 };
 

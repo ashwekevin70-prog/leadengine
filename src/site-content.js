@@ -78,7 +78,7 @@ export const SITE_CONTENT = {
       'The Church began in Wusasa, Zaria, and is now based in Wuse, Abuja.',
       'Everything I teach other pastors, we first live out here: sound teaching, the power of the Holy Ghost, clear structure, faithful workers and a warm welcome for every new person.',
     ],
-    facts: [['Pastors', 'Kevin and Franca Ashwe'], ['Location', 'Wuse, Abuja, Nigeria'], ['Service times', 'Send us a message and we will share them']],
+    facts: [['Pastors', 'Kevin and Franca Ashwe'], ['Location', 'Wuse, Abuja, Nigeria'], ['Service times', 'Sundays at 8am and Wednesdays at 6pm']],
     valuesTitle: 'What you will find here',
     values: [
       ['The power of God', 'Experience the power of God and the demonstrations of the Spirit of God in our meetings.'],
@@ -88,8 +88,8 @@ export const SITE_CONTENT = {
       ['A place to serve', 'Every member can find a place in the workforce, with training for every department.'],
     ],
     visitTitle: 'Plan your visit',
-    visit: 'We are in Wuse, Abuja. Send us a message or call, and we will share our service times and directions with you.',
-    visitButton: 'Ask for service times',
+    visit: 'Join us on Sundays at 8am and Wednesdays at 6pm in Wuse, Abuja. Send us a message or call, and we will share directions with you.',
+    visitButton: 'Ask for directions',
   },
 
   training: {
