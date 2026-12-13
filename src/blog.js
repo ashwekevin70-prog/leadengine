@@ -43,7 +43,8 @@ export async function seedBlogPosts(dir = new URL('./blog-posts/', import.meta.u
     const t = fs.readFileSync(new URL(f, dir), 'utf8').replace(/\r/g, ''), m = /^---\n([\s\S]*?)\n---\n+/.exec(t); if (!m) continue;
     const fm = Object.fromEntries(m[1].split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim().replace(/^"(.*)"$/, '$1')]));
     const slug = slugify(fm.slug || fm.title); if (!slug || s['blog_seed_' + slug]) continue;
-    const r = await q(`INSERT INTO blog_posts(slug,title,excerpt,body,status) VALUES($1,$2,$3,$4,'draft') ON CONFLICT(slug) DO NOTHING`, [slug, fm.title || slug, fm.excerpt || '', t.slice(m[0].length).trim()]);
+    const category = CATEGORIES.some(c => c[0] === fm.category) ? fm.category : '';
+    const r = await q(`INSERT INTO blog_posts(slug,title,excerpt,body,status,category) VALUES($1,$2,$3,$4,'draft',$5) ON CONFLICT(slug) DO NOTHING`, [slug, fm.title || slug, fm.excerpt || '', t.slice(m[0].length).trim(), category]);
     await setSetting('blog_seed_' + slug, '1'); n += r.rowCount;
   }
   if (n) clearBlogCache(); return n;
