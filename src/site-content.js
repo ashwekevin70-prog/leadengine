@@ -23,9 +23,9 @@ export const SITE_CONTENT = {
     eyebrow: 'Pastor, trainer and author',
     h1: 'Helping pastors build Churches that work, grow and last',
     lead: 'I train pastors, Church leaders and workers, and I help pastors put the structure and systems in place so the Church does not depend on one person.',
-    record: 'Since 2009, through The School of the Local Church, I have trained Church workers, written more than 60 books and manuals, and built a community of 6,000 pastors. Today our materials are used on four continents.',
+    record: 'Since 2009, I have trained Church workers, written more than 60 books and manuals, and built a community of 6,000 pastors. Today our materials are used on four continents.',
     schoolTitle: 'The School of the Local Church',
-    school: 'Commissioned by God to teach, train and equip believers for effective and efficient service in their local Churches. Since 2009 the School has trained pastors, Church leaders and workers through books and manuals, seminars and retreats, consulting and Church Workers Academy.',
+    school: 'Our training ministry, commissioned to teach, train and equip believers for effective and efficient service in their local Churches.',
     schoolButton: 'About the School',
     helpTitle: 'How I can help you',
     help: [
