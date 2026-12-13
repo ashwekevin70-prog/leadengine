@@ -10,7 +10,7 @@ const E = process.env;
 export const MAIN = () => String(E.STORE_URL || '').replace(/\/+$/, '');
 export const mainHost = () => { try { return new URL(MAIN()).host; } catch { return ''; } };
 const PAGES = ['/', '/about', '/church', '/training', '/contact'];
-export const SITE_PAGES = ['/about', '/church', '/training', '/contact', '/store']; // for the sitemap (src/blog.js)
+export const SITE_PAGES = ['/about', '/church', '/training', '/contact']; // for the sitemap (src/blog.js)
 // Paths that belong on the main address (the store and what it needs).
 const KEEP = /^\/(blog(\/|$)|llms\.txt$|[a-f0-9]{32}\.txt$|store(\/|$)|store-assets\/|thank-?you\/?$|static\/|media\/covers\/|site\/|robots\.txt$|sitemap\.xml$|favicon\.ico$|health$|webhook\/)/;
 
@@ -173,7 +173,7 @@ const pic = (name, alt, { w, h, eager = false } = {}) => `<picture><source srcse
 const arch = (name, alt, w, h) => `<div class=arch><div class=frame>${pic(name, alt, { w, h, eager: true })}</div></div>`;
 // The arch as a small mark (Church page), drawn in gold.
 const GLYPH = `<svg class=glyph viewBox="0 0 64 80" aria-hidden=true><path d="M4 79V32a28 28 0 0 1 56 0v47" fill=none stroke="#b8912a" stroke-width="2"/><path d="M16 79V36a16 16 0 0 1 32 0v43" fill=none stroke="#b8912a" stroke-width="1.2" opacity=".6"/></svg>`;
-const NAV = [['/', 'Home'], ['/about', 'About'], ['/church', 'Our Church'], ['/training', 'Training'], ['/blog', 'Blog'], ['/store', 'Resources'], ['/contact', 'Contact']];
+const NAV = [['/', 'Home'], ['/about', 'About'], ['/church', 'Our Church'], ['/training', 'Training'], ['/blog', 'Blog'], [C.materials, 'Resources'], ['/contact', 'Contact']];
 const navList = cur => `<ul>${NAV.map(([h, t]) => `<li><a href="${h}"${h === cur ? ' aria-current=page' : ''}>${t}</a></li>`).join('')}</ul>`;
 const freeBook = () => String(E.SITE_URL || 'https://join.kevinashwe.com').replace(/\/+$/, '');
 const tel = p => p.replace(/\s/g, '');
@@ -202,7 +202,7 @@ export function layout({ path, title, description, body, image = 'kevin-suit' })
 <details class=menu><summary>Menu</summary><nav class=nav aria-label=Main>${navList(path)}</nav></details></div></header>
 <main id=main>${body}</main>
 <footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe Ministries</a><p>${esc(C.tagline)} Senior Pastor of Gracedale Church and founder of The School of the Local Church, Wuse, Abuja, Nigeria.</p></div>
-<div><h3>Explore</h3><ul><li><a href="/about">About</a></li><li><a href="/church">Gracedale Church</a></li><li><a href="/training">Training and consulting</a></li><li><a href="/blog">Blog</a></li><li><a href="/store">Books and resources</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
+<div><h3>Explore</h3><ul><li><a href="/about">About</a></li><li><a href="/church">Gracedale Church</a></li><li><a href="/training">Training and consulting</a></li><li><a href="/blog">Blog</a></li><li><a href="${esc(C.materials)}">Books and resources</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
 <div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${tel(p)}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
 <p class=fine>&copy; ${new Date().getFullYear()} Kevin Ashwe Ministries. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer></body></html>`;
 }
@@ -218,7 +218,7 @@ ${arch('kevin-suit', 'Kevin Ashwe', 900, 900)}</div></section>
 <section class=sec><div class=w><h2>${esc(H.helpTitle)}</h2><hr class=rule><div class=ledger>${H.help.map(([t, d, href, more]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p><a class=go href="${esc(href)}">${esc(more)}</a></div>`).join('')}</div></div></section>
 <section class="sec on-ink"><div class=w><div class=book><picture><source srcset="/static/cover.webp" type="image/webp"><img src="/static/cover.jpg" alt="Cover of 23 Signs Your Church Structure or System Is Broken" width=400 height=600 loading=lazy></picture>
 <div><h2>${esc(H.bookTitle)}</h2><p>${esc(H.book)}</p><div class=acts><a class="btn gold" href="${esc(freeBook())}">${esc(H.bookButton)}</a></div></div></div></div></section>
-<section class=sec><div class=w><div class="split wide mid"><div><h2>${esc(H.bundleTitle)}</h2><p class=lead>${esc(H.bundle)}</p><div class=acts><a class=btn href="/store">${esc(H.bundleButton)}</a></div></div>
+<section class=sec><div class=w><div class="split wide mid"><div><h2>${esc(H.bundleTitle)}</h2><p class=lead>${esc(H.bundle)}</p><div class=acts><a class=btn href="${esc(C.bundleLink)}">${esc(H.bundleButton)}</a></div></div>
 <div><h3>Inside the bundle</h3><ul class=diamonds>${H.bundleItems.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div></div></section>
 <section class="sec stone"><div class=w><blockquote class=quote><p>${esc(H.quote)}</p><cite>Kevin Ashwe</cite></blockquote></div></section>
 <section class=sec><div class=w><div class="split mid"><div class="photo framed">${pic('kevin-desk', 'Kevin Ashwe at his desk', { w: 600, h: 600 })}</div>
@@ -232,7 +232,7 @@ export function aboutPage() {
 <section class="sec stone"><div class=w><div class="split wide"><div class=measure>${A.story.map(p => `<p>${esc(p)}</p>`).join('')}<div class=acts><a class=btn href="/contact">Contact me</a><a class="btn ghost" href="/training">Our training mission</a></div></div>
 <div><h2>${esc(A.rolesTitle)}</h2><ul class=facts>${A.roles.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul>
 <h2 style="margin-top:40px">${esc(A.eduTitle)}</h2><ul class=facts>${A.edu.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul></div></div></div></section>
-<section class=sec><div class=w><h2>${esc(A.writeTitle)}</h2><hr class=rule><ul class=diamonds style="max-width:640px">${A.write.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class=acts><a class=btn href="/store">See the books and manuals</a></div></div></section>` });
+<section class=sec><div class=w><h2>${esc(A.writeTitle)}</h2><hr class=rule><ul class=diamonds style="max-width:640px">${A.write.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class=acts><a class=btn href="${esc(C.materials)}">See the books and manuals</a></div></div></section>` });
 }
 
 export function churchPage() {
@@ -261,7 +261,7 @@ export function trainingPage() {
 <section class="sec on-ink" id=academy><div class=w><h2>${esc(T.academyTitle)}</h2><p class=lead style="color:#d9dfe8">${esc(T.academy)}</p>
 <div class=tracks style="margin-top:32px">${T.tracks.map(([t, list]) => `<div><h3>${esc(t)}</h3><ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
 <div class=acts><a class="btn gold" href="${esc(C.academy)}">${esc(T.academyButton)}</a></div></div></section>
-<section class=sec><div class=w><div class="split mid"><div><h2>${esc(T.booksTitle)}</h2><p class=lead>${esc(T.books)}</p></div><div><a class=btn href="/store">${esc(T.booksButton)}</a></div></div></div></section>` });
+<section class=sec><div class=w><div class="split mid"><div><h2>${esc(T.booksTitle)}</h2><p class=lead>${esc(T.books)}</p></div><div><a class=btn href="${esc(C.materials)}">${esc(T.booksButton)}</a></div></div></div></section>` });
 }
 
 export function contactPage({ values = {}, error = '', sent = false } = {}) {

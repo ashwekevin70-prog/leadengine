@@ -21,5 +21,5 @@ test('pages: no dashes, no pen name, Church capitalised, escaped values', () => 
   assert.ok(!/croyle/i.test(all + JSON.stringify(SITE_CONTENT)), 'pen name never shown');
   assert.ok(!/ church\b/.test(JSON.stringify(SITE_CONTENT).replace(/Gracedale Church|local Church/g, '')), 'Church has a capital C');
   assert.ok(all.includes('&lt;b&gt;x&lt;/b&gt;'));
-  for (const p of ['/about', '/church', '/training', '/contact', '/store']) assert.ok(homePage().includes(`href="${p}"`));
+  for (const p of ['/about', '/church', '/training', '/contact', 'https://kevinashwe.selar.com', 'https://kevinashwe.selar.com/016120o510']) assert.ok(homePage().includes(`href="${p}"`));
 });

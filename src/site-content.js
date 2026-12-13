@@ -2,6 +2,9 @@
 // no em dashes or en dashes. Facts come from Kevin's own profile (Dec 13, 2026). The pen name is never mentioned on this site.
 export const SITE_CONTENT = {
   name: 'Kevin Ashwe',
+  // Books and materials are sold on Selar until our own store is ready.
+  materials: 'https://kevinashwe.selar.com',
+  bundleLink: 'https://kevinashwe.selar.com/016120o510',
   tagline: 'Kevin Ashwe trains pastors, Church leaders and workers.',
   email: 'localchurchschool@gmail.com',
   phones: ['+234 806 222 6124', '+234 902 397 2335'],
@@ -23,7 +26,7 @@ export const SITE_CONTENT = {
     record: 'Since 2009, I have trained Church workers, written more than 60 books and manuals, and built a community of 6,000 pastors. Today our materials are used on four continents.',
     helpTitle: 'How I can help you',
     help: [
-      ['Books and training manuals', 'Practical manuals for every department: ushers, greeters, deacons, media, Sunday School, new converts and more.', '/store', 'See the resources'],
+      ['Books and training manuals', 'Practical manuals for every department: ushers, greeters, deacons, media, Sunday School, new converts and more.', 'https://kevinashwe.selar.com', 'See the resources'],
       ['Training for pastors, leaders and workers', 'Pastors\' conferences, leadership trainings, seminars, retreats and workshops for Church workers, in person or online.', '/contact?topic=training', 'Invite me to train'],
       ['Church structure consulting', 'A health check of your Church, then the structure and systems installed with your team.', '/training#consulting', 'How consulting works'],
       ['Church Workers Academy', 'An online Bible school for workers, leaders and pastors. Study on your phone and earn a certificate.', '/training#academy', 'About the Academy'],
