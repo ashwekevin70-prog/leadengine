@@ -2,7 +2,7 @@
 // no em dashes or en dashes. Facts come from Kevin's own profile (Dec 13, 2026). The pen name is never mentioned on this site.
 export const SITE_CONTENT = {
   name: 'Kevin Ashwe',
-  tagline: 'Kevin Ashwe trains Church leaders and workers.',
+  tagline: 'Kevin Ashwe trains pastors, Church leaders and workers.',
   email: 'localchurchschool@gmail.com',
   phones: ['+234 806 222 6124', '+234 902 397 2335'],
   whatsapp: '2348062226124',
@@ -15,16 +15,16 @@ export const SITE_CONTENT = {
   academy: 'https://churchworkersacademy.com',
 
   home: {
-    title: 'Kevin Ashwe | Training Church leaders and workers',
+    title: 'Kevin Ashwe | Training pastors, Church leaders and workers',
     description: 'Kevin Ashwe is a pastor, trainer and author in Abuja, Nigeria. He helps pastors build Churches with clear structure, faithful workers and healthy systems.',
     eyebrow: 'Pastor, trainer and author',
     h1: 'Helping pastors build Churches that work, grow and last',
-    lead: 'I train Church leaders and workers, and I help pastors put the structure and systems in place so the Church does not depend on one person.',
+    lead: 'I train pastors, Church leaders and workers, and I help pastors put the structure and systems in place so the Church does not depend on one person.',
     stats: [['Since 2009', 'training Church workers'], ['60+', 'books and manuals'], ['6,000', 'pastors in our community'], ['4 continents', 'where our materials are used']],
     helpTitle: 'How I can help you',
     help: [
       ['Books and training manuals', 'Practical manuals for every department: ushers, greeters, deacons, media, Sunday School, new converts and more.', '/store', 'See the resources'],
-      ['Training for your workers', 'Seminars, retreats and workshops for Church workers and leaders, in person or online.', '/contact?topic=training', 'Invite me to train'],
+      ['Training for pastors, leaders and workers', 'Pastors\' conferences, leadership trainings, seminars, retreats and workshops for Church workers, in person or online.', '/contact?topic=training', 'Invite me to train'],
       ['Church structure consulting', 'A health check of your Church, then the structure and systems installed with your team.', '/training#consulting', 'How consulting works'],
       ['Church Workers Academy', 'An online Bible school for workers, leaders and pastors. Study on your phone and earn a certificate.', '/training#academy', 'About the Academy'],
     ],
@@ -40,11 +40,11 @@ export const SITE_CONTENT = {
 
   about: {
     title: 'About Kevin Ashwe',
-    description: 'Kevin Ashwe is the senior pastor of Gracedale Church, Abuja, and the founder of The School of the Local Church. Since 2009 he has trained Church workers and leaders.',
+    description: 'Kevin Ashwe is the senior pastor of Gracedale Church, Abuja, and the founder of The School of the Local Church. Since 2009 he has trained pastors, Church leaders and workers.',
     h1: 'About Kevin Ashwe',
     lead: 'Pastor, trainer of Church workers, author and Bible teacher.',
     story: [
-      'I am Kevin Ashwe. I am a pastor, and I train Church workers and leaders. My passion is to see efficient, effective and vibrant local Churches.',
+      'I am Kevin Ashwe. I am a pastor, and I train pastors, Church leaders and workers. My passion is to see efficient, effective and vibrant local Churches.',
       'I gave my life to Christ in 1997 and was discipled at Praise Church, Zaria. I still relate with that Church and preach there.',
       'I studied at Evangel Christian University: a Diploma in Ministerial Education, then a Bachelor of Arts in Theology in 2008. After that I taught in a Bible school for eight years.',
       'In 2009 I started what is now The School of the Local Church. Its work is simple: to teach, train and equip believers for effective and efficient service in their local Churches.',
@@ -96,11 +96,11 @@ export const SITE_CONTENT = {
     schoolTitle: 'The School of the Local Church',
     school: [
       'The School of the Local Church began in 2009 as Church Pillars Institute. It is registered in Nigeria and based in Bwari, Abuja.',
-      'We help pastors raise faithful workers and build Churches with order. We do this through books and training manuals, seminars and retreats, a community of about 6,000 pastors on WhatsApp and email, and hands-on consulting.',
+      'We train pastors and Church leaders, and we help them raise faithful workers and build Churches with order. We do this through books and training manuals, seminars and retreats, a community of about 6,000 pastors on WhatsApp and email, and hands-on consulting.',
     ],
     eventsTitle: 'Trainings and conferences',
-    events: 'We train Church workers and leaders at retreats, seminars, conventions and leadership conferences. At the Awka Strategic Church Leadership Conference, participants received certificates after the training.',
-    eventsButton: 'Invite me to train your workers',
+    events: 'We train pastors, Church leaders and workers at pastors\' conferences, leadership conferences, retreats, seminars and conventions. At the Awka Strategic Church Leadership Conference, participants received certificates after the training.',
+    eventsButton: 'Invite me to train your pastors, leaders or workers',
     consultingTitle: 'Church structure consulting',
     consultingLead: 'For pastors who want help putting structure and systems in place, not just reading about them.',
     consulting: [
@@ -125,10 +125,10 @@ export const SITE_CONTENT = {
 
   contact: {
     title: 'Contact Kevin Ashwe',
-    description: 'Invite Kevin Ashwe to train your workers, ask about consulting or Church Workers Academy, or plan a visit to Gracedale Church.',
+    description: 'Invite Kevin Ashwe to train your pastors, leaders or workers, ask about consulting or Church Workers Academy, or plan a visit to Gracedale Church.',
     h1: 'Contact us',
-    lead: 'Write to us about training, consulting, an invitation to speak, the Academy, or a visit to Gracedale Church. A real person reads every message.',
-    topics: [['training', 'Training for my Church workers'], ['consulting', 'Church structure consulting'], ['speaking', 'Invitation to speak or minister'], ['academy', 'Church Workers Academy'], ['resources', 'Books and resources'], ['church', 'Visiting Gracedale Church'], ['prayer', 'Prayer or counsel'], ['other', 'Something else']],
+    lead: 'Write to us about training, consulting, an invitation to speak, the Academy, or a visit to Gracedale Church. We read every message and reply to you personally.',
+    topics: [['training', 'Training for pastors, leaders or workers'], ['consulting', 'Church structure consulting'], ['speaking', 'Invitation to speak or minister'], ['academy', 'Church Workers Academy'], ['resources', 'Books and resources'], ['church', 'Visiting Gracedale Church'], ['prayer', 'Prayer or counsel'], ['other', 'Something else']],
     thanks: 'Thank you. Your message has reached us. We usually reply within two working days. If it is urgent, send a WhatsApp message too.',
   },
 };
