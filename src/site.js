@@ -164,6 +164,7 @@ form.contact .btn{margin-top:18px;width:100%}
 .foot{background:var(--ink);color:#b8c3d1;padding:56px 0 28px;font-size:15px}
 .foot .w{display:grid;gap:32px}
 @media (min-width:900px){.foot .w{grid-template-columns:1.4fr 1fr 1fr}}
+.foot .where{font-size:14px;opacity:.75;margin-top:-4px}
 .foot .mark{color:#fff;font-size:28px;display:inline-block;margin-bottom:12px}
 .foot h3{font:600 14px var(--sans);color:#fff;margin-bottom:12px}
 .foot ul{list-style:none;margin:0;padding:0}.foot li{margin-bottom:8px}
@@ -203,7 +204,7 @@ export function layout({ path, title, description, body, image = 'kevin-suit' })
 <header class=top><div class=w><a class=mark href="/">Kevin Ashwe Ministries</a><nav class="nav full" aria-label=Main>${navList(path)}</nav>
 <details class=menu><summary>Menu</summary><nav class=nav aria-label=Main>${navList(path)}</nav></details></div></header>
 <main id=main>${body}</main>
-<footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe Ministries</a><p>Home of The School of the Local Church and Gracedale Church, Wuse, Abuja, Nigeria. ${esc(C.tagline)}</p></div>
+<footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe Ministries</a><p>Raising pastors, Church leaders and workers who build Churches that work, grow and last.</p><p class=where>The School of the Local Church and Gracedale Church<br>Wuse, Abuja, Nigeria</p></div>
 <div><h3>Explore</h3><ul><li><a href="/about">About</a></li><li><a href="/church">Gracedale Church</a></li><li><a href="/training">Training and consulting</a></li><li><a href="/blog">Blog</a></li><li><a href="${esc(C.materials)}">Books and resources</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
 <div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${tel(p)}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
 <p class=fine>&copy; ${new Date().getFullYear()} Kevin Ashwe Ministries. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer></body></html>`;
