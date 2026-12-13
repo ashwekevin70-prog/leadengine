@@ -25,7 +25,7 @@ export const SITE_CONTENT = {
     lead: "I help pastors develop faithful leaders, establish effective Church systems, and build local Churches that function with order, grow in strength, and remain effective beyond the pastor's personal involvement in every operation.",
     record: 'Since 2009, I have trained Church workers, written more than 60 books and manuals, and built a community of 6,000 pastors. Today our materials are used on four continents.',
     familyTitle: 'Our ministries',
-    familyLead: 'Kevin Ashwe Ministries serves the local Church through five arms.',
+    familyLead: 'Kevin Ashwe Ministries serves the local Church and the body of Christ through five arms:',
     family: [
       ['The School of the Local Church', 'Our training institution since 2009. It teaches, trains and equips believers for service in their local Churches.', '/training', 'About the School'],
       ['Church Workers Academy', 'The School\'s online Bible school. Study on your phone and earn a certificate.', '/academy', 'About the Academy'],

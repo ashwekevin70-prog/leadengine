@@ -232,14 +232,19 @@ export function layout({ path, title, description, body, image = 'kevin-suit' })
 <meta property="og:type" content=website><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(base)}/site/${image}.jpg"><meta name="twitter:card" content=summary_large_image>
 <meta name=theme-color content="#0f1e33"><link rel=icon href="/static/icon.png"><link rel=apple-touch-icon href="/static/apple-touch-icon.png">
 <style>${CSS}</style>${ld(path)}</head><body><a class=skip href="#main">Skip to content</a>
-<header class=top><div class=w><a class=mark href="/">Kevin Ashwe Ministries</a><nav class="nav full" aria-label=Main>${navList(path)}</nav>
-<details class=menu><summary>Menu</summary><nav class=nav aria-label=Main>${navList(path)}</nav></details></div></header>
+${siteHeader(path)}
 <main id=main>${body}</main>
-<footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe Ministries</a><p>Raising pastors, Church leaders and workers who build Churches that work, grow, and last.</p><p class=where>The School of the Local Church and Gracedale Church<br>Wuse, Abuja, Nigeria</p></div>
+${siteFooter()}</body></html>`;
+}
+
+// The header, footer and styles are shared with the blog (src/blog-render.js), so every page on the main address looks the same.
+export const SITE_CSS = () => CSS;
+export const siteHeader = path => `<header class=top><div class=w><a class=mark href="/">Kevin Ashwe Ministries</a><nav class="nav full" aria-label=Main>${navList(path)}</nav>
+<details class=menu><summary>Menu</summary><nav class=nav aria-label=Main>${navList(path)}</nav></details></div></header>`;
+export const siteFooter = () => `<footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe Ministries</a><p>Raising pastors, Church leaders and workers who build Churches that work, grow, and last.</p><p class=where>The School of the Local Church and Gracedale Church<br>Wuse, Abuja, Nigeria</p></div>
 <div><h3>Our ministries</h3><ul><li><a href="/training">The School of the Local Church</a></li><li><a href="/academy">Church Workers Academy</a></li><li><a href="${esc(C.materials)}">Books and Publications</a></li><li><a href="/consulting">Church Structure Consulting</a></li><li><a href="/church">Gracedale Church</a></li></ul><h3 style="margin-top:26px">More</h3><ul><li><a href="/about">About Kevin Ashwe</a></li><li><a href="/blog">Blog</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
 <div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${tel(p)}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
-<p class=fine>&copy; ${new Date().getFullYear()} Kevin Ashwe Ministries. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer></body></html>`;
-}
+<p class=fine>&copy; ${new Date().getFullYear()} Kevin Ashwe Ministries. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer>`;
 
 // ---------- pages ----------
 export function homePage() {
