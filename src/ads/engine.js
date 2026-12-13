@@ -11,6 +11,7 @@ import { retryConversions } from './conversions.js';
 import { SITE, alertAdmin } from '../mail.js';
 import { remember, upsertFact, reviewOutcomes } from './memory.js';
 import { detect } from './anomaly.js';
+import { saleValueSQL } from './sales.js';
 import { audienceInsights, angleBoard, angleOdds, angleText, anglePlan, creativeBoard, creativeText, pickStyle, comboFindings, angleOf } from './insights.js';
 import { forecastBudget, forecastText, forecastLaunch, launchText, goalPlan, goalText } from './forecast.js';
 import { upcoming, calendarText, weekdayPattern, cautionNow } from './calendar.js';
@@ -54,10 +55,10 @@ export function accountWarnings(accounts) { // problems that make numbers wrong,
 
 // 2. CONTEXT: platform numbers + real funnel numbers, per ad and per budget holder ----------------------------
 // Signups, confirmed, engaged, downloaded and buyers per platform, campaign and ad, for people who came from an ad in a date range.
-const FUNNEL = `SELECT CASE WHEN lower(utm_source) IN ('google','youtube','yt','adwords') THEN 'google' ELSE 'meta' END platform, utm_campaign camp, utm_content ad,
+const FUNNEL = sales => `SELECT CASE WHEN lower(utm_source) IN ('google','youtube','yt','adwords') THEN 'google' ELSE 'meta' END platform, utm_campaign camp, utm_content ad,
          count(*) signups, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) confirmed, count(*) FILTER (WHERE last_engaged_at IS NOT NULL) engaged, count(*) FILTER (WHERE downloaded_at IS NOT NULL) downloaded,
          count(*) FILTER (WHERE 'customer' = ANY(tags) OR EXISTS (SELECT 1 FROM purchases p WHERE p.subscriber_id=subscribers.id)) buyers,
-         coalesce(sum((SELECT sum(amount) FROM purchases p WHERE p.subscriber_id=subscribers.id)),0) revenue
+         coalesce(sum((SELECT sum(${saleValueSQL(sales)}) FROM purchases p WHERE p.subscriber_id=subscribers.id)),0) revenue
        FROM subscribers WHERE utm_campaign IS NOT NULL AND ${ATTR_AT} >= $1::date AND ${ATTR_AT} < $2::date + 1
          AND lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig','google','youtube','yt','adwords') GROUP BY 1,2,3`;
 export async function buildContext(S, now = new Date()) {
@@ -66,9 +67,9 @@ export async function buildContext(S, now = new Date()) {
     q(`SELECT * FROM ad_entities WHERE status <> 'GONE'`),
     q(`SELECT platform, ad_ext, sum(spend) spend, sum(impressions) imp, sum(clicks) clicks, sum(platform_leads) leads, sum(platform_sales) sales, max(frequency) freq FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [from, to]),
     q(`SELECT platform, ad_ext, sum(impressions) imp, sum(clicks) clicks FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [pfrom, pto]),
-    q(FUNNEL, [from, to]),
+    q(FUNNEL(S.sales), [from, to]),
     q(`SELECT platform, ad_ext, sum(spend) spend, sum(platform_sales) sales FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2 GROUP BY 1,2`, [lfrom, to]),
-    q(FUNNEL, [lfrom, to]),
+    q(FUNNEL(S.sales), [lfrom, to]),
     q(`SELECT coalesce(sum(spend),0) s FROM ad_metrics WHERE dim='ad' AND day=$1`, [today]),
     q(`SELECT ext_id, goal FROM ad_campaigns WHERE ext_id IS NOT NULL`),
   ]);
@@ -418,7 +419,7 @@ export function channelBoard(ads, S) {
   // Meta lead forms and Meta ads to the signup page are shown as two channels, so you see which brings more confirmed leads per dollar.
   const by = new Map(); for (const a of ads) { const ch = a.platform === 'meta' ? (a.form ? 'meta form' : 'meta page') : a.platform, o = by.get(ch) || { angle: ch, platform: ch, spend: 0, signups: 0, confirmed: 0, downloaded: 0, buyers: 0, revenue: 0 };
     for (const f of ['spend', 'signups', 'confirmed', 'downloaded', 'buyers', 'revenue']) o[f] += num(a[f]); by.set(ch, o); }
-  const rows = [...by.values()].filter(r => r.spend > 0).map(r => ({ ...r, cpl: r.confirmed ? r.spend / r.confirmed : Infinity, dl: r.confirmed ? r.downloaded / r.confirmed : 0, roas: r.spend ? r.revenue / r.spend : 0 }));
+  const rows = [...by.values()].filter(r => r.spend > 0).map(r => ({ ...r, cpl: r.confirmed ? r.spend / r.confirmed : Infinity, dl: r.confirmed ? r.downloaded / r.confirmed : 0, roas: r.spend ? r.revenue / r.spend : 0, profit: r.revenue - r.spend }));
   // Leads come first: each confirmed subscriber counts fully, with a small extra for one who reads the manual and for a sale.
   // So a channel with cheap people who never read is a little less favoured, but lead volume decides.
   const fruit = rows.map(r => ({ ...r, confirmed: Math.round(r.confirmed * (0.8 + 0.2 * (r.dl || 0)) + r.buyers) }));

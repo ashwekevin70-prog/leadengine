@@ -5,7 +5,8 @@
 import { q } from '../db.js';
 import { num, money, ymd, addDays, ATTR_AT, FROM_AD_CONFIRMED } from './util.js';
 import { learnElasticity } from './forecast.js';
-import { setSetting } from './settings.js';
+import { setSetting, getSettings } from './settings.js';
+import { saleValueSQL, salesSetup } from './sales.js';
 
 const tidy = t => String(t || '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, 600);
 const clamp = c => Math.max(0.05, Math.min(0.99, num(c) || 0.6));
@@ -66,24 +67,24 @@ export function lessonFor(a, before, after) {
       + `7 days after: ${money(after.spend)} spent, ${after.confirmed} confirmed, ${p100(q.confirmA)} confirm rate, ${p100(q.dlA)} downloaded, ${num(after.buyers)} bought${num(after.revenue) ? ` (${money(num(after.revenue))})` : ''}.`,
     confidence: Math.min(0.9, 0.3 + (before.confirmed + after.confirmed) / 80) };
 }
-async function windowStats(platform, holder, from, to) {
+async function windowStats(platform, holder, from, to, sales) {
   const { rows: [m] } = await q(`SELECT coalesce(sum(m.spend),0) spend FROM ad_metrics m JOIN ad_entities e ON e.platform=m.platform AND e.kind='ad' AND e.ext_id=m.ad_ext
     WHERE m.dim='ad' AND m.platform=$1 AND e.holder_ext=$2 AND m.day BETWEEN $3 AND $4`, [platform, holder, from, to]);
   const { rows: [f] } = await q(`SELECT count(*) n, count(*) FILTER (WHERE ${FROM_AD_CONFIRMED}) c, count(*) FILTER (WHERE downloaded_at IS NOT NULL) d,
-      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM purchases p WHERE p.subscriber_id=s.id) OR 'customer'=ANY(tags)) b, coalesce(sum((SELECT sum(amount) FROM purchases p WHERE p.subscriber_id=s.id)),0) r
+      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM purchases p WHERE p.subscriber_id=s.id) OR 'customer'=ANY(tags)) b, coalesce(sum((SELECT sum(${saleValueSQL(sales)}) FROM purchases p WHERE p.subscriber_id=s.id)),0) r
     FROM subscribers s WHERE s.utm_content IN (SELECT ext_id FROM ad_entities WHERE platform=$1 AND kind='ad' AND holder_ext=$2) AND ${ATTR_AT} >= $3::date AND ${ATTR_AT} < $4::date + 1`, [platform, holder, from, to]);
   return { spend: num(m.spend), signups: num(f.n), confirmed: num(f.c), downloaded: num(f.d), buyers: num(f.b), revenue: num(f.r) };
 }
 export async function reviewOutcomes() {
   const { rows } = await q(`SELECT * FROM ad_actions WHERE status='executed' AND reviewed_at IS NULL AND kind = ANY($1) AND executed_at < now() - interval '8 days' ORDER BY id LIMIT 30`, [REVIEW_KINDS]);
-  let n = 0;
+  let n = 0; const sales = rows.length ? salesSetup(await getSettings()) : null;
   for (const a of rows) {
     let holder = a.target_ext;
     if (a.target_kind === 'ad') holder = (await q(`SELECT holder_ext FROM ad_entities WHERE platform=$1 AND kind='ad' AND ext_id=$2`, [a.platform, a.target_ext])).rows[0]?.holder_ext || a.target_ext;
     if (a.kind === 'add_creatives') holder = null;
     const t = new Date(a.executed_at);
     if (!holder) { await q(`UPDATE ad_actions SET reviewed_at=now(), outcome=$2 WHERE id=$1`, [a.id, JSON.stringify({ v: 'unclear' })]); continue; }
-    const before = await windowStats(a.platform, holder, ymd(addDays(t, -7)), ymd(addDays(t, -1))), after = await windowStats(a.platform, holder, ymd(addDays(t, 1)), ymd(addDays(t, 7)));
+    const before = await windowStats(a.platform, holder, ymd(addDays(t, -7)), ymd(addDays(t, -1)), sales), after = await windowStats(a.platform, holder, ymd(addDays(t, 1)), ymd(addDays(t, 7)), sales);
     const L = lessonFor(a, before, after);
     await q(`UPDATE ad_actions SET reviewed_at=now(), outcome=$2 WHERE id=$1`, [a.id, JSON.stringify({ before, after, v: L.v })]);
     if (L.v !== 'unclear' && before.spend + after.spend > 0) { await remember({ text: L.text, evidence: L.evidence, confidence: L.confidence, source: 'review', tags: ['review:' + a.kind] }); n++; }
