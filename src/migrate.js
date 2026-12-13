@@ -27,5 +27,6 @@ const ll = await fixLetterLines(pool); if (ll) console.log(`Letter wording: ${ll
       await pool.query(`INSERT INTO lp_variants(name, headline, active) VALUES($1, $2, true)`, [name, h]);
     for (const [k, v] of [['lp_control', '1'], ['lp_test_started', new Date().toISOString().slice(0, 10)]]) await pool.query(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, v]);
     console.log('Headline test started: the original page and 2 new headlines.'); } }
+{ const { switchToNaira } = await import('./ads/naira-switch.js'); const ns = await switchToNaira(pool); if (ns) console.log(`Ads now in naira at ₦1,340 to $1: settings, ${ns.metrics} result rows, ${ns.entities} budgets, ${ns.campaigns} campaigns and ${ns.proposals} waiting suggestions converted.`); }
 const { seedStore } = await import('./store.js'); const ss = await seedStore(pool); if (ss) console.log(`Added ${ss} store products as drafts (add prices in Admin > Store).`);
 console.log('Database ready'); await pool.end();

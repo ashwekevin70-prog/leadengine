@@ -11,13 +11,13 @@ import { retryConversions } from './conversions.js';
 import { SITE, alertAdmin } from '../mail.js';
 import { remember, upsertFact, reviewOutcomes } from './memory.js';
 import { detect } from './anomaly.js';
-import { saleValueSQL } from './sales.js';
+import { saleValueSQL, platformRate, accountCurrency, rateOf, salesSetup, freshRates, parseRates, RATE_URL } from './sales.js';
 import { audienceInsights, angleBoard, angleOdds, angleText, anglePlan, creativeBoard, creativeText, pickStyle, comboFindings, angleOf } from './insights.js';
 import { forecastBudget, forecastText, forecastLaunch, launchText, goalPlan, goalText } from './forecast.js';
 import { upcoming, calendarText, weekdayPattern, cautionNow } from './calendar.js';
 import { sweepLeads, formStats } from './leadforms.js';
 
-const fx = p => +process.env['ADS_FX_' + String(p).toUpperCase()] || 1; // report currency per 1 unit of the platform's account currency
+const fx = p => platformRate(p); // naira per 1 unit of the platform's account currency (dollars for Meta)
 const key = e => `${e.platform}:${e.ext_id ?? e.ext}`;
 
 // 1. SYNC ------------------------------------------------------------------------------------------------------
@@ -26,8 +26,9 @@ export async function syncAll(days = 14) {
   for (const p of Object.values(platforms)) {
     if (!p.configured()) continue;
     try {
-      const k = fx(p.name), ents = await p.entities();
       try { accounts[p.name] = await p.accountInfo(); } catch (e) { log.push(`${p.name}: could not read account details (${e.message})`); }
+      { const st0 = await getSettings(); salesSetup({ ...st0, account_info: JSON.stringify({ ...JSON.parse(st0.account_info || '{}'), ...accounts }) }); } // the real account currency before anything is converted
+      const k = fx(p.name), ents = await p.entities();
       for (const e of ents) await q(`INSERT INTO ad_entities(platform,kind,ext_id,name,status,campaign_ext,holder_ext,daily_budget,countries,extra,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())
         ON CONFLICT(platform,kind,ext_id) DO UPDATE SET name=$4,status=$5,campaign_ext=$6,holder_ext=$7,daily_budget=$8,countries=$9,extra=$10,updated_at=now()`,
         [e.platform, e.kind, e.ext_id, e.name, e.status, e.campaign_ext, e.holder_ext, e.daily_budget == null ? null : e.daily_budget * k, e.countries || [], JSON.stringify(e.extra || {})]);
@@ -48,8 +49,7 @@ export async function syncAll(days = 14) {
 export function accountWarnings(accounts) { // problems that make numbers wrong, shown on the Overview and in the report
   const w = [], list = Object.entries(accounts || {});
   for (const [p, a] of list) if (a?.timezone && a.timezone !== (process.env.TIMEZONE || 'Africa/Lagos')) w.push(`${p} account time zone is ${a.timezone} but TIMEZONE is ${process.env.TIMEZONE || 'Africa/Lagos'}. Set TIMEZONE=${a.timezone} so "yesterday" lines up.`);
-  const cur = [...new Set(list.map(([, a]) => a?.currency).filter(Boolean))];
-  if (cur.length > 1 && !process.env.ADS_FX_META && !process.env.ADS_FX_GOOGLE) w.push(`Your accounts use different currencies (${cur.join(', ')}). Set ADS_FX_META and ADS_FX_GOOGLE (value of 1 account unit in your report currency) or the totals will be wrong.`);
+  for (const [p, a] of list) if (a?.currency && !process.env['ADS_FX_' + p.toUpperCase()] && !Number.isFinite(rateOf(a.currency))) w.push(`Your ${p} account is in ${a.currency} but there is no exchange rate for it. Add "${a.currency}" in Settings under "Exchange rates", or the amounts will be wrong.`);
   return w;
 }
 
@@ -299,7 +299,18 @@ async function criticalRun() {
   await notifyAuto(saved);
   const w = await watch(S, ctx, { critical: true }); return { saved: saved.length + w.saved };
 }
+// Once a day: fresh exchange rates (if switched on), so naira amounts follow the market.
+export async function updateRates({ force = false, fetchFn = fetch } = {}) {
+  const st = await getSettings(); if (st.fx_auto === '0' && !force) return { changed: false, skipped: [], off: true };
+  const old = parseRates(st.fx_rates);
+  let data; try { const r = await fetchFn(RATE_URL, { signal: AbortSignal.timeout(15000) }); data = await r.json(); } catch (e) { await setSetting('fx_error', `Could not reach the rate service: ${e.message}`.slice(0, 200)); return { changed: false, skipped: ['all'] }; }
+  const res = freshRates(old, data), keep = Object.fromEntries(Object.entries(res.rates).filter(([c]) => c !== 'NGN'));
+  await setSetting('fx_rates', JSON.stringify(keep)); await setSetting('fx_updated', new Date().toISOString());
+  await setSetting('fx_error', res.skipped.length ? (res.skipped[0] === 'all' ? 'The rate service sent nothing usable, so the old rates were kept.' : `Kept the old rate for ${res.skipped.join(', ')}: the new one was missing or more than 25% different. Check it and type it in Settings if it is right.`) : '');
+  return res;
+}
 async function dailyRun() {
+  await updateRates().catch(e => console.error('Rate update failed', e.message));
   const S = typed(await getSettings()), now = new Date(), today = ymd(now);
   const syncLog = await syncAll(14), ctx = await buildContext(S, now), failed = failedPlatforms(syncLog);
   const { saved, emergency } = await plan(S, ctx, today, failed); await checkLanding().catch(e => console.error('Landing check failed', e));
@@ -426,7 +437,7 @@ export function channelBoard(ads, S) {
   const odds = new Map(angleOdds(fruit, S.target_cpl).map(r => [r.platform, r.pBest]));
   return rows.map(r => ({ ...r, pBest: odds.get(r.platform) || 0 })).sort((a, b) => b.pBest - a.pBest);
 }
-export const channelText = rows => rows.length > 1 ? 'Channels side by side (last 30 days, judged on real results):\n' + rows.map(r => `- ${r.platform}: spent ${money(r.spend)}, ${r.confirmed} confirmed${Number.isFinite(r.cpl) ? ` at ${money(r.cpl)}` : ''}, ${Math.round(r.dl * 100)}% downloaded, ${r.buyers} bought${r.revenue ? `, ${money(r.revenue)} in sales` : ''}. ${Math.round(r.pBest * 100)}% chance the next dollar does more good here.`).join('\n') : '';
+export const channelText = rows => rows.length > 1 ? 'Channels side by side (last 30 days, judged on real results):\n' + rows.map(r => `- ${r.platform}: spent ${money(r.spend)}, ${r.confirmed} confirmed${Number.isFinite(r.cpl) ? ` at ${money(r.cpl)}` : ''}, ${Math.round(r.dl * 100)}% downloaded, ${r.buyers} bought${r.revenue ? `, ${money(r.revenue)} in sales` : ''}. ${Math.round(r.pBest * 100)}% chance more money does more good here.`).join('\n') : '';
 
 // Every intraday run: look for problems, fix what is safe to fix, tell the owner about the rest. Problems are stored until they clear.
 const sumMetrics = (from, to) => q(`SELECT coalesce(sum(spend),0) spend, coalesce(sum(clicks),0) clicks FROM ad_metrics WHERE dim='ad' AND day BETWEEN $1 AND $2`, [from, to]).then(r => r.rows[0]);

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { symbol } from './sales.js';
 export const sha = v => crypto.createHash('sha256').update(String(v).trim().toLowerCase()).digest('hex');
 export const TZ = () => process.env.TIMEZONE || 'Africa/Lagos';
 export const ymd = (d, tz = TZ()) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -6,7 +7,7 @@ export const hourIn = (d, tz = TZ()) => +new Intl.DateTimeFormat('en-GB', { time
 export const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
 export const round2 = n => Math.round(n * 100) / 100;
 const MONEY_FMT = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const money = n => (n < 0 ? '-' : '') + (process.env.ADS_CURRENCY_SYMBOL || '$') + (Number.isFinite(n) ? MONEY_FMT.format(Math.abs(n)) : '–');
+export const money = n => (n < 0 ? '-' : '') + symbol() + (Number.isFinite(n) ? MONEY_FMT.format(Math.abs(n)) : '–');
 export const pct = n => (Number.isFinite(n) ? (n * 100).toFixed(1) : '–') + '%';
 // Sync log lines look like "meta: FAILED ..." when a platform could not be read.
 export const failedPlatforms = log => new Set((log || []).map(l => /^(\w+): FAILED/.exec(l)?.[1]).filter(Boolean));

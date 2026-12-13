@@ -37,7 +37,7 @@ test('countries: scale the cheap one, cut the expensive one, wait on the small o
   const by = Object.fromEntries(r.map(x => [x.country, x.advice]));
   assert.deepEqual(by, { Nigeria: 'scale', Kenya: 'cut', Ghana: 'learning' });
   assert.equal(r.find(x => x.country === 'Kenya').lowQuality, true);
-  assert.match(audienceText({ countries: r }), /Nigeria: spent \$60\.00, 60 confirmed/);
+  assert.match(audienceText({ countries: r }), /Nigeria: spent ₦60\.00, 60 confirmed/);
 });
 test('angles: names split, the clear winner gets the odds, the plan keeps exploring', () => {
   assert.equal(angleOf('Nigeria | Two Weeks Test'), 'two weeks test'); assert.equal(angleOf('Plain'), 'plain');
@@ -53,7 +53,7 @@ test('memory: reviews say better, worse or the same, with evidence', () => {
   assert.equal(verdict({ spend: 100, confirmed: 50 }, { spend: 100, confirmed: 30 }).v, 'worse');
   assert.equal(verdict({ spend: 0, confirmed: 0 }, { spend: 0, confirmed: 0 }).v, 'unclear');
   const L = lessonFor({ kind: 'increase_budget', target_name: 'Nigeria', params: { from: 10, to: 12 }, executed_at: '2026-11-01T10:00:00Z' }, { spend: 70, confirmed: 35 }, { spend: 84, confirmed: 30 });
-  assert.match(L.text, /Raising the budget of "Nigeria" \(\$10\.00 to \$12\.00 a day\).*from \$2\.00 to \$2\.80.*\(worse\)/); assert.doesNotMatch(L.text, /[—–]/);
+  assert.match(L.text, /Raising the budget of "Nigeria" \(₦10\.00 to ₦12\.00 a day\).*from ₦2\.00 to ₦2\.80.*\(worse\)/); assert.doesNotMatch(L.text, /[—–]/);
   assert.match(memoryLines([{ kind: 'rule', text: 'Never mention tithes', confidence: 0.9 }, { kind: 'lesson', text: 'X works', evidence: 'e', confidence: 0.7 }]), /\[OWNER RULE\] Never mention tithes\n- X works \(evidence: e\) \[70% sure\]/);
 });
 test('compliance: new checks for addressing believers, money claims, engagement bait and dashes', () => {

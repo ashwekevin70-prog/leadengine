@@ -8,7 +8,7 @@
 //   "Elasticity" says how much: 1 means results grow as fast as spend, 0.5 means doubling spend brings about 41% more results.
 //   The agent learns this number from its own past budget changes; until then it uses 0.7, a common, careful value.
 import { gamma } from './rules.js';
-import { num, round2 } from './util.js';
+import { num, round2, money } from './util.js';
 
 export const DEFAULT_ELASTICITY = 0.7;
 const rngFrom = (seed = 12345) => () => (seed = (seed * 16807) % 2147483647) / 2147483647; // steady numbers on every page load
@@ -36,7 +36,7 @@ export function forecastBudget(h, newBudget, { target, elasticity = DEFAULT_ELAS
     extraSpendWeek: round2(7 * (to - from)), extraConfirmedWeek: range(weekAfter.map((x, i) => x - weekNow[i])),
     downloadRate: per(h.downloaded), revenuePerConfirmed: per(h.revenue), basis: `${m(num(h.spend))} spent and ${num(h.confirmed)} confirmed in ${days} days` };
 }
-const m = x => '$' + Number(x).toFixed(2), r1 = x => Math.max(0, Math.round(x));
+const m = x => money(Number(x)), r1 = x => Math.max(0, Math.round(x));
 export const forecastText = f => !f ? '' : `Forecast for ${m(f.from)} to ${m(f.to)} a day: about ${r1(f.weekAfter.low)} to ${r1(f.weekAfter.high)} confirmed a week (now ${r1(f.weekNow.low)} to ${r1(f.weekNow.high)}), costing ${m(f.cplAfter.low)} to ${m(f.cplAfter.high)} each (now ${m(f.cplNow.low)} to ${m(f.cplNow.high)}). That is ${m(f.extraSpendWeek)} more a week for about ${r1(f.extraConfirmedWeek.mid)} more confirmed${f.revenuePerConfirmed ? `, worth about ${m(f.revenuePerConfirmed * Math.max(0, f.extraConfirmedWeek.mid))} in sales at today's rate` : ''}. 8 in 10 outcomes fall in these ranges. Based on ${f.basis}.`;
 
 /**

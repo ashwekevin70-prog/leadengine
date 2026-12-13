@@ -19,7 +19,7 @@ test('forecast: more budget, more results, dearer each; range narrows with data;
   const big = forecastBudget({ spend: 700, confirmed: 350, days: 7, daily_budget: 100 }, 120, { target: 2 }), small = forecastBudget({ spend: 14, confirmed: 7, days: 7, daily_budget: 2 }, 2.4, { target: 2 });
   assert.ok((big.cplNow.high - big.cplNow.low) / big.cplNow.mid < (small.cplNow.high - small.cplNow.low) / small.cplNow.mid);
   assert.ok(forecastBudget({ spend: 70, confirmed: 35, days: 7, daily_budget: 10 }, 12, { target: 2, elasticity: 1 }).cplAfter.mid <= f.cplNow.mid + 0.01);
-  const t = forecastText(f); assert.match(t, /Forecast for \$10\.00 to \$12\.00 a day: about \d+ to \d+ confirmed a week/); assert.match(t, /in sales/); assert.doesNotMatch(t, /[—–]/);
+  const t = forecastText(f); assert.match(t, /Forecast for ₦10\.00 to ₦12\.00 a day: about \d+ to \d+ confirmed a week/); assert.match(t, /in sales/); assert.doesNotMatch(t, /[—–]/);
   assert.equal(forecastBudget({ spend: 0, confirmed: 0, daily_budget: 0 }, 5, { target: 2 }), null);
   assert.equal(costDraws(10, 5, 2, 10, rng).length, 10);
 });
@@ -27,7 +27,7 @@ test('forecast: new campaign uses country history, else the account, with a lear
   const rows = forecastLaunch([{ name: 'NG', countries: ['Nigeria'], daily_budget: 10 }, { name: 'New', countries: ['Peru'], daily_budget: 10 }], new Map([['Nigeria', { spend: 100, confirmed: 100 }]]), { spend: 400, confirmed: 100 }, { target: 2 });
   assert.equal(rows[0].from, 'these countries'); assert.equal(rows[1].from, 'your account as a whole');
   assert.ok(rows[0].cpl.mid > 1.1 && rows[0].cpl.mid < 1.5); assert.ok(rows[1].cpl.mid > rows[0].cpl.mid);
-  assert.match(launchText(rows), /"NG" \(\$10\.00 a day\): about \d+ to \d+ confirmed in the first week/);
+  assert.match(launchText(rows), /"NG" \(₦10\.00 a day\): about \d+ to \d+ confirmed in the first week/);
 });
 test('forecast: elasticity is learned only from enough real budget changes', () => {
   assert.deepEqual(learnElasticity([]), { value: 0.7, n: 0, learned: false });
@@ -56,12 +56,12 @@ test('creative memory: features, offer guess, board by ad match, style pick', ()
   const ads = [{ name: 'NG | a', campaign_ext: 'C1', spend: 60, confirmed: 60, downloaded: 30, clicks: 1, impressions: 1 }, { name: 'NG | b', campaign_ext: 'C1', spend: 60, confirmed: 10, clicks: 1, impressions: 1 }, { name: 'x | zzz', campaign_ext: 'C1', spend: 5, confirmed: 1, clicks: 1, impressions: 1 }];
   const b = creativeBoard(ads, crs, S);
   assert.equal(b.style[0].value, 'navy and gold'); assert.ok(b.style[0].pBest > 0.95); assert.equal(b.style.length, 2);
-  assert.match(creativeText(b), /Picture style: navy and gold 100% \(60 confirmed at \$1\.00, 50% downloaded\)/);
+  assert.match(creativeText(b), /Picture style: navy and gold 100% \(60 confirmed at ₦1\.00, 50% downloaded\)/);
   let n = 0; for (let i = 0; i < 200; i++) if (pickStyle(b, rng) === 0) n++; assert.ok(n > 120 && n < 190);
 });
 test('joined lessons: message x country x downloads', () => {
   const r = comboFindings([{ angle: 'a', country: 'Nigeria', confirmed: 50, downloaded: 40, buyers: 2, revenue: 40 }, { angle: 'b', country: 'Ghana', confirmed: 50, downloaded: 10, buyers: 0 }, { angle: 'c', country: 'Kenya', confirmed: 5, downloaded: 0 }], { rng });
-  assert.deepEqual(r.map(x => [x.angle, x.good]), [['a', true], ['b', false]]); assert.match(r[0].text, /80% download it, against 48% on average\. 2 of them bought \(\$40\.00\)/);
+  assert.deepEqual(r.map(x => [x.angle, x.good]), [['a', true], ['b', false]]); assert.match(r[0].text, /80% download it, against 48% on average\. 2 of them bought \(₦40\.00\)/);
   assert.deepEqual(comboFindings([{ angle: 'a', country: 'x', confirmed: 10, downloaded: 5 }]), []);
 });
 test('reviews judge real fruit: cheaper but poorer is mixed, dearer but richer is mixed', () => {
@@ -81,7 +81,7 @@ test('google: age and gender keys match the Meta shape', () => {
 test('channels: leads decide; reading and sales only tip a close call', () => {
   const ads = [{ platform: 'meta', spend: 100, signups: 90, confirmed: 70, downloaded: 20, buyers: 0, revenue: 0 }, { platform: 'google', spend: 100, signups: 50, confirmed: 40, downloaded: 36, buyers: 3, revenue: 90 }];
   const b = channelBoard(ads, S); assert.equal(b[0].platform, 'meta page'); assert.ok(b[0].pBest > 0.9);
-  assert.match(channelText(b), /google: spent \$100\.00, 40 confirmed at \$2\.50, 90% downloaded, 3 bought, \$90\.00 in sales/);
+  assert.match(channelText(b), /google: spent ₦100\.00, 40 confirmed at ₦2\.50, 90% downloaded, 3 bought, ₦90\.00 in sales/);
   const even = channelBoard([{ ...ads[0], confirmed: 60, downloaded: 6 }, { ...ads[1], confirmed: 60, downloaded: 54, buyers: 0 }], S);
   assert.equal(even[0].platform, 'google');
 });
@@ -89,7 +89,7 @@ test('lead goal: pace, budget needed, and the cap', () => {
   assert.equal(goalPlan({ goal: 0, weekConfirmed: 10, weekSpend: 70 }), null);
   const g = goalPlan({ goal: 200, weekConfirmed: 100, weekSpend: 210, cap: 40, elasticity: 0.7 });
   assert.ok(Math.abs(g.needDaily - 30 * Math.pow(2, 1 / 0.7)) < 0.01); assert.ok(g.needDaily > 60); assert.ok(g.atCap > 100 && g.atCap < 200);
-  assert.match(goalText(g), /Lead goal: 200 confirmed a week\. Last 7 days: 100 \(50% of the goal\).*about \$80\.\d\d a day is needed \(now \$30\.00\).*cap of \$40\.00 allows about 122 a week/);
+  assert.match(goalText(g), /Lead goal: 200 confirmed a week\. Last 7 days: 100 \(50% of the goal\).*about ₦80\.\d\d a day is needed \(now ₦30\.00\).*cap of ₦40\.00 allows about 122 a week/);
   assert.match(goalText(goalPlan({ goal: 100, weekConfirmed: 98, weekSpend: 200, cap: 40 })), /On pace/);
   assert.match(goalText(goalPlan({ goal: 100, weekConfirmed: 2, weekSpend: 20, cap: 40 })), /Too few results/);
   assert.doesNotMatch(goalText(g), /[\u2014\u2013]/);

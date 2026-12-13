@@ -72,7 +72,7 @@ test('overspend: default 1.8, never below Meta\'s 1.75 allowance', () => {
   assert.equal(typed(DEFAULTS).overspend_x, 1.8);
   assert.equal(typed({ ...DEFAULTS, overspend_x: '1.5' }).overspend_x, OVERSPEND_FLOOR);
   assert.equal(typed({ ...DEFAULTS, overspend_x: '2.5' }).overspend_x, 2.5);
-  const S = typed(DEFAULTS), holders = [{ platform: 'meta', kind: 'adset', ext: 'h', name: 'h', status: 'ACTIVE', daily_budget: 30 }];
+  const S = typed({ ...DEFAULTS, daily_cap: '30' }), holders = [{ platform: 'meta', kind: 'adset', ext: 'h', name: 'h', status: 'ACTIVE', daily_budget: 30 }];
   // A normal Meta day at 1.7x the cap no longer stops everything; a real runaway does.
   assert.equal(safety({ holders, totals: { today_spend: 51 } }, S).length, 0);
   assert.equal(safety({ holders, totals: { today_spend: 55 } }, S).length, 1);

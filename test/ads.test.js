@@ -93,7 +93,7 @@ test('policy check blocks personal attribute and guarantee wording', () => {
 });
 test('all built-in fallback ads pass the policy check', () => FALLBACK.forEach(c => assert.ok(checkCopy(c).ok && !checkCopy(c).flags.length, c.headline)));
 test('parseJson finds JSON inside chatter and fences', () => assert.deepEqual(parseJson('Sure!\n```json\n[{"a":1}]\n```'), [{ a: 1 }]));
-test('settings fall back to safe numbers on garbage', () => { const t = typed({ ...DEFAULTS, daily_cap: 'abc', target_cpl_country: '{bad', max_increase_pct: '999' }); assert.equal(t.daily_cap, 30); assert.equal(t.max_increase_pct, 100); assert.deepEqual(t.countryTargets, {}); assert.equal(t.mode, 'dry_run'); });
+test('settings fall back to safe numbers on garbage', () => { const t = typed({ ...DEFAULTS, daily_cap: 'abc', target_cpl_country: '{bad', max_increase_pct: '999' }); assert.equal(t.daily_cap, 40000); assert.equal(t.max_increase_pct, 100); assert.deepEqual(t.countryTargets, {}); assert.equal(t.mode, 'dry_run'); });
 test('country helpers', () => { assert.equal(isoFromName('Nigeria'), 'NG'); assert.equal(isoFromName('united states'), 'US'); assert.equal(nameFromIso('GH'), 'Ghana'); assert.equal(trackingBlocked('Germany'), true); assert.equal(trackingBlocked('Nigeria'), false); });
 test('email hash matches the platform rule (trim, lowercase, sha256)', () => assert.equal(sha(' A@B.com '), sha('a@b.com')));
 test('text card escapes markup', () => assert.ok(!cardSvg({ headline: '<script>', primary_text: 'a & b' }).includes('<script>')));
