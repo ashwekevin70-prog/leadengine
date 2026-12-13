@@ -74,8 +74,8 @@ export async function alertAdmin(subject, text) { // email alert to you
     if (provider() === 'brevo' && resendConfigured()) { try { return await resendSend({ from: process.env.FROM, ...m }); } catch (e2) { console.error('alert failed', e2.message); } }
     console.error('alert failed', e.message); }
 }
-export async function emailAdmin(subject, html, text, to) { // plain report email to you (no tracking, no unsubscribe footer)
-  await deliver({ to: to || process.env.REPLY_TO, subject, html, text });
+export async function emailAdmin(subject, html, text, to, replyTo) { // plain report email to you (no tracking, no unsubscribe footer)
+  await deliver({ to: to || process.env.REPLY_TO, subject, html, text, ...(replyTo ? { replyTo } : {}) });
 }
 
 // The confirmation email (double opt-in). Shared by the signup page and the Meta lead form intake.

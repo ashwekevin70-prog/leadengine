@@ -128,3 +128,5 @@ CREATE TABLE IF NOT EXISTS scorecards(id SERIAL PRIMARY KEY, owner_id INT NOT NU
 CREATE INDEX IF NOT EXISTS scorecards_owner ON scorecards(owner_id, id);
 -- Referral reward given (share.js): one gift per sharer.
 CREATE TABLE IF NOT EXISTS referral_rewards(sharer_id INT PRIMARY KEY, gift TEXT, given_at TIMESTAMPTZ DEFAULT now());
+-- Messages sent through the contact form on kevinashwe.com/contact (src/site.js). Each one is also emailed to you.
+CREATE TABLE IF NOT EXISTS site_messages(id SERIAL PRIMARY KEY, name TEXT, email TEXT, phone TEXT, topic TEXT, message TEXT, ip TEXT, created_at TIMESTAMPTZ DEFAULT now());

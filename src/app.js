@@ -7,7 +7,7 @@ import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { shareBox, findSharer, rewardSharer, loadReward, reward, giftFile, GIFT_PATH, SETTLED_DAYS } from './share.js';
 import { makeScorecard } from './scorecard.js';
-import { send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
+import { emailAdmin, send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
 import { verifyBrevoWebhook, brevoSuppressions } from './brevo.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
@@ -38,6 +38,7 @@ import { makeBlog, seedBlogPosts } from './blog.js';
 import { makeEvents } from './events.js';
 import { makeStore, fulfilFromWebhook } from './store.js';
 import { formStamp, fillSeconds, decide, verifyTurnstile } from './botcheck.js';
+import { makeSite } from './site.js';
 const app = express(), E = process.env, validator = new SnsValidator();
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 app.set('trust proxy', 1);
@@ -93,6 +94,8 @@ const subByToken = t => isUuid(t) ? q('SELECT * FROM subscribers WHERE token=$1'
 const limited = makeLimiter({ perIp: +E.SIGNUP_LIMIT_PER_IP || 120 });
 setInterval(() => limited.reset(), 3600e3);
 
+// kevinashwe.com: the main website (home, about, Church, training, contact). It answers only on the main address.
+app.use(makeSite({ q, emailAdmin, limited: makeLimiter({ perIp: 8, perEmail: 3 }), clientIp }));
 app.use('/static', express.static(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public'), { maxAge: '30d', immutable: true }));
 async function landing(req, res, { lp, values, error, status = 200, challenge = false } = {}) {
   const code = await detectCode(req), country = code ? (() => { try { return regionNames.of(code); } catch { return ''; } })() : '';
