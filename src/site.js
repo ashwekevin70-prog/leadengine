@@ -16,6 +16,7 @@ const KEEP = /^\/(blog(\/|$)|llms\.txt$|[a-f0-9]{32}\.txt$|store(\/|$)|store-ass
 
 const FONTS = `@font-face{font-family:Spectral;font-style:normal;font-weight:500;font-display:swap;src:url(/site/fonts/spectral-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:Spectral;font-style:normal;font-weight:600;font-display:swap;src:url(/site/fonts/spectral-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Spectral;font-style:normal;font-weight:700;font-display:swap;src:url(/site/fonts/spectral-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:Spectral;font-style:italic;font-weight:400;font-display:swap;src:url(/site/fonts/spectral-latin-400-italic.woff2) format("woff2")}`;
 
 // Design: ink and antique gold on white and cool stone. Spectral (a book face) for headings, the phone's own sans for reading.
@@ -40,7 +41,7 @@ img{max-width:100%;height:auto;display:block}
 /* header */
 .top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);backdrop-filter:saturate(1.4) blur(6px)}
 .top .w{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px}
-.mark{font:600 clamp(17px,5vw,22px)/1 var(--serif);color:var(--ink);text-decoration:none;letter-spacing:-.01em;white-space:nowrap}
+.mark{font:700 clamp(19px,6vw,28px)/1 var(--serif);color:var(--ink);text-decoration:none;letter-spacing:-.015em;white-space:nowrap}
 .mark:hover{color:var(--ink)}
 .nav ul{list-style:none;margin:0;padding:0;display:flex;gap:2px}
 .nav a{display:block;padding:10px 11px;color:var(--muted);text-decoration:none;font:500 15px var(--sans)}
@@ -48,7 +49,7 @@ img{max-width:100%;height:auto;display:block}
 .nav a[aria-current]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--gold)}
 .menu{display:none}
 @media (max-width:900px){.nav.full{display:none}.menu{display:block;position:relative}
- .menu summary{list-style:none;cursor:pointer;font:600 15px var(--sans);color:var(--ink);padding:10px 16px;border:1px solid var(--line);border-radius:4px;min-height:44px;display:flex;align-items:center}
+ .menu summary{list-style:none;cursor:pointer;font:600 15px var(--sans);color:var(--ink);padding:10px 12px;border:1px solid var(--line);border-radius:4px;min-height:44px;display:flex;align-items:center}
  .menu summary::-webkit-details-marker{display:none}
  .menu[open] summary{border-color:var(--ink)}
  .menu ul{position:absolute;right:0;top:54px;display:block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px;min-width:230px;box-shadow:0 18px 40px rgba(15,30,51,.16)}
@@ -163,7 +164,7 @@ form.contact .btn{margin-top:18px;width:100%}
 .foot{background:var(--ink);color:#b8c3d1;padding:56px 0 28px;font-size:15px}
 .foot .w{display:grid;gap:32px}
 @media (min-width:900px){.foot .w{grid-template-columns:1.4fr 1fr 1fr}}
-.foot .mark{color:#fff;font-size:24px;display:inline-block;margin-bottom:12px}
+.foot .mark{color:#fff;font-size:28px;display:inline-block;margin-bottom:12px}
 .foot h3{font:600 14px var(--sans);color:#fff;margin-bottom:12px}
 .foot ul{list-style:none;margin:0;padding:0}.foot li{margin-bottom:8px}
 .foot a{color:#e3e8ef;text-decoration:none}.foot a:hover{color:var(--gold-lt);text-decoration:underline}
