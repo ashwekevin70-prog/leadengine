@@ -109,9 +109,9 @@ const ld = (path) => {
     description: C.tagline, worksFor: [{ '@id': base + '/#school' }, { '@id': base + '/#church' }], alumniOf: { '@type': 'CollegeOrUniversity', name: 'Evangel Christian University' },
     sameAs: C.social.map(s => s[1]).concat(C.academy) };
   const school = { '@type': 'EducationalOrganization', '@id': base + '/#school', name: 'The School of the Local Church', foundingDate: '2009', founder: { '@id': base + '/#kevin' }, url: base + '/training',
-    address: { '@type': 'PostalAddress', addressLocality: 'Bwari, Abuja', addressCountry: 'NG' }, email: C.email, telephone: C.phones[0] };
+    address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressCountry: 'NG' }, email: C.email, telephone: C.phones[0] };
   const church = { '@type': 'Church', '@id': base + '/#church', name: 'Gracedale Church', alternateName: 'WORDLife Assembly', url: base + '/church',
-    address: { '@type': 'PostalAddress', addressLocality: 'Bwari, Abuja', addressRegion: 'FCT', addressCountry: 'NG' } };
+    address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressRegion: 'FCT', addressCountry: 'NG' } };
   return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [person, school, church, { '@type': 'WebPage', url: base + (path === '/' ? '/' : path), name: '' }] }).replace(/</g, '\\u003c')}</script>`;
 };
 
@@ -125,7 +125,7 @@ export function layout({ path, title, description, body, image = 'kevin-suit' })
 <header><div class=w><a class=brand href="/">Kevin <span>Ashwe</span></a><nav class=full aria-label=Main>${navList(path)}</nav>
 <details class=menu><summary aria-label="Open menu">Menu</summary><nav aria-label=Main>${navList(path)}</nav></details></div></header>
 <main id=main>${body}</main>
-<footer><div class=w><div><h3>Kevin Ashwe</h3><p>${esc(C.tagline)} Senior Pastor of Gracedale Church and founder of The School of the Local Church, Bwari, Abuja, Nigeria.</p></div>
+<footer><div class=w><div><h3>Kevin Ashwe</h3><p>${esc(C.tagline)} Senior Pastor of Gracedale Church and founder of The School of the Local Church, Wuse, Abuja, Nigeria.</p></div>
 <div><h3>Visit</h3><ul><li><a href="/about">About</a></li><li><a href="/church">Gracedale Church</a></li><li><a href="/training">Training and consulting</a></li><li><a href="/store">Books and resources</a></li><li><a href="${esc(C.academy)}">Church Workers Academy</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
 <div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${p.replace(/\s/g, '')}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
 <p class=fine>&copy; ${new Date().getFullYear()} The School of the Local Church. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer></body></html>`;
@@ -208,7 +208,7 @@ ${error ? `<div class=err role=alert>${esc(error)}</div>` : ''}
 <li><b>Email</b><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>
 <li><b>Phone</b>${C.phones.map(p => `<a href="tel:${p.replace(/\s/g, '')}">${esc(p)}</a>`).join('<br>')}</li>
 <li><b>WhatsApp</b><a href="https://wa.me/${C.whatsapp}">Message us on WhatsApp</a></li>
-<li><b>Location</b><span>Bwari, Abuja, Nigeria</span></li>
+<li><b>Location</b><span>Wuse, Abuja, Nigeria</span></li>
 <li><b>Follow</b>${C.social.map(([n, u]) => `<a href="${esc(u)}" rel="me noopener">${esc(n)}</a>`).join(' &middot; ')}</li></ul></div></div></div></section>` });
 }
 
