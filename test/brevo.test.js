@@ -57,4 +57,8 @@ test('hard bounces, invalid addresses and spam complaints stop emails; soft boun
   assert.deepEqual(brevoSuppressions({ event: 'soft_bounce', email: 'd@x.com' }), []);
   assert.deepEqual(brevoSuppressions([{ event: 'delivered', email: 'e@x.com' }, { event: 'spam', email: 'f@x.com' }]), [{ why: 'complaint', email: 'f@x.com' }]);
   assert.deepEqual(brevoSuppressions(null), []);
+  assert.deepEqual(brevoSuppressions({ event: 'complaint', email: 'g@x.com' }), [{ why: 'complaint', email: 'g@x.com' }]);
+  assert.deepEqual(brevoSuppressions({ event: 'hardBounce', email: 'h@x.com' }), [{ why: 'bounce', email: 'h@x.com' }]);
+  assert.deepEqual(brevoSuppressions({ event: 'invalid', email: 'i@x.com' }), [{ why: 'bounce', email: 'i@x.com' }]);
+  assert.deepEqual(brevoSuppressions({ event: 'softBounce', email: 'j@x.com' }), []);
 });

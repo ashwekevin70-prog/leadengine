@@ -48,8 +48,10 @@ export function brevoSuppressions(body) {
   for (const ev of [].concat(body || [])) {
     const t = String(ev?.event || '').toLowerCase(), email = String(ev?.email || '').toLowerCase().trim();
     if (!email) continue;
-    if (t === 'spam') out.push({ why: 'complaint', email });
-    else if (t === 'hard_bounce' || t === 'hardbounce' || t === 'invalid_email') out.push({ why: 'bounce', email });
+    // Brevo has used several names for the same events over time (spam/complaint, hard_bounce/hardBounce, invalid_email/invalid).
+    const k = t.replace(/[^a-z]/g, '');
+    if (k === 'spam' || k === 'complaint') out.push({ why: 'complaint', email });
+    else if (['hardbounce', 'hardbounced', 'invalidemail', 'invalid'].includes(k)) out.push({ why: 'bounce', email });
   }
   return out;
 }
