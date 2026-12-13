@@ -19,7 +19,7 @@ const FONTS = `@font-face{font-family:Spectral;font-style:normal;font-weight:500
 @font-face{font-family:Spectral;font-style:italic;font-weight:400;font-display:swap;src:url(/site/fonts/spectral-latin-400-italic.woff2) format("woff2")}`;
 
 // Design: ink and antique gold on white and cool stone. Spectral (a book face) for headings, the phone's own sans for reading.
-// The one bold element is the arch: the shape of a Church window, used for the portrait on Home and About, and as the mark on the Church page.
+// The portrait on Home and About sits in a plain frame with a gold offset line. The Church page keeps a small gold arch mark.
 const CSS = `${FONTS}
 :root{--ink:#0f1e33;--royal:#1f3e6e;--gold:#b8912a;--gold-lt:#e2c46a;--stone:#eceef1;--line:#d6dbe2;--text:#1c2633;--muted:#55606e;--serif:Spectral,Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -79,8 +79,8 @@ img{max-width:100%;height:auto;display:block}
 .hero h1{max-width:15ch}
 .hero .lead{margin-top:20px}
 .arch{position:relative;max-width:420px;width:88%;justify-self:center;margin:0 18px 18px 0}
-.arch:before{content:"";position:absolute;inset:18px -18px -18px 18px;border:1.5px solid var(--gold);border-radius:50% 50% 0 0/36% 36% 0 0}
-.arch .frame{position:relative;border-radius:50% 50% 0 0/36% 36% 0 0;overflow:hidden;aspect-ratio:4/5;background:var(--stone)}
+.arch:before{content:"";position:absolute;inset:18px -18px -18px 18px;border:1.5px solid var(--gold);border-radius:2px}
+.arch .frame{position:relative;border-radius:2px;overflow:hidden;aspect-ratio:4/5;background:var(--stone)}
 .arch img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}
 @media (prefers-reduced-motion:no-preference){
  .arch .frame{animation:rise 1.1s cubic-bezier(.2,.7,.2,1) both}

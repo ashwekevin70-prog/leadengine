@@ -20,7 +20,7 @@ export const SITE_CONTENT = {
     eyebrow: 'Pastor, trainer and author',
     h1: 'Helping pastors build Churches that work, grow and last',
     lead: 'I train pastors, Church leaders and workers, and I help pastors put the structure and systems in place so the Church does not depend on one person.',
-    record: 'Training Church workers since 2009, with more than 60 books and manuals, a community of 6,000 pastors, and materials used on four continents.',
+    record: 'Since 2009, I have trained Church workers, written more than 60 books and manuals, and built a community of 6,000 pastors. Today our materials are used on four continents.',
     helpTitle: 'How I can help you',
     help: [
       ['Books and training manuals', 'Practical manuals for every department: ushers, greeters, deacons, media, Sunday School, new converts and more.', '/store', 'See the resources'],
