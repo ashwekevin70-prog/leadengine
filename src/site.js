@@ -165,6 +165,18 @@ figure{margin:0}figcaption{font-size:14px;color:var(--muted);margin-top:28px}
 @media (min-width:900px){.school{padding:112px 0}}
 .shots{display:grid;gap:40px}@media (min-width:900px){.shots{grid-template-columns:1fr 1fr;gap:56px}}
 .ledger.one{grid-template-columns:1fr!important}
+.road-t{font-size:26px;margin:72px 0 28px}
+.road{list-style:none;margin:0;padding:0;position:relative}
+.road li{position:relative;display:grid;grid-template-columns:44px 1fr;gap:16px;padding:0 0 26px;align-content:start;align-items:start}
+.road li:before{content:"";position:absolute;left:21px;top:44px;bottom:0;border-left:1.5px solid var(--gold)}
+.road li:last-child:before{display:none}
+.road .n{width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--gold-lt);display:flex;align-items:center;justify-content:center;font:600 19px var(--serif);position:relative;z-index:1}
+.road b{font:600 19px var(--serif);color:var(--ink);display:block;margin:9px 0 4px}.road p{color:var(--muted);margin:0}
+@media (min-width:900px){.road{display:grid;grid-template-columns:repeat(5,1fr);gap:28px}
+ .road li{grid-template-columns:1fr;gap:0;padding:0}
+ .road li:before{left:44px;right:-28px;top:21px;bottom:auto;border-left:0;border-top:1.5px solid var(--gold)}
+ .road b{margin-top:18px}}
+.for{margin-top:64px;padding-top:40px;border-top:1px solid var(--line)}.for h3{font-size:26px;margin:0 0 14px}
 .cols2{columns:1}@media (min-width:760px){.cols2{columns:2;column-gap:56px}.cols2 li{break-inside:avoid}}
 
 /* contact */
@@ -247,8 +259,11 @@ ${arch('kevin-suit', 'Kevin Ashwe', 900, 900)}</div></section>
 <div><ul class=diamonds>${H.consultItems.map(t => `<li>${esc(t)}</li>`).join('')}</ul><p style="margin-top:14px"><a class=go href="/consulting">${esc(H.consultMore)}</a></p></div></div></div></section>
 <section class="sec on-ink"><div class=w><div class=book><picture><source srcset="/static/cover.webp" type="image/webp"><img src="/static/cover.jpg" alt="Cover of 23 Signs Your Church Structure or System Is Broken" width=400 height=600 loading=lazy></picture>
 <div><h2>${esc(H.bookTitle)}</h2><p>${esc(H.book)}</p><div class=acts><a class="btn gold" href="${esc(freeBook())}">${esc(H.bookButton)}</a></div></div></div></div></section>
-<section class=sec><div class=w><div class="split wide mid"><div><h2>${esc(H.bundleTitle)}</h2><p class=lead>${esc(H.bundle)}</p><div class=acts><a class=btn href="${esc(C.bundleLink)}">${esc(H.bundleButton)}</a></div></div>
-<div><h3>Inside the bundle</h3><ul class=diamonds>${H.bundleItems.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div></div></section>
+<section class=sec><div class=w><div class="split wide mid"><div><h2>${esc(H.bundleTitle)}</h2><p class=lead>${esc(H.bundleTagline)}</p><p>${esc(H.bundle)}</p><div class=acts><a class=btn href="${esc(C.bundleLink)}">${esc(H.bundleButton)}</a></div></div>
+<div><h3>Inside the bundle</h3><ul class=diamonds>${H.bundleItems.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div>
+<h3 class=road-t>${esc(H.roadTitle)}</h3><ol class=road>${H.road.map(([t, d], i) => `<li><span class=n aria-hidden=true>${i + 1}</span><div><b>Step ${i + 1}: ${esc(t)}</b><p>${esc(d)}</p></div></li>`).join('')}</ol>
+<div class=for><h3>${esc(H.bundleForTitle)}</h3><ul class="diamonds cols2">${H.bundleFor.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+<div class=acts><a class=btn href="${esc(C.bundleLink)}">${esc(H.bundleButton)}</a></div></div></div></section>
 <section class="sec stone"><div class=w><blockquote class=quote><p>${esc(H.quote)}</p><cite>Kevin Ashwe</cite></blockquote></div></section>
 <section class=sec><div class=w><div class="split mid"><div class="photo framed">${pic('kevin-desk', 'Kevin Ashwe at his desk', { w: 600, h: 600 })}</div>
 <div><h2>Pastor, trainer and author</h2><p>${esc(C.about.story[0])}</p><p>${esc(C.about.story[4])}</p><div class=acts><a class=btn href="/about">Read my story</a><a class="btn ghost" href="/church">Visit Gracedale Church</a></div></div></div></div></section>` });
