@@ -1,10 +1,11 @@
-// A short WhatsApp message to the owner every night at 12 midnight (their time zone): new leads that day and what the ads spent.
-// Sent through CallMeBot (free, for messages to yourself). Needs CALLMEBOT_PHONE and CALLMEBOT_KEY in .env. Goes to the owner only, never to a lead.
-// Test it any time: docker compose exec ads node src/whatsapp-report.js test
+// A short report to the owner every night at 12 midnight (their time zone): new leads that day and what the ads spent.
+// By email always (to the ads report address, else REPLY_TO). Also by WhatsApp through CallMeBot once CALLMEBOT_PHONE and CALLMEBOT_KEY are in .env.
+// Goes to the owner only, never to a lead. Test it any time: docker compose exec ads node src/whatsapp-report.js test
 import { q } from './db.js';
 import { getSettings, setSetting } from './ads/settings.js';
 import { ymd, hourIn, addDays, TZ } from './ads/util.js';
 import * as meta from './ads/meta.js';
+import { emailAdmin, esc } from './mail.js';
 
 const E = () => process.env;
 export const configured = () => !!(E().CALLMEBOT_PHONE && E().CALLMEBOT_KEY);
@@ -52,27 +53,33 @@ export async function sendWhatsApp(text) {
   return true;
 }
 
-/** Called every minute by the ads worker. Sends once, between 12:00 and 12:59 midnight, for the day that just ended. Tries again every 10 minutes if it fails. */
+export const subjectFor = r => `Leads ${label(r.day)}: ${r.leads}${r.spendError ? '' : `, spent ${fmt(r.spend, r.currency)}`}`;
+export const htmlFor = text => '<div style="font:16px/1.6 Arial,sans-serif;color:#1b2430">' + text.split('\n').map(l => l ? esc(l).replace(/\*([^*]+)\*/g, '<b>$1</b>') : '').join('<br>') + '</div>';
+export async function sendEmail(r, to) { const t = reportText(r); await emailAdmin(subjectFor(r), htmlFor(t), t.replace(/\*/g, ''), to || undefined); }
+
+/** Called every minute by the ads worker. Sends once, between 12:00 and 12:59 midnight, for the day that just ended.
+ *  Each way (email, WhatsApp) is tracked on its own and tried again every 10 minutes if it fails. */
 export async function tick(now = new Date()) {
-  if (!configured() || hourIn(now) !== 0) return false;
-  const day = ymd(addDays(now, -1)), st = await getSettings();
-  if (st.wa_report_day === day || Date.now() < n(st.wa_retry_at)) return false;
-  try {
-    await sendWhatsApp(reportText(await gather(day)));
-    await setSetting('wa_report_day', day); await setSetting('wa_report_error', '');
-    console.log('WhatsApp report sent for', day); return true;
-  } catch (e) {
-    await setSetting('wa_retry_at', String(Date.now() + 10 * 60e3)); await setSetting('wa_report_error', String(e.message).slice(0, 300));
-    console.error('WhatsApp report failed:', e.message); return false;
+  if (hourIn(now) !== 0) return false;
+  const day = ymd(addDays(now, -1)), st = await getSettings(); let r = null, sent = false;
+  const ways = [['mail', true, x => sendEmail(x, st.report_to)], ['wa', configured(), x => sendWhatsApp(reportText(x))]];
+  for (const [k, on, send] of ways) {
+    if (!on || st[k + '_report_day'] === day || Date.now() < n(st[k + '_retry_at'])) continue;
+    try {
+      r ||= await gather(day); await send(r);
+      await setSetting(k + '_report_day', day); await setSetting(k + '_report_error', ''); console.log(`Nightly report (${k}) sent for`, day); sent = true;
+    } catch (e) {
+      await setSetting(k + '_retry_at', String(Date.now() + 10 * 60e3)); await setSetting(k + '_report_error', String(e.message).slice(0, 300));
+      console.error(`Nightly report (${k}) failed:`, e.message);
+    }
   }
+  return sent;
 }
 
 if (process.argv[1]?.endsWith('whatsapp-report.js') && process.argv[2] === 'test') { // send today's numbers so far, right now
   const { pool } = await import('./db.js');
-  try {
-    if (!configured()) throw new Error('CALLMEBOT_PHONE and CALLMEBOT_KEY are not in .env yet');
-    const r = await gather(ymd(new Date())); r.sofar = true; const t = reportText(r);
-    await sendWhatsApp(t); console.log('Sent. Check your WhatsApp.\n\n' + t);
-  } catch (e) { console.error('Not sent:', e.message); process.exitCode = 1; }
+  const r = await gather(ymd(new Date())); r.sofar = true; console.log(reportText(r) + '\n');
+  try { await sendEmail(r, (await getSettings()).report_to); console.log('Email sent. Check your inbox.'); } catch (e) { console.error('Email not sent:', e.message); process.exitCode = 1; }
+  if (configured()) try { await sendWhatsApp(reportText(r)); console.log('WhatsApp sent.'); } catch (e) { console.error('WhatsApp not sent:', e.message); process.exitCode = 1; }
   await pool.end?.();
 }
