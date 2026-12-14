@@ -64,4 +64,5 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
 { const { swapToChecklist } = await import('./ads/seed-ng.js'); const n = await swapToChecklist(pool); if (n) console.log('Nigeria campaign: the Prayer ad with the yellow picture now uses the checklist picture.'); }
 { const { budget7000 } = await import('./ads/seed-ng.js'); if (await budget7000(pool)) console.log('Nigeria campaign: ₦7,000 a day.'); }
 { const { fixSettingsAndDrafts } = await import('./ads/settings-fix.js'); const d = await fixSettingsAndDrafts(pool); if (d) console.log('Ads settings fixed: ' + d.join('; ') + '.'); }
+{ const { fixSettingsAgain } = await import('./ads/settings-fix.js'); const d = await fixSettingsAgain(pool); if (d?.length) console.log('Ads settings fixed again: ' + d.join('; ') + '.'); }
 console.log('Database ready'); await pool.end();

@@ -270,14 +270,18 @@ ${c ? `<div class=card>${c.leader ? `Best so far: <b>${esc(c.leader.name)}</b>, 
     res.send(view(req, `<h2>Guardrails</h2><p>The agent can never go past these. Amounts are in naira. The agent changes them into your ad account currency (${esc(accountCurrency('meta'))}) when it sends them to Meta.</p><form method=post action=/admin/ads/settings>
 <label><b>Mode</b></label><select name=mode><option value=dry_run ${st.mode !== 'live' ? 'selected' : ''}>Dry run (safe: proposes and simulates only)</option><option value=live ${st.mode === 'live' ? 'selected' : ''}>Live (real changes, real money)</option></select>
 <div class=c><input type=checkbox name=confirm_live value=1 style="width:auto"><span>I understand Live mode changes real campaigns and spends real money, up to my daily cap.</span></div>
-${FIELDS.map(([k, l, h]) => `<label>${esc(l)}</label><input name=${k} value="${esc(st[k])}"><div style="font:12px Arial;color:#667;margin:-8px 0 10px">${esc(h)}</div>`).join('')}<button>Save settings</button></form>`));
+${FIELDS.map(([k, l, h]) => `<label>${esc(l)}</label><input name=${k} value="${esc(st[k])}"><input type=hidden name=o_${k} value="${esc(st[k])}"><div style="font:12px Arial;color:#667;margin:-8px 0 10px">${esc(h)}</div>`).join('')}<input type=hidden name=o_mode value="${esc(st.mode)}"><input type=hidden name=form_v value=2><button>Save settings</button></form>`));
   });
   post('/rates', async (req, res) => {
     const r = await engine.updateRates({ force: true });
     back(res, '', r.skipped?.[0] === 'all' ? 'Could not get a fresh rate. The old rate is kept.' : r.skipped?.length ? `Updated, except ${r.skipped.join(', ')} (see the note on the Overview).` : r.changed ? 'Exchange rates updated.' : 'Rates checked: no change.');
   });
+  // Money settings above these are almost certainly a typo or a double conversion (naira).
+  const TOO_HIGH = { daily_cap: 1000000, target_cpl: 100000, target_cpa: 1000000, shift_ceiling: 1000000 };
   post('/settings', async (req, res) => {
     const b = req.body, st = await getSettings(), errs = [];
+    // Only the boxes you changed are saved, so a Settings page opened earlier cannot put old numbers back.
+    if (b.form_v !== '2') return back(res, '/settings', 'This Settings page is out of date. Nothing was saved. Please reload the page and make your change again.');
     if (b.mode === 'live' && st.mode !== 'live' && !b.confirm_live) errs.push('Tick the box to switch to Live.');
     for (const [k, l] of FIELDS) {
       const v = String(b[k] ?? '').trim();
@@ -286,11 +290,14 @@ ${FIELDS.map(([k, l, h]) => `<label>${esc(l)}</label><input name=${k} value="${e
       else if (k === 'fx_auto') { if (!['0', '1'].includes(v)) errs.push(`${l}: must be 1 or 0`); }
       else if (k === 'target_cpl_country') { try { const o = JSON.parse(v || '{}'); if (typeof o !== 'object' || Object.values(o).some(n => !(+n > 0))) throw 0; } catch { errs.push(`${l}: must look like {"Nigeria":1.5}`); } }
       else if (!(v !== '' && Number.isFinite(+v) && +v >= 0)) errs.push(`${l}: must be a number`);
+      else if (TOO_HIGH[k] && +v > TOO_HIGH[k]) errs.push(`${l}: ₦${(+v).toLocaleString('en')} looks far too high (the most allowed is ₦${TOO_HIGH[k].toLocaleString('en')}). Nothing was saved.`);
       else if (k === 'overspend_x' && +v < OVERSPEND_FLOOR) errs.push(`${l}: must be at least ${OVERSPEND_FLOOR}. Meta can spend 75% over a daily budget on a normal day.`);
     }
     if (errs.length) return back(res, '/settings', errs.join(' | '));
-    for (const [k] of FIELDS) await setSetting(k, String(b[k]).trim()); await setSetting('mode', b.mode === 'live' ? 'live' : 'dry_run');
-    back(res, '/settings', 'Saved.');
+    const changed = FIELDS.map(([k]) => k).filter(k => String(b[k] ?? '').trim() !== String(b['o_' + k] ?? '').trim());
+    for (const k of changed) await setSetting(k, String(b[k]).trim());
+    const mode = b.mode === 'live' ? 'live' : 'dry_run'; if (mode !== (b.o_mode === 'live' ? 'live' : 'dry_run')) { await setSetting('mode', mode); changed.push('mode'); }
+    back(res, '/settings', changed.length ? `Saved: ${changed.length} change(s).` : 'Nothing changed.');
   });
 
   // ---- Ask the agent ----

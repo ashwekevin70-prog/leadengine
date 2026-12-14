@@ -15,3 +15,17 @@ export async function fixSettingsAndDrafts(pool) {
   if (del.rowCount) done.push(`deleted drafts: ${del.rows.map(r => r.name).join(', ')}`);
   return done;
 }
+
+// Dec 14, 2026: a Settings page opened before the fix put the old numbers back. Fix them again, once.
+// The Settings page now saves only the boxes that were changed, so this cannot happen again.
+export async function fixSettingsAgain(pool) {
+  const f = await pool.query(`INSERT INTO app_flags(name) VALUES('ads-settings-fix-2') ON CONFLICT DO NOTHING`); if (!f.rowCount) return null;
+  const st = Object.fromEntries((await pool.query('SELECT key, value FROM ad_settings')).rows.map(r => [r.key, r.value]));
+  const set = (k, v) => pool.query(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, String(v)]);
+  const done = [];
+  if (!(+st.daily_cap <= 1000000)) { await set('daily_cap', 10000); done.push(`daily spend cap ₦${st.daily_cap} to ₦10,000`); }
+  if (!(+st.target_cpl <= 100000)) { await set('target_cpl', 4000); done.push(`target per confirmed signup ₦${st.target_cpl} to ₦4,000`); }
+  if (+st.target_cpa > 1000000) { await set('target_cpa', 33500); done.push(`target per sale to ₦33,500`); }
+  if (+st.shift_ceiling > 1000000) { await set('shift_ceiling', 0); done.push('automatic budget moves off'); }
+  return done;
+}
