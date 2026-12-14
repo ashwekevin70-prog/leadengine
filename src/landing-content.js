@@ -52,7 +52,7 @@ export const CONTENT = {
 
   faqTitle: 'Questions Pastors ask',
   faq: [
-    ['Is it really free?', 'Yes. There is nothing to pay and no card to enter.'],
+    ['Is it really free?', 'Yes. 23 Signs Your Church Structure or System Is Broken is FREE.'],
     ['How do I get it?', 'Fill in the form. We email you a link. Click it and the book opens on your phone or computer, ready to read or save.'],
     ['Who is it for?', 'Pastors, Bishops, ministers and department heads in Churches of any size, new or old.'],
     ['What happens after I sign up?', 'You get the book right away. Then, for two months, short practical letters on Church structure, workers and growth. You can unsubscribe at any time.'],
