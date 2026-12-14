@@ -182,14 +182,14 @@ export function makeStore({ page, NAV, detectCode, needsTick, limited, joinList 
     const feat = all.find(p => p.featured), rest = all.filter(p => p !== feat), cats = [...new Set(rest.map(p => p.category).filter(Boolean))];
     const tiers = parseTiers(s.tiers);
     const body = `${tiers.length ? `<div class=offer>${esc(tierLine(tiers))} on your whole order.</div>` : ''}
-<section class=hero><div class=wrap><h1>${esc(s.headline)}</h1><p>${esc(s.intro)}</p><div class=chips><span class=chip>Instant download</span><span class=chip>Pay by card, transfer or USSD</span><span class=chip>Trusted by pastors in Nigeria, South Africa, Ireland and beyond</span></div></div></section>
+<section class=hero><div class=wrap><h1>${esc(s.headline)}</h1><p>${esc(s.intro)}</p><div class=chips><span class=chip>Instant download</span><span class=chip>Pay by card, transfer or USSD</span><span class=chip>Trusted by Pastors in Nigeria, South Africa, Ireland and beyond</span></div></div></section>
 <div class=wrap>${feat ? `<div class=feat>${coverHtml(feat)}<div><span class=tag>${feat.bestseller ? 'Our most complete resource' : esc(feat.category)}</span><h2><a href="/store/${esc(feat.slug)}" style="color:inherit;text-decoration:none">${esc(feat.title)}</a></h2><p>${esc(feat.subtitle || feat.short)}</p>${lines(feat.includes).length ? `<ul>${lines(feat.includes).slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<p>${priceHtml(feat, cur)}</p><div style="display:flex;gap:10px;flex-wrap:wrap">${addForm(feat, cart.includes(feat.id), { cls: 'buy' })}<a class="btn ghost" href="/store/${esc(feat.slug)}">See everything inside</a></div></div></div>` : ''}
 ${rest.length ? `<div class=section id=all><h2>All resources</h2><div class=filters><button class=on data-cat-btn="">All</button>${cats.map(c => `<button data-cat-btn="${esc(c)}">${esc(c)}</button>`).join('')}<input type=search placeholder="Search by title or topic" data-search aria-label=Search></div>
 <div class=grid id=grid>${rest.map(p => card(p, cur, cart)).join('')}</div><p data-none hidden>Nothing matches that search.</p></div>` : `<div class=box><p>The store opens soon. <a href="${SITE}/">Get the free manual</a> meanwhile.</p></div>`}
-<div class=section><h2>What pastors say</h2>${quotesHtml()}</div>
-<div class=section><div class=about><img src=/static/kevin.webp alt="Kevin Ashwe" loading=lazy><div><h2 style="margin:0 0 6px">About Kevin Ashwe</h2><p style="margin:0">Kevin Ashwe is a senior pastor in Abuja, Nigeria. Through The School of the Local Church he helps pastors build Church structures and systems that work, and train every worker to serve well.</p></div></div></div>
+<div class=section><h2>What Pastors say</h2>${quotesHtml()}</div>
+<div class=section><div class=about><img src=/static/kevin.webp alt="Kevin Ashwe" loading=lazy><div><h2 style="margin:0 0 6px">About Kevin Ashwe</h2><p style="margin:0">Kevin Ashwe is a senior Pastor in Abuja, Nigeria. Through The School of the Local Church he helps Pastors build Church structures and systems that work, and train every worker to serve well.</p></div></div></div>
 ${s.guarantee ? `<div class="box"><b>Our promise</b><p style="margin:6px 0 0">${esc(s.guarantee)}</p></div>` : ''}<div class=section><h2>Questions</h2>${faqHtml(s)}</div></div>${await stickyHtml(req, cur)}`;
-    res.set('Cache-Control', 'private, no-store').send(shell(req, { title: `Store: training resources for pastors and Church workers | ${E.BRAND || 'The School of the Local Church'}`, desc: s.intro, body, count: cart.length,
+    res.set('Cache-Control', 'private, no-store').send(shell(req, { title: `Store: training resources for Pastors and Church workers | ${E.BRAND || 'The School of the Local Church'}`, desc: s.intro, body, count: cart.length,
       jsonld: { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: all.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${STORE()}/store/${p.slug}`, name: p.title })) } }));
   }));
   async function stickyHtml(req, cur) {
@@ -339,7 +339,7 @@ ${paras(s.thanks)}<p style="margin-top:18px">Blessings,<br><b>Kevin Ashwe</b><br
 ${bundle ? '<li style="margin:10px 0"><b>Start with the guide.</b> Open "The Efficient Church Structure and System Implementation Guide" (the PDF at the bottom of the main bundle folder). It shows you how to find your way around and put the materials to use.</li>' : ''}
 <li style="margin:10px 0"><b>Save your files</b> on your phone or computer, and share them with your leaders as you put them to use.</li>
 <li style="margin:10px 0"><b>Need help?</b> ${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent('Hello, I just bought from Kevin Ashwe and I need help.')}">Message us on WhatsApp</a>` : 'Reply to your receipt email'} and we will sort it out quickly.</li></ol></div>
-<div class=box><h2 style="margin-top:0">Know a pastor who needs this?</h2><p>Send them the free manual. It may be the start of a new season for their Church.</p><a class="btn buy" href="https://wa.me/?text=${encodeURIComponent(share)}">Share on WhatsApp</a></div>
+<div class=box><h2 style="margin-top:0">Know a Pastor who needs this?</h2><p>Send them the free manual. It may be the start of a new season for their Church.</p><a class="btn buy" href="https://wa.me/?text=${encodeURIComponent(share)}">Share on WhatsApp</a></div>
 <div class=about style="margin-bottom:28px"><img src=/static/kevin.webp alt="Kevin Ashwe" loading=lazy><div><p style="margin:0">Thank you for standing with this work. Every purchase helps us train more Church workers around the world. <a href="${SITE}/blog">Read free articles</a></p></div></div></div>`;
     res.set('X-Robots-Tag', 'noindex').send(shell(req, { title: 'Thank you for your purchase', desc: 'Thank you for your purchase', body, cart: false }));
   }));
@@ -358,7 +358,7 @@ ${p.description ? paras(p.description) : p.short ? `<p>${esc(p.short)}</p>` : ''
 ${inc.length ? `<h2 style="font-size:22px;margin:22px 0 4px">What is inside</h2><ul class=ticks>${inc.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
 ${aud.length ? `<h2 style="font-size:22px;margin:22px 0 4px">Who it is for</h2><ul class=ticks>${aud.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
 ${s.guarantee ? `<p class=ok>${esc(s.guarantee)}</p>` : ''}</div></div>
-<div class=section><h2>What pastors say</h2>${quotesHtml()}</div>
+<div class=section><h2>What Pastors say</h2>${quotesHtml()}</div>
 ${related.length ? `<div class=section><h2>Pastors who chose this also chose</h2><div class=grid>${related.map(x => card(x, cur, cart)).join('')}</div></div>` : ''}</div>
 <div class=sticky data-sticky-product><span class=s>${esc(p.title.length > 34 ? p.title.slice(0, 32) + '...' : p.title)}<br>${money(now, cur)}</span>${addForm(p, false, { label: 'Buy now', cls: 'buy', go: 'cart' })}</div>`;
     res.set('Cache-Control', 'private, no-store').send(shell(req, { title: `${p.title} | ${E.BRAND || 'The School of the Local Church'}`, desc: p.short || p.subtitle || p.title, image: p.cover || '', count: cart.length, body,

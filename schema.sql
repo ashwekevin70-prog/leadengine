@@ -60,7 +60,7 @@ ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS skip_tag TEXT;
 -- Blog (Admin > Blog). Pictures are kept in the database so they survive rebuilds of the server. Added later.
 CREATE TABLE IF NOT EXISTS blog_authors(slug TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT DEFAULT '', bio TEXT DEFAULT '');
 INSERT INTO blog_authors(slug,name,role,bio) VALUES('kevin-ashwe','Kevin Ashwe','Senior Pastor and ministry trainer',
- 'Kevin Ashwe is a senior pastor in Abuja, Nigeria. He helps pastors build Church structures and systems that work without them. His training materials are used in Bible Colleges, local Churches and Pastors conferences across Europe, Asia and Africa.')
+ 'Kevin Ashwe is a senior Pastor in Abuja, Nigeria. He helps Pastors build Church structures and systems that work without them. His training materials are used in Bible Colleges, local Churches and Pastors conferences across Europe, Asia and Africa.')
  ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS blog_posts(id SERIAL PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL DEFAULT '', excerpt TEXT DEFAULT '', body TEXT DEFAULT '',
   cover TEXT, author TEXT DEFAULT 'kevin-ashwe', status TEXT NOT NULL DEFAULT 'draft', published_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now());
@@ -123,7 +123,7 @@ ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS preheader TEXT;
 -- Who passed the free book to this person (their "Pass it on" link). Admin > Sharers.
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS referred_by INT;
 CREATE INDEX IF NOT EXISTS subs_referred_by ON subscribers(referred_by) WHERE referred_by IS NOT NULL;
--- Online Church Structure Scorecard (scorecard.js). leader_name NULL = the pastor himself; answers[1..23] = signs 1 to 23.
+-- Online Church Structure Scorecard (scorecard.js). leader_name NULL = the Pastor himself; answers[1..23] = signs 1 to 23.
 CREATE TABLE IF NOT EXISTS scorecards(id SERIAL PRIMARY KEY, owner_id INT NOT NULL, leader_name TEXT, answers SMALLINT[] NOT NULL, total INT, top_root TEXT, created_at TIMESTAMPTZ DEFAULT now());
 CREATE INDEX IF NOT EXISTS scorecards_owner ON scorecards(owner_id, id);
 -- Referral reward given (share.js): one gift per sharer.

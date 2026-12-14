@@ -3,7 +3,7 @@
 // Everything here can be added to or replaced in Admin > Newsletters > Writing style.
 
 export const STYLE_GUIDE = `VOICE
-- Kevin writes as a senior pastor speaking to fellow pastors, plainly and directly, with love but without flattery.
+- Kevin writes as a senior Pastor speaking to fellow Pastors, plainly and directly, with love but without flattery.
 - Diagnostic, not accusing. He names the problem clearly, then shows what it reveals and what it costs. "They are not meant to accuse. They are meant to reveal."
 - Confident and practical. He believes vision is from God and structure is also from God. Both are necessary.
 
@@ -22,7 +22,7 @@ PICTURES AND EXAMPLES
 
 WORDS HE USES
 - structure, system, systems, foundations, delegation, ownership, accountability, follow up, retention, workers, workforce, departments, organogram, standard operating procedures, documentation, leadership pipeline, succession, ministry calendar, from crowd to core, divine order, efficient, effective and vibrant local churches.
-- He writes "Church" with a capital C.
+- He writes "Church" with a capital C, and "Pastor" and "Bishop" with a capital P and B (also "Pastors", "Bishops", "the Pastor's").
 
 FORMAT FOR EMAILS
 - Start: "Beloved {{FirstName}},"
@@ -101,16 +101,16 @@ Both are from God.
 Both are necessary.`;
 
 export const NICHE = `WHO KEVIN IS
-Kevin Ashwe is a senior pastor in Abuja, Nigeria, and Director of The School of the Local Church and Church Workers Academy. He is known for training church leaders and workers, and for his passion to see efficient, effective and vibrant local churches. His training resources are used in churches, Bible colleges and by Christian leaders in many nations.
+Kevin Ashwe is a senior Pastor in Abuja, Nigeria, and Director of The School of the Local Church and Church Workers Academy. He is known for training church leaders and workers, and for his passion to see efficient, effective and vibrant local churches. His training resources are used in churches, Bible colleges and by Christian leaders in many nations.
 
 THE READERS
-Senior pastors, bishops, general overseers, ministers, department heads and church workers, mostly in Africa (Nigeria, Ghana, Kenya, South Africa and more), also in Europe, the UK and the USA. Many lead small to medium churches (50 to 500 people). Many carry too much alone. They love God and want order, growth and trained workers.
+Senior Pastors, Bishops, general overseers, ministers, department heads and church workers, mostly in Africa (Nigeria, Ghana, Kenya, South Africa and more), also in Europe, the UK and the USA. Many lead small to medium churches (50 to 500 people). Many carry too much alone. They love God and want order, growth and trained workers.
 
 HIS MESSAGE
 A church can be anointed and still be poorly structured. Healthy churches need clear structure and systems: delegation, defined roles, a worker pipeline, visitor follow up and integration, transparent finances, conflict resolution, documentation and SOPs, crisis plans, job expectations, leadership development and succession, an annual ministry calendar, and structure that can carry the vision.
 
 THE 23 SIGNS (from the free manual)
-The Church cannot function without the pastor for two weeks. Leaders wait for permission for basic decisions. The same small group does everything. First time visitors rarely return. Nobody knows who is responsible for what. Growth has plateaued. Finances are chaotic or opaque. Conflict escalates with no resolution process. Volunteer quality and commitment is declining. The best people leave to serve elsewhere. Member integration is weak. Nothing is documented. Leadership meetings are unproductive. Crisis responses are always improvised. Staff and key leaders have unclear job expectations. There is no leadership pipeline or succession plan. There is no annual ministry calendar. The structure cannot support the vision God gave.
+The Church cannot function without the Pastor for two weeks. Leaders wait for permission for basic decisions. The same small group does everything. First time visitors rarely return. Nobody knows who is responsible for what. Growth has plateaued. Finances are chaotic or opaque. Conflict escalates with no resolution process. Volunteer quality and commitment is declining. The best people leave to serve elsewhere. Member integration is weak. Nothing is documented. Leadership meetings are unproductive. Crisis responses are always improvised. Staff and key leaders have unclear job expectations. There is no leadership pipeline or succession plan. There is no annual ministry calendar. The structure cannot support the vision God gave.
 
 HIS RESOURCES (mention only when it fits naturally, never in every email. The bundle is the main product. Do not promote his other products for now.)
 - The Efficient Church Structure and System Bundle. Buyers start with The Efficient Church Structure and System Implementation Guide, which shows how to find your way around the bundle and use the materials. Folders: Church Structure and Systems, Annual Planning & Evaluation Forms, Event and Service Forms, Finance & Treasury Forms, Membership Assimilation Forms, Templates and Forms (32 items). Key files: Done-for-you Church Structure and System, The Complete Church Organogram, Full SOP Package for the Entire Church, Standard Operating Procedures (SOP) Manual, Full Church Department Checklist Package, Church Worker Job Description Manual, Code of Conduct for Departmental Heads and Church Leaders, Follow Up System for New Converts Discipleship, The Local Church Finance Manual (a manual on Church finance), The Marriage & Family System Manual, The Church Board: Governance, Accountability and Pastoral Freedom, Diagnosing Your Current Church System, How Structure and System Protects Your Church During Crisis, How to Prepare a Yearly Calendar for Your Church, Handling Church Conflicts with Clarity and Courage, 24 Non-Negotiables for a Healthy and Well-Structured Church System, Building a Church That Runs Well in Your Absence, Building a Church That Will Outlive You, How Weak Church Systems Drain and Kill Pastors, Causes of Broken Church Structure and Systems, What to Put in Place Before You Pray for Church Growth. The "workforce training manual" is the SOPs, the Code of Conduct and parts of Done-for-you Church Structure and System together, not one file. Link: https://kevinashwe.selar.com/016120o510
@@ -128,6 +128,6 @@ export const TOPIC_IDEAS = [
   'Write it down: your first three SOPs', 'Leadership meetings that actually decide things', 'Be ready before the crisis comes',
   'Clear job expectations for key leaders', 'Building a leadership pipeline', 'Succession: building a church that will outlive you',
   'How to prepare a yearly ministry calendar', 'When the vision is bigger than the structure', 'Training ushers who make visitors feel seen',
-  'A code of conduct for department heads', 'What to put in place before praying for growth', 'Caring for the pastor: rest without the church falling apart',
+  'A code of conduct for department heads', 'What to put in place before praying for growth', 'Caring for the Pastor: rest without the church falling apart',
   'Moses, Jethro and delegation', 'Nehemiah: vision needs teams and schedules', 'Department checklists: daily, weekly, monthly',
 ];

@@ -12,7 +12,7 @@ export const AREAS = [
   ['workforce', 'Workers and leaders'],
   ['systems', 'Systems and administration'],
   ['growth', 'Growth and retention'],
-  ['load', "The pastor's load"],
+  ['load', "The Pastor's load"],
 ];
 
 const o = (v, label, pts = null) => ({ v, label, pts });
@@ -21,7 +21,7 @@ const scale = (low, high, flip = false) => [1, 2, 3, 4, 5].map(n => o(String(n),
 export const SECTIONS = [
   { id: 'you', title: 'You and your Church', intro: 'So we know who we are speaking with.', qs: [
     { k: 'name', t: 'text', l: 'Your name', req: true, ac: 'name' },
-    { k: 'role', t: 'radio', l: 'Your role in the Church', req: true, o: [o('lead', 'Senior or lead pastor'), o('assistant', 'Assistant or associate pastor'), o('admin', 'Church administrator'), o('other', 'Other leader')] },
+    { k: 'role', t: 'radio', l: 'Your role in the Church', req: true, o: [o('lead', 'Senior or lead Pastor'), o('assistant', 'Assistant or associate Pastor'), o('admin', 'Church administrator'), o('other', 'Other leader')] },
     { k: 'email', t: 'email', l: 'Email', req: true, ac: 'email' },
     { k: 'phone', t: 'tel', l: 'Phone or WhatsApp', req: true, ac: 'tel' },
     { k: 'church', t: 'text', l: 'Name of your Church', req: true },
@@ -36,17 +36,17 @@ export const SECTIONS = [
     { k: 'prayer_meet', t: 'radio', l: 'Apart from Sunday service, how often does the Church gather to pray?', req: true, area: 'prayer', o: [o('daily', 'Every day', 2), o('weekly', 'Every week', 2), o('monthly', 'Once a month', 1), o('rarely', 'Rarely', 0)] },
     { k: 'prayer_attend', t: 'radio', l: 'How many members come to the prayer meetings?', req: true, area: 'prayer', o: [o('many', 'Many of them', 2), o('some', 'Some of them', 1), o('few', 'Only a few', 0)] },
     { k: 'intercessors', t: 'radio', l: 'Is there a prayer team or intercessors group?', req: true, area: 'prayer', o: [o('active', 'Yes, active and organized', 2), o('weak', 'Yes, but not very active', 1), o('none', 'No', 0)] },
-    { k: 'leaders_pray', t: 'radio', l: 'Do the pastors and leaders meet to pray together, apart from services?', req: true, area: 'prayer', o: [o('weekly', 'Every week', 2), o('monthly', 'Every month', 1), o('rarely', 'Rarely', 0)] },
+    { k: 'leaders_pray', t: 'radio', l: 'Do the Pastors and leaders meet to pray together, apart from services?', req: true, area: 'prayer', o: [o('weekly', 'Every week', 2), o('monthly', 'Every month', 1), o('rarely', 'Rarely', 0)] },
     { k: 'workers_pray', t: 'radio', l: 'Do workers pray together before services and programmes?', req: true, area: 'prayer', o: [o('always', 'Always', 2), o('sometimes', 'Sometimes', 1), o('rarely', 'Rarely', 0)] },
     { k: 'prayer_drives', t: 'scale', l: 'Prayer shapes the life and decisions of the Church', req: true, area: 'prayer', o: scale('not true', 'very true') },
     { k: 'attacks', t: 'textarea', l: 'Are there spiritual battles or attacks the Church keeps facing?', hint: 'Optional' },
   ] },
   { id: 'leadership', title: 'Leadership and decisions', qs: [
-    { k: 'pastors', t: 'number', l: 'How many pastors serve in the Church, including you?' },
+    { k: 'pastors', t: 'number', l: 'How many Pastors serve in the Church, including you?' },
     { k: 'board', t: 'radio', l: 'Is there a board, council or elders?', req: true, area: 'leadership', o: [o('regular', 'Yes, and it meets regularly', 2), o('rare', 'Yes, but it rarely meets', 1), o('none', 'No', 0)] },
-    { k: 'decisions', t: 'radio', l: 'How are decisions made?', req: true, area: 'leadership', o: [o('pastor', 'The pastor decides almost everything', 0), o('few', 'The pastor with a few trusted leaders', 1), o('clear', 'A council or board, with clear roles for each level', 2)] },
+    { k: 'decisions', t: 'radio', l: 'How are decisions made?', req: true, area: 'leadership', o: [o('pastor', 'The Pastor decides almost everything', 0), o('few', 'The Pastor with a few trusted leaders', 1), o('clear', 'A council or board, with clear roles for each level', 2)] },
     { k: 'constitution', t: 'radio', l: 'Is there a written constitution or governing policy?', req: true, area: 'leadership', o: [o('followed', 'Yes, and we follow it', 2), o('unused', 'Yes, but it is not really followed', 1), o('none', 'No', 0)] },
-    { k: 'authority', t: 'scale', l: 'Leaders know what they can decide without asking the pastor', req: true, area: 'leadership', o: scale('not at all', 'very clearly') },
+    { k: 'authority', t: 'scale', l: 'Leaders know what they can decide without asking the Pastor', req: true, area: 'leadership', o: scale('not at all', 'very clearly') },
   ] },
   { id: 'unity', title: 'Unity and conflict', intro: 'Every Church faces conflict. Knowing what has happened helps us help you well.', qs: [
     { k: 'split', t: 'radio', l: 'Has the Church gone through a split in the last three years?', req: true, area: 'unity', o: [o('no', 'No', 2), o('small', 'Yes, a small group left', 1), o('large', 'Yes, a large group left', 0)] },
@@ -67,7 +67,7 @@ export const SECTIONS = [
     { k: 'few_people', t: 'scale', l: 'The same few people do most of the work', req: true, area: 'workforce', o: scale('not true', 'very true', true) },
     { k: 'train_freq', t: 'radio', l: 'How often do you train your workers?', req: true, area: 'workforce', o: [o('never', 'We do not train them', 0), o('yearly', 'About once a year', 1), o('quarterly', 'Every few months', 2), o('monthly', 'Every month or more', 2)] },
     { k: 'worker_curr', t: 'radio', l: 'Do you use a curriculum to train workers?', req: true, area: 'workforce', o: [o('own', 'Yes, our own written curriculum', 2), o('adopted', 'Yes, one we bought or adopted', 2), o('none', 'No curriculum', 0)] },
-    { k: 'leader_select', t: 'radio', l: 'How are leaders chosen?', req: true, area: 'workforce', o: [o('appoint', 'The pastor appoints them', 0), o('recommend', 'On recommendation from other leaders', 1), o('process', 'A set process with clear criteria', 2), o('elect', 'By election', 1), o('other', 'Another way', null)] },
+    { k: 'leader_select', t: 'radio', l: 'How are leaders chosen?', req: true, area: 'workforce', o: [o('appoint', 'The Pastor appoints them', 0), o('recommend', 'On recommendation from other leaders', 1), o('process', 'A set process with clear criteria', 2), o('elect', 'By election', 1), o('other', 'Another way', null)] },
     { k: 'leader_train', t: 'radio', l: 'How are leaders trained?', req: true, area: 'workforce', o: [o('none', 'They learn on the job', 0), o('mentor', 'Informal mentoring', 1), o('course', 'A set course before they are appointed', 2), o('ongoing', 'A set course, then ongoing training', 2)] },
     { k: 'leader_curr', t: 'radio', l: 'Do you have a leadership training curriculum?', req: true, area: 'workforce', o: [o('yes', 'Yes', 2), o('progress', 'We are working on one', 1), o('no', 'No', 0)] },
     { k: 'pipeline', t: 'radio', l: 'Do you have a leadership pipeline, a clear path from member to worker to leader?', req: true, area: 'workforce', o: [o('written', 'Yes, clear and written down', 2), o('informal', 'Somewhat, but not written down', 1), o('none', 'No', 0)] },
@@ -77,7 +77,7 @@ export const SECTIONS = [
   { id: 'systems', title: 'Systems and administration', qs: [
     { k: 'records', t: 'radio', l: 'How do you keep membership records?', req: true, area: 'systems', o: [o('digital', 'A digital database, kept up to date', 2), o('paper', 'A paper register', 1), o('stale', 'We have records, but they are not up to date', 0), o('none', 'We do not keep records', 0)] },
     { k: 'followup', t: 'radio', l: 'How are first-timers followed up?', req: true, area: 'systems', o: [o('set', 'Within 48 hours, with a set process', 2), o('sometimes', 'Sometimes, it depends on who is available', 1), o('rarely', 'Rarely', 0)] },
-    { k: 'spending', t: 'radio', l: 'How is spending approved?', req: true, area: 'systems', o: [o('pastor', 'The pastor approves everything alone', 0), o('two', 'The pastor and one other person', 1), o('process', 'A written approval process with more than one signature', 2)] },
+    { k: 'spending', t: 'radio', l: 'How is spending approved?', req: true, area: 'systems', o: [o('pastor', 'The Pastor approves everything alone', 0), o('two', 'The Pastor and one other person', 1), o('process', 'A written approval process with more than one signature', 2)] },
     { k: 'fin_reports', t: 'radio', l: 'How often are financial reports prepared?', req: true, area: 'systems', o: [o('monthly', 'Every month', 2), o('yearly', 'Once a year', 1), o('rarely', 'Rarely or never', 0)] },
     { k: 'budget', t: 'radio', l: 'Does the Church work with a yearly budget?', req: true, area: 'systems', o: [o('yes', 'Yes', 2), o('no', 'No', 0)] },
     { k: 'sops', t: 'radio', l: 'Are there written procedures (SOPs) for how work is done?', req: true, area: 'systems', o: [o('most', 'Yes, for most areas', 2), o('some', 'For some areas', 1), o('none', 'No', 0)] },
@@ -89,11 +89,11 @@ export const SECTIONS = [
     { k: 'converts', t: 'radio', l: 'Do new members go through a foundation or discipleship class?', req: true, area: 'growth', o: [o('yes', 'Yes, every new member', 2), o('some', 'Some do', 1), o('no', 'No', 0)] },
     { k: 'serving', t: 'radio', l: 'What share of members serve in a department?', req: true, area: 'growth', o: [o('<10', 'Under 1 in 10', 0), o('10-25', '1 to 2 in 10', 1), o('25-50', '3 to 5 in 10', 2), o('50+', 'More than half', 2)] },
   ] },
-  { id: 'load', title: "The pastor's load", qs: [
-    { k: 'two_weeks', t: 'radio', l: 'If the pastor were away for two weeks, the Church would', req: true, area: 'load', o: [o('well', 'Run well', 2), o('slows', 'Keep going, but slow down', 1), o('stops', 'Stop in many areas', 0)] },
-    { k: 'hours', t: 'radio', l: "The pastor's working hours in a week", req: true, area: 'load', o: [o('<40', 'Under 40', 2), o('40-60', '40 to 60', 1), o('60+', 'Over 60', 0)] },
-    { k: 'delegate', t: 'scale', l: 'The pastor hands work to others and lets them finish it', req: true, area: 'load', o: scale('rarely', 'almost always') },
-    { k: 'only_pastor', t: 'textarea', l: 'What does only the pastor do today that you would like others to handle?', hint: 'Optional' },
+  { id: 'load', title: "The Pastor's load", qs: [
+    { k: 'two_weeks', t: 'radio', l: 'If the Pastor were away for two weeks, the Church would', req: true, area: 'load', o: [o('well', 'Run well', 2), o('slows', 'Keep going, but slow down', 1), o('stops', 'Stop in many areas', 0)] },
+    { k: 'hours', t: 'radio', l: "The Pastor's working hours in a week", req: true, area: 'load', o: [o('<40', 'Under 40', 2), o('40-60', '40 to 60', 1), o('60+', 'Over 60', 0)] },
+    { k: 'delegate', t: 'scale', l: 'The Pastor hands work to others and lets them finish it', req: true, area: 'load', o: scale('rarely', 'almost always') },
+    { k: 'only_pastor', t: 'textarea', l: 'What does only the Pastor do today that you would like others to handle?', hint: 'Optional' },
   ] },
   { id: 'challenges', title: 'Your challenges', intro: 'In your own words. This is the part we read most closely.', qs: [
     { k: 'challenge1', t: 'text', l: 'Your biggest challenge right now', req: true },
@@ -155,12 +155,12 @@ export function scoreAnswers(a = {}) {
 
 // Plain warning signs, most serious first.
 const FLAGS = [
-  [a => a.two_weeks === 'stops', 'The Church stops in many areas when the pastor is away.'],
+  [a => a.two_weeks === 'stops', 'The Church stops in many areas when the Pastor is away.'],
   [a => a.prayer_meet === 'rarely', 'The Church rarely gathers to pray.'],
   [a => a.conflict === 'ongoing', 'Serious conflict is still going on.'],
   [a => a.split === 'large', 'A large group left in a split in the last three years.'],
-  [a => a.decisions === 'pastor', 'The pastor makes almost every decision.'],
-  [a => a.spending === 'pastor', 'The pastor approves all spending alone.'],
+  [a => a.decisions === 'pastor', 'The Pastor makes almost every decision.'],
+  [a => a.spending === 'pastor', 'The Pastor approves all spending alone.'],
   [a => a.pipeline === 'none', 'No leadership pipeline from member to worker to leader.'],
   [a => a.train_freq === 'never', 'Workers are not trained.'],
   [a => a.worker_curr === 'none', 'No curriculum for training workers.'],
@@ -184,7 +184,7 @@ const FLAGS = [
   [a => a.sops === 'none', 'No written procedures (SOPs).'],
   [a => a.constitution === 'none', 'No written constitution or governing policy.'],
   [a => a.board === 'none', 'No board, council or elders.'],
-  [a => a.hours === '60+', 'The pastor works more than 60 hours a week.'],
+  [a => a.hours === '60+', 'The Pastor works more than 60 hours a week.'],
   [a => a.trend === 'falling', 'Attendance has been falling.'],
 ];
 export const flagsFor = a => FLAGS.filter(([test]) => test(a)).map(([, text]) => text);
@@ -219,7 +219,7 @@ export function profileText(a, s = scoreAnswers(a), flags = flagsFor(a)) {
   return L.join('\n');
 }
 
-// The short summary emailed to the pastor straight after they send the assessment.
+// The short summary emailed to the Pastor straight after they send the assessment.
 // A first look only: strengths, where to look first, a few warning signs, and what happens next.
 const h = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const WORD = { healthy: 'healthy', 'needs work': 'needs work', weak: 'needs attention' };

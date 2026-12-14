@@ -3,7 +3,7 @@
 export const CONTENT = {
   eyebrow: 'Free book by Kevin Ashwe',
   headline: '23 Signs Your Church Structure or System Is Broken',
-  subhead: 'A free book for pastors and Church leaders. Use it as a mirror to see what is quietly holding your Church back. Because what you cannot see, you cannot fix.',
+  subhead: 'A free book for Pastors and Church leaders. Use it as a mirror to see what is quietly holding your Church back. Because what you cannot see, you cannot fix.',
   bulletsTitle: 'Does this sound like your Church?',
   bullets: [
     'The Church cannot run for two weeks without you.',
@@ -20,7 +20,7 @@ export const CONTENT = {
   // "Downloaded by over 10,000 ..." = this number (people who downloaded it through Facebook lead forms before this page existed)
   // plus everyone who has confirmed through this page since. Rounded down to the hundred.
   proofBase: 10000,
-  proof: n => `Downloaded by over ${n} pastors and local Churches across Africa, Europe, Asia and America`,
+  proof: n => `Downloaded by over ${n} Pastors and local Churches across Africa, Europe, Asia and America`,
 
   // Shown under the button to visitors outside Europe (they do not get a tick box).
   note: brand => `Free. We email you the book, then practical letters on Church structure from ${brand}. Unsubscribe at any time.`,
@@ -41,7 +41,7 @@ export const CONTENT = {
   insideTitle: 'What you will find inside',
   insideIntro: 'Each sign shows what it looks like in a real Church, what it reveals and what it costs. Read it with your leaders and mark the ones you see.',
   inside: [
-    ['Leadership and delegation', 'Why the Church stops when the pastor is away, and why leaders wait for permission.'],
+    ['Leadership and delegation', 'Why the Church stops when the Pastor is away, and why leaders wait for permission.'],
     ['Workers and volunteers', 'Why the same few people carry everything, and why your best workers leave.'],
     ['Visitors and new members', 'Why first time visitors do not return, and why new members never settle in.'],
     ['Money and records', 'Why finances feel unclear, and why nothing important is written down.'],
@@ -50,16 +50,16 @@ export const CONTENT = {
     ['The Church Structure Scorecard', 'Score your Church on all 23 signs in 10 minutes, see where to start, and compare your answers with your leaders.'],
   ],
 
-  faqTitle: 'Questions pastors ask',
+  faqTitle: 'Questions Pastors ask',
   faq: [
     ['Is it really free?', 'Yes. There is nothing to pay and no card to enter.'],
     ['How do I get it?', 'Fill in the form. We email you a link. Click it and the book opens on your phone or computer, ready to read or save.'],
-    ['Who is it for?', 'Pastors, bishops, ministers and department heads in Churches of any size, new or old.'],
+    ['Who is it for?', 'Pastors, Bishops, ministers and department heads in Churches of any size, new or old.'],
     ['What happens after I sign up?', 'You get the book right away. Then, for two months, short practical letters on Church structure, workers and growth. You can unsubscribe at any time.'],
     ['Will you share my email?', 'No. We never sell or share it. Every email has a link to unsubscribe in one click.'],
   ],
 
   aboutTitle: 'About Kevin Ashwe',
-  about: 'Kevin Ashwe is a senior pastor in Abuja, Nigeria. He is the Director of The School of the Local Church and Church Workers Academy. He is known for training Church leaders and workers, and for his passion to see efficient, effective and vibrant local Churches. His training resource materials are used in Bible Colleges, local Churches and Pastors conferences across Africa, Europe, Asia and America.',
+  about: 'Kevin Ashwe is a senior Pastor in Abuja, Nigeria. He is the Director of The School of the Local Church and Church Workers Academy. He is known for training Church leaders and workers, and for his passion to see efficient, effective and vibrant local Churches. His training resource materials are used in Bible Colleges, local Churches and Pastors conferences across Africa, Europe, Asia and America.',
   closing: 'Find out which of the 23 signs are showing up in your Church.',
 };

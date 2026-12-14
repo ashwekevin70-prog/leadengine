@@ -2,25 +2,25 @@
 title: How to Build a Church That Does Not Depend on the Pastor
 slug: build-a-church-that-does-not-depend-on-the-pastor
 category: church-structure-and-systems
-excerpt: A Church that cannot move without the pastor is not strong. It is fragile. Here is the full path from a pastor-dependent Church to one that runs with order, grows and lasts.
+excerpt: A Church that cannot move without the Pastor is not strong. It is fragile. Here is the full path from a Pastor-dependent Church to one that runs with order, grows and lasts.
 ---
-Every pastor wants a Church that works.
+Every Pastor wants a Church that works.
 
-Few pastors have one.
+Few Pastors have one.
 
-In many of our Churches, nothing moves until the pastor moves. Every decision waits for the pastor. Every problem lands on the pastor's desk. Every department looks to the pastor for direction, money, approval and correction.
+In many of our Churches, nothing moves until the Pastor moves. Every decision waits for the Pastor. Every problem lands on the Pastor's desk. Every department looks to the Pastor for direction, money, approval and correction.
 
-The Church is busy. The pastor is busier.
+The Church is busy. The Pastor is busier.
 
-And when the pastor travels, falls sick or simply needs rest, the Church slows down, then stops.
+And when the Pastor travels, falls sick or simply needs rest, the Church slows down, then stops.
 
-This article is for the pastor who is tired of carrying everything. It shows you how to build a Church that does not depend on you for every operation, without losing your place as the shepherd and the leader God has set over the house.
+This article is for the Pastor who is tired of carrying everything. It shows you how to build a Church that does not depend on you for every operation, without losing your place as the shepherd and the leader God has set over the house.
 
-## What a pastor-dependent Church looks like
+## What a Pastor-dependent Church looks like
 
 Before we fix anything, let us name it honestly.
 
-You are leading a pastor-dependent Church if:
+You are leading a Pastor-dependent Church if:
 
 - Workers wait for your instruction before they act, even on small matters.
 - Department heads come to you for approvals that should be theirs to give.
@@ -30,13 +30,13 @@ You are leading a pastor-dependent Church if:
 - The same problems come back every few months, and you solve them again from scratch.
 - Your family sees you less every year, and your health carries the cost.
 
-None of this means you are a bad pastor.
+None of this means you are a bad Pastor.
 
-It usually means you are a faithful pastor who has been doing the work of ten people for years. The Church grew around you. The structure did not grow with it.
+It usually means you are a faithful Pastor who has been doing the work of ten people for years. The Church grew around you. The structure did not grow with it.
 
 ## Why it happens
 
-Most pastors did not plan to build a dependent Church. It happened for good reasons.
+Most Pastors did not plan to build a dependent Church. It happened for good reasons.
 
 **The Church started small.** When there were twenty members, you could do everything yourself. You preached, counselled, kept the money, cleaned the hall and followed up visitors. It worked. So you kept doing it.
 
@@ -46,7 +46,7 @@ Most pastors did not plan to build a dependent Church. It happened for good reas
 
 **It feels safer.** If you do it yourself, at least it is done. You know it is done well.
 
-But what is safe for a Church of fifty becomes a ceiling for a Church of five hundred. And it becomes a danger for any Church when the pastor is no longer able to carry it.
+But what is safe for a Church of fifty becomes a ceiling for a Church of five hundred. And it becomes a danger for any Church when the Pastor is no longer able to carry it.
 
 ## The biblical pattern: Moses and Jethro
 
@@ -58,7 +58,7 @@ Jethro watched him and spoke plainly:
 
 Notice what Jethro said. Not only Moses would wear away. The people would wear away too.
 
-A pastor-dependent Church does not only exhaust the pastor. It exhausts the members, who wait too long, get too little attention and never grow into their own service.
+A Pastor-dependent Church does not only exhaust the Pastor. It exhausts the members, who wait too long, get too little attention and never grow into their own service.
 
 Jethro's answer was structure:
 
@@ -72,15 +72,15 @@ Moses did not stop leading. He started leading at the right level.
 
 That is the goal for you too.
 
-## The goal is not to remove the pastor
+## The goal is not to remove the Pastor
 
 Let us be clear about this.
 
-A Church that does not depend on the pastor is not a Church without a pastor. You remain the shepherd. You carry the vision. You guard the doctrine. You lead the leaders.
+A Church that does not depend on the Pastor is not a Church without a Pastor. You remain the shepherd. You carry the vision. You guard the doctrine. You lead the leaders.
 
 What changes is this: you stop being the engine of every operation.
 
-The Holy Ghost gave the Church apostles, prophets, evangelists, pastors and teachers:
+The Holy Ghost gave the Church apostles, prophets, evangelists, Pastors and teachers:
 
 > "For the perfecting of the saints, for the work of the ministry, for the edifying of the body of Christ." Ephesians 4:12
 
@@ -98,7 +98,7 @@ At the end of the week, sort the list into three groups:
 - **Someone else could do this with the right instruction.** Approving small expenses, scheduling workers, planning programmes, following up visitors.
 - **This should never have come to me.** Things a department head or worker should have handled alone.
 
-Most pastors find that more than half of their week falls into the second and third groups.
+Most Pastors find that more than half of their week falls into the second and third groups.
 
 That is your starting map.
 
@@ -117,7 +117,7 @@ For each department, write down:
 
 The last point matters most. If every department head reports directly to you, you have not built structure. You have only renamed the dependency.
 
-In a growing Church, department heads should report to a small group of leaders, such as an administrator, a ministry coordinator or assistant pastors. Those leaders report to you.
+In a growing Church, department heads should report to a small group of leaders, such as an administrator, a ministry coordinator or assistant Pastors. Those leaders report to you.
 
 ## Step 3: Give every leader a job description
 
@@ -157,9 +157,9 @@ Order does not happen by accident. It is written, taught and practised.
 
 ## Step 5: Release authority with the responsibility
 
-Here is where many pastors fail.
+Here is where many Pastors fail.
 
-They give leaders responsibility but keep the authority. The leader is told to run the department but must still ask the pastor before buying tissue paper.
+They give leaders responsibility but keep the authority. The leader is told to run the department but must still ask the Pastor before buying tissue paper.
 
 That is not delegation. That is supervision with extra steps.
 

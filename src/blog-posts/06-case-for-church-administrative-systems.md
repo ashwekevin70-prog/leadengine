@@ -4,13 +4,13 @@ slug: biblical-and-practical-case-for-church-administrative-systems
 category: church-administration
 excerpt: Some say systems quench the Spirit. Scripture says otherwise. Here is the biblical case for Church administration, and the practical systems every Church needs.
 ---
-Some pastors are suspicious of the word "systems."
+Some Pastors are suspicious of the word "systems."
 
 They fear that policies, records and procedures will turn the Church into a company. They worry that order will quench the Spirit.
 
 That fear is understandable. Nobody wants a cold Church run by paperwork.
 
-But the opposite is also true. A Church without systems is not more spiritual. It is more fragile. It loses visitors, wastes money, burns out workers and depends on one tired pastor.
+But the opposite is also true. A Church without systems is not more spiritual. It is more fragile. It loses visitors, wastes money, burns out workers and depends on one tired Pastor.
 
 This article makes the case, from Scripture and from practice, that administrative systems are not against the Spirit. They are a tool the Spirit uses to build the house of God.
 
@@ -74,7 +74,7 @@ When Paul collected money for the saints in Jerusalem, he did not handle it alon
 
 > "Providing for honest things, not only in the sight of the Lord, but also in the sight of men." 2 Corinthians 8:21
 
-Financial systems are not a sign that the pastor is not trusted. They are how the pastor protects their integrity before God and people.
+Financial systems are not a sign that the Pastor is not trusted. They are how the Pastor protects their integrity before God and people.
 
 ## The practical case
 
@@ -82,13 +82,13 @@ Beyond Scripture, the practical case is clear. Look at what happens without syst
 
 **Visitors disappear.** Without a follow-up system, a visitor who came on Sunday hears nothing all week. Many never come back. The Church spends money on outreach and programmes, then loses the harvest at the door.
 
-**Money creates suspicion.** Without clear counting, recording and reporting, rumours grow. Even an honest pastor can be accused. Members give less when they cannot see how money is used.
+**Money creates suspicion.** Without clear counting, recording and reporting, rumours grow. Even an honest Pastor can be accused. Members give less when they cannot see how money is used.
 
 **Workers burn out and leave.** Without a recruitment, training and rota system, the same few people do everything until they collapse or walk away.
 
 **Knowledge leaves with people.** When a faithful secretary or department head moves away, everything they knew leaves with them, because nothing was written.
 
-**The pastor becomes the bottleneck.** Every decision and every problem lands on the pastor's desk, because there is no agreed way for others to handle it.
+**The Pastor becomes the bottleneck.** Every decision and every problem lands on the Pastor's desk, because there is no agreed way for others to handle it.
 
 **Growth stalls.** A Church that cannot manage two hundred people well will not be trusted by God or people with two thousand.
 
@@ -145,7 +145,7 @@ Within a year, your Church can have its essential systems in place.
 
 The goal of systems is not control. It is freedom.
 
-When the welcome, follow-up, finances and departments run with order, the pastor is free to pray, study and minister. Workers are free to serve without confusion. Members are free to grow without being forgotten.
+When the welcome, follow-up, finances and departments run with order, the Pastor is free to pray, study and minister. Workers are free to serve without confusion. Members are free to grow without being forgotten.
 
 The Spirit of God moved upon the face of the waters, and God brought order out of chaos. Order has always been the work of God.
 

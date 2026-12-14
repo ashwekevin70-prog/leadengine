@@ -4,7 +4,7 @@ slug: build-a-church-workforce-faithful-trained-effective
 category: church-workforce
 excerpt: Workers are the hands of the Church. Here is how to find them, train them, keep them and help them serve with excellence, step by step.
 ---
-Every pastor has said it at some point.
+Every Pastor has said it at some point.
 
 "We do not have enough workers."
 
@@ -18,7 +18,7 @@ This article shows you how to build that path.
 
 ## What we want: faithful, trained and effective
 
-Three words describe the workforce every pastor wants.
+Three words describe the workforce every Pastor wants.
 
 **Faithful.** They show up. They keep their word. They serve when it is convenient and when it is not.
 
@@ -50,9 +50,9 @@ Not talented. Not popular. Faithful.
 
 Many members do not serve because no one has told them clearly that they are expected to.
 
-They think service is for a special group. They think the pastor and the workers do the ministry, and members come to receive.
+They think service is for a special group. They think the Pastor and the workers do the ministry, and members come to receive.
 
-Scripture says otherwise. God gave pastors and teachers:
+Scripture says otherwise. God gave Pastors and teachers:
 
 > "For the perfecting of the saints, for the work of the ministry." Ephesians 4:12
 
@@ -182,7 +182,7 @@ Within a year, you will have a different workforce.
 
 ## Tools to help you
 
-[Church Workers Academy](/academy) is our online Bible school for Church workers, leaders and pastors. Workers study on their phones, complete assignments and exams, and earn a certificate. Pastors can sponsor their workers and train the whole workforce together. It starts with a free course anyone can take.
+[Church Workers Academy](/academy) is our online Bible school for Church workers, leaders and Pastors. Workers study on their phones, complete assignments and exams, and earn a certificate. Pastors can sponsor their workers and train the whole workforce together. It starts with a free course anyone can take.
 
 The [Efficient Church Structure & System Bundle](https://kevinashwe.selar.com/016120o510) includes codes of conduct, department procedures and forms you can use straight away.
 

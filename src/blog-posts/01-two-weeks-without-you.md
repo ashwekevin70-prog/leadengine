@@ -71,9 +71,9 @@ You do not fix this in one meeting. But you can start this month.
 
 ## The goal
 
-The goal is not a Church that does not need its pastor.
+The goal is not a Church that does not need its Pastor.
 
-The goal is a Church that is not held together by its pastor alone.
+The goal is a Church that is not held together by its Pastor alone.
 
 Vision shows you where to go. Structure shows you how to get there.
 

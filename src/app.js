@@ -150,7 +150,7 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   const consentText = tick ? CONTENT.consent(E.BRAND) : 'Shown under the button: ' + CONTENT.note(E.BRAND);
   const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,${ATTR_COLS.join(',')},lp_variant,attributed_at) VALUES($1,$2,$3,$4,$5,'landing',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
    ON CONFLICT(email) DO UPDATE SET ${UPSERT_SET} RETURNING *`, [email, name, country, consentText, ip, ...ATTR_COLS.map(k => at[k]), /^\d{1,6}$/.test(String(b.lpv || '')) ? +b.lpv : null, hasAttribution(at) ? new Date() : null]);
-  // Came through a pastor's "Pass it on" link: remember who shared (Admin > Sharers). Only for people new to the list.
+  // Came through a Pastor's "Pass it on" link: remember who shared (Admin > Sharers). Only for people new to the list.
   if (String(at.utm_source || '').toLowerCase() === 'referral' && !s.referred_by && !s.confirmed_at) {
     const by = await findSharer(q, at.utm_content).catch(() => null);
     if (by && by !== s.id) await q('UPDATE subscribers SET referred_by=$2 WHERE id=$1 AND referred_by IS NULL', [s.id, by]);
@@ -196,7 +196,7 @@ app.get('/confirm/:t', async (req, res) => {
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
     if (first) onConfirmed(s.id).catch(console.error); // tell Meta and Google this person is a real, confirmed lead
-    if (first && s.referred_by) rewardSharer(q, s.id).catch(console.error); // thank the pastor who shared (and the gift at the goal)
+    if (first && s.referred_by) rewardSharer(q, s.id).catch(console.error); // thank the Pastor who shared (and the gift at the goal)
   }
   res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>${shareBox(s)}`));
 });
@@ -210,10 +210,10 @@ app.get('/download/:t', async (req, res) => { // permanent email link, short-liv
   if (!E.S3_BUCKET) return res.download(LOCAL_FILE, E.S3_FILENAME || 'download.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>'))); // the manual kept on this server
   res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
 });
-// The thank-you gift for sharers (share.js): only a pastor who has earned it can open their link.
+// The thank-you gift for sharers (share.js): only a Pastor who has earned it can open their link.
 app.get('/gift/:t', async (req, res) => {
   const s = await subByToken(req.params.t), ok = s && (await q('SELECT 1 FROM referral_rewards WHERE sharer_id=$1', [s.id])).rowCount;
-  if (!ok) return res.status(403).send(page('<p>This gift link is not active. Gifts are sent to pastors after friends they shared the free book with have confirmed.</p>'));
+  if (!ok) return res.status(403).send(page('<p>This gift link is not active. Gifts are sent to Pastors after friends they shared the free book with have confirmed.</p>'));
   res.download(GIFT_PATH, (reward().gift || 'Gift').replace(/[^\w .,'-]/g, '') + ' - Kevin Ashwe.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>')));
 });
 const unsub = async (req, res) => { if (isUuid(req.params.t)) { await q(`UPDATE subscribers SET status='unsubscribed', unsubscribed_at=now() WHERE token=$1 AND status IN ('pending','subscribed')`, [req.params.t]).catch(() => {});
@@ -563,7 +563,7 @@ app.get('/admin/sharers', admin, async (_, r) => {
   r.send(page(`${NAV}<h2>Sharers</h2><p>Pastors who passed the free book on with their "Pass it on" link. The box is on the Confirmed page right after signup, and in emails once readers have settled in: at the bottom of every follow-up from day ${SETTLED_DAYS}, and of newsletters to people who joined ${SETTLED_DAYS} or more days ago.</p>
 <p><b>${tot.linked}</b> ${+tot.linked === 1 ? 'person' : 'people'} joined through a share, from <b>${tot.sharers}</b> ${+tot.sharers === 1 ? 'sharer' : 'sharers'}.${+tot.unknown ? ` ${tot.unknown} more came through a share link we could not match to a person.` : ''}</p>
 <h3>Thank-you gift for sharers</h3><form method=post action=/admin/sharers/reward style="max-width:520px">
-<label class=c style="font:600 14px Arial;display:flex;gap:8px"><input type=checkbox name=on value=1 style="width:auto"${R.on ? ' checked' : ''}> Send a free gift when a pastor's friends get the book</label>
+<label class=c style="font:600 14px Arial;display:flex;gap:8px"><input type=checkbox name=on value=1 style="width:auto"${R.on ? ' checked' : ''}> Send a free gift when a Pastor's friends get the book</label>
 <label>How many friends must confirm to earn the gift</label><input name=goal type=number min=1 max=20 value="${R.goal}">
 <label>Gift name (shown in the share box and the emails)</label><input name=gift maxlength=120 value="${esc(R.giftRaw)}" placeholder="e.g. The Faithful Church Worker (ebook)">
 <label>Gift link (optional, https). Leave empty to send the book stored in the system${giftFile() ? ' (Crushing Lateness to Church Meetings)' : ''} as a personal download link.</label><input name=url maxlength=500 value="${esc(R.urlRaw)}" placeholder="https://">
@@ -598,7 +598,7 @@ async function joinList({ name, email, country, tz, ip }) {
 { const ev = makeEvents({ page, NAV, detectCountry, limited, joinList }); app.use(ev.pub); app.use('/admin/events', admin, ev.adm); }
 // The store (store.js): books and training resources, Paystack checkout, downloads.
 loadReward(q).catch(() => {}); setInterval(() => loadReward(q).catch(() => {}), 120000); // the gift line in share boxes
-// The online scorecard (scorecard.js). When a leader finishes, the pastor gets a short email with the link to compare.
+// The online scorecard (scorecard.js). When a leader finishes, the Pastor gets a short email with the link to compare.
 app.use(makeScorecard({ q, site: SITE, brand: E.BRAND, notify: (s, leader) => q(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'notice',$2,$3)`,
   [s.id, `${leader} finished the scorecard`, `Beloved {{FirstName}},\n\n${leader} has scored your Church on the 23 signs. Their answers are waiting for you on your scorecard page, next to yours, with the signs where you see things most differently. If you have not taken the scorecard yourself yet, do yours first; their answers appear as soon as you finish.\n\nOpen it here:\n{{SCORECARD_LINK}}\n\nStart your conversation with the sign where your scores differ most.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church`]) }));
 { const st = makeStore({ page, NAV, detectCode, needsTick, limited, joinList }); app.use(st.pub); app.use('/admin/store', admin, st.adm); }

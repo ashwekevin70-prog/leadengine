@@ -1,6 +1,6 @@
 // Pure helpers for conferences and seminars (no database), so they are easy to test.
 export const KINDS = {
-  broadcast: 'Live seminar: speakers on video, pastors watch and chat',
+  broadcast: 'Live seminar: speakers on video, Pastors watch and chat',
   meeting: 'Meeting room: everyone can use camera and mic (best up to about 100 people)',
   prerecorded: 'Pre-recorded video, played as if live, with live chat',
 };
@@ -39,7 +39,7 @@ export function ics(ev, url, now = new Date()) {
 }
 
 // What a person may do in the video room. Hosts speak and manage; in a meeting everyone may speak;
-// in a seminar pastors watch (the host can let one speak for a question).
+// in a seminar Pastors watch (the host can let one speak for a question).
 export function grantsFor(role, kind, room) {
   const host = role === 'host';
   return { room, roomJoin: true, canSubscribe: true, canPublish: host || kind === 'meeting', canPublishData: true, roomAdmin: host, roomRecord: host, hidden: false };

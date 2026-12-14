@@ -142,7 +142,7 @@ export function makeEvents({ page, NAV, detectCountry, limited, joinList }) {
     const { rows } = await q(`SELECT * FROM events WHERE (open AND starts_at + make_interval(mins=>duration_min) > now()) OR (replay_on AND (replay_url IS NOT NULL OR (kind='prerecorded' AND video_url IS NOT NULL)) AND starts_at > now()-interval '365 days') ORDER BY starts_at DESC LIMIT 60`);
     const up = rows.filter(e => phase(e) !== 'ended').reverse(), past = rows.filter(e => phase(e) === 'ended');
     const item = e => `<div class=card><p class=row style="margin:0">${kindPill(e)}${phase(e) === 'live' ? ' <span class="pill live">Live now</span>' : ''}</p><h2 style="margin:8px 0"><a href="/events/${esc(e.slug)}">${esc(e.title)}</a></h2><p class=muted data-t="${iso(e.starts_at)}">${esc(fmtTime(e.starts_at, e.tz))}</p></div>`;
-    res.send(shell('Conferences and seminars', `<h1>Conferences and seminars</h1><p>Free online teaching for pastors and Church workers, wherever you are in the world.</p>${up.length ? up.map(item).join('') : '<p class=muted>No upcoming sessions right now. Check back soon.</p>'}${past.length ? `<h2>Watch the replays</h2>${past.map(item).join('')}` : ''}${localTimeJs}`));
+    res.send(shell('Conferences and seminars', `<h1>Conferences and seminars</h1><p>Free online teaching for Pastors and Church workers, wherever you are in the world.</p>${up.length ? up.map(item).join('') : '<p class=muted>No upcoming sessions right now. Check back soon.</p>'}${past.length ? `<h2>Watch the replays</h2>${past.map(item).join('')}` : ''}${localTimeJs}`));
   }));
 
   const evBySlug = s => q('SELECT * FROM events WHERE slug=$1', [String(s).slice(0, 80)]).then(r => r.rows[0]);
@@ -223,7 +223,7 @@ export function makeEvents({ page, NAV, detectCountry, limited, joinList }) {
     req.ctx = { ev, role: 'speaker', name: tidyName(req.query.name || req.body?.name || '').slice(0, 60) || 'Speaker', country: '' }; next();
   });
   pub.get('/e/speak/:key', viaSpeaker, (req, res) => {
-    if (!req.query.name) return res.send(shell('Speaker', `<h1>${esc(req.ctx.ev.title)}</h1><form class=card><p>You are joining as a speaker.</p><label>Your name as pastors will see it</label><input name=name required maxlength=60 autofocus><button class=wide>Continue</button></form>`));
+    if (!req.query.name) return res.send(shell('Speaker', `<h1>${esc(req.ctx.ev.title)}</h1><form class=card><p>You are joining as a speaker.</p><label>Your name as Pastors will see it</label><input name=name required maxlength=60 autofocus><button class=wide>Continue</button></form>`));
     res.set('Cache-Control', 'no-store').send(studioPage(req.ctx, `/e/speak/${req.params.key}`, { speaker: true }));
   });
   pub.get('/e/speak/:key/chat', viaSpeaker, h((req, res) => chatGet(req.ctx, req, res)));

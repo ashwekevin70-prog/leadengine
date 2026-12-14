@@ -8,7 +8,7 @@ A Church of 100 and a Church of 1,000 are not the same Church with more chairs.
 
 They need different structures.
 
-Many Churches stop growing not because the Word is weak or the pastor is unfaithful, but because the structure that worked at one size cannot carry the next. The pastor keeps leading a Church of 500 the same way they led a Church of 80, and the Church stalls.
+Many Churches stop growing not because the Word is weak or the Pastor is unfaithful, but because the structure that worked at one size cannot carry the next. The Pastor keeps leading a Church of 500 the same way they led a Church of 80, and the Church stalls.
 
 This article shows how to organize your Church at three stages, and what must change as you move from one to the next.
 
@@ -26,13 +26,13 @@ The same is true of Church structure. If you wait until you are overwhelmed to o
 
 ### What it feels like
 
-Everyone knows everyone. The pastor knows every member by name, visits most homes and handles most problems personally. Many people serve in more than one department. Decisions are quick and informal.
+Everyone knows everyone. The Pastor knows every member by name, visits most homes and handles most problems personally. Many people serve in more than one department. Decisions are quick and informal.
 
-This is a beautiful stage. It is also the stage where many pastors build habits that will later hold the Church back.
+This is a beautiful stage. It is also the stage where many Pastors build habits that will later hold the Church back.
 
 ### What the structure should look like
 
-**The pastor leads directly, but not alone.** Even now, you need a small team of three to five faithful leaders who share the load. They may be called elders, deacons or a leadership team.
+**The Pastor leads directly, but not alone.** Even now, you need a small team of three to five faithful leaders who share the load. They may be called elders, deacons or a leadership team.
 
 **A few core departments.** You do not need fifteen departments. You need the essentials, done well:
 
@@ -65,26 +65,26 @@ At 100 members, you can still personally visit, counsel, decide and fix. But eve
 
 ### What it feels like
 
-The pastor no longer knows everyone. New faces appear every week, and some leave before anyone learns their names. Departments are bigger. Programmes are more frequent. The pastor's phone never stops.
+The Pastor no longer knows everyone. New faces appear every week, and some leave before anyone learns their names. Departments are bigger. Programmes are more frequent. The Pastor's phone never stops.
 
-This is the stage where many Churches stall. The pastor is still trying to be personally involved in everything, and there is simply not enough of the pastor to go round.
+This is the stage where many Churches stall. The Pastor is still trying to be personally involved in everything, and there is simply not enough of the Pastor to go round.
 
 ### What the structure should look like
 
-**A clear leadership layer between the pastor and the departments.** The pastor can no longer supervise every department head directly. Group departments into units, each led by a coordinator or assistant pastor:
+**A clear leadership layer between the Pastor and the departments.** The Pastor can no longer supervise every department head directly. Group departments into units, each led by a coordinator or assistant Pastor:
 
 - Worship and service: choir, media, ushering, protocol, sanitation.
 - People and care: follow-up, welfare, children, prayer, counselling.
 - Growth: evangelism, new converts, small groups.
 - Administration and finance.
 
-Department heads report to their coordinator. Coordinators meet the pastor regularly.
+Department heads report to their coordinator. Coordinators meet the Pastor regularly.
 
 **Full departments with heads, assistants and job descriptions.** Each department has a written purpose, a head, an assistant, a list of trained workers and a rota.
 
-**Small groups as the main care system.** At this size, the pastor cannot personally shepherd every member. Small groups, cells or house fellowships become the place where people are known, prayed for and followed up. Each group leader reports to a zonal or district leader.
+**Small groups as the main care system.** At this size, the Pastor cannot personally shepherd every member. Small groups, cells or house fellowships become the place where people are known, prayed for and followed up. Each group leader reports to a zonal or district leader.
 
-**Assistant pastors or full-time staff.** Many Churches at this size need at least one assistant pastor and a Church administrator. The administrator handles records, schedules, correspondence and coordination, so the pastor does not.
+**Assistant Pastors or full-time staff.** Many Churches at this size need at least one assistant Pastor and a Church administrator. The administrator handles records, schedules, correspondence and coordination, so the Pastor does not.
 
 **Written policies.** Finance policy, worker policy, code of conduct for leaders, and procedures for each department.
 
@@ -94,13 +94,13 @@ Department heads report to their coordinator. Coordinators meet the pastor regul
 
 Trying to stay personally involved in every decision.
 
-At 500, the pastor's job changes. You stop doing the ministry and start leading the people who do the ministry. Your time goes to leaders, vision, preaching and prayer.
+At 500, the Pastor's job changes. You stop doing the ministry and start leading the people who do the ministry. Your time goes to leaders, vision, preaching and prayer.
 
-This change is hard. Many pastors feel they are losing touch with the people. But the people are better served by a trained leader who knows them than by a pastor who cannot reach them.
+This change is hard. Many Pastors feel they are losing touch with the people. But the people are better served by a trained leader who knows them than by a Pastor who cannot reach them.
 
 ### Preparing for the next stage
 
-- Develop the next layer of leaders: zonal leaders, senior department heads, more assistant pastors.
+- Develop the next layer of leaders: zonal leaders, senior department heads, more assistant Pastors.
 - Strengthen the administrative office.
 - Formalize governance: how major decisions are made and recorded.
 - Plan for space, services and possible branches.
@@ -109,11 +109,11 @@ This change is hard. Many pastors feel they are losing touch with the people. Bu
 
 ### What it feels like
 
-The Church may run more than one service. There may be branches. There are many programmes running at once. Most members relate to the Church through their small group, their department and the Sunday service, not through personal contact with the senior pastor.
+The Church may run more than one service. There may be branches. There are many programmes running at once. Most members relate to the Church through their small group, their department and the Sunday service, not through personal contact with the senior Pastor.
 
 ### What the structure should look like
 
-**A senior leadership team or pastoral council.** The senior pastor leads with a team of senior pastors or ministers, each responsible for a major area of the Church.
+**A senior leadership team or pastoral council.** The senior Pastor leads with a team of senior Pastors or ministers, each responsible for a major area of the Church.
 
 **A Church administration office.** An administrator or executive with staff for finance, records, communication, facilities and human resources.
 
@@ -123,9 +123,9 @@ The Church may run more than one service. There may be branches. There are many 
 
 **Clear governance.** A board or council with defined responsibilities. Written constitution or bylaws. Audited accounts. Clear policies on appointments, discipline and succession.
 
-**Training as a continuous system.** New workers, new leaders and new pastors are trained on a regular cycle, not only when there is a crisis.
+**Training as a continuous system.** New workers, new leaders and new Pastors are trained on a regular cycle, not only when there is a crisis.
 
-**Branch structure, if there are branches.** Each branch has a resident pastor, its own departments and a clear reporting line to the headquarters.
+**Branch structure, if there are branches.** Each branch has a resident Pastor, its own departments and a clear reporting line to the headquarters.
 
 ### The main danger at this stage
 
@@ -139,7 +139,7 @@ The answer is not less structure. It is structure that serves care. Small groups
 
 Whatever the size, some things do not change:
 
-- **The pastor carries the vision and guards the doctrine.**
+- **The Pastor carries the vision and guards the doctrine.**
 - **Every member should have a place to belong and a place to serve.**
 - **Money is handled by more than one person, recorded and reported.**
 - **Workers are trained before they serve.**
@@ -152,17 +152,17 @@ These are not about size. They are about faithfulness.
 
 Watch for these signs:
 
-- The pastor is exhausted and still behind.
+- The Pastor is exhausted and still behind.
 - Visitors come and do not return.
 - Departments argue about who does what.
-- Decisions wait weeks for the pastor's attention.
+- Decisions wait weeks for the Pastor's attention.
 - Good workers are leaving.
 - Money questions are being whispered.
 - The Church has been the same size for two or three years.
 
 When you see these, your Church is not failing. It is telling you that the structure must grow.
 
-## A word to the pastor
+## A word to the Pastor
 
 God gives increase to what we can steward.
 

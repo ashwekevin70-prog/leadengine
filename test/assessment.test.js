@@ -39,10 +39,10 @@ test('scores and warning signs for a pastor-dependent Church', () => {
   const a = checkAnswers({ ...full(), decisions: 'pastor', spending: 'pastor', two_weeks: 'stops', pipeline: 'none', train_freq: 'never', worker_curr: 'none', leader_curr: 'no', few_people: '5', hours: '60+' }).answers;
   const s = scoreAnswers(a), f = flagsFor(a);
   assert.ok(s.areas.workforce < 50 && s.areas.load < 50 && s.areas.structure === 100);
-  assert.equal(f[0], 'The Church stops in many areas when the pastor is away.');
+  assert.equal(f[0], 'The Church stops in many areas when the Pastor is away.');
   assert.ok(f.includes('No leadership pipeline from member to worker to leader.') && f.includes('Workers are not trained.') && f.includes('The same few people do most of the work.'));
   const text = profileText(a, s, f);
-  assert.match(text, /Grace Chapel, Jos, Nigeria/); assert.match(text, /Workers and leaders: 44 \(needs work\)/); assert.match(text, /The pastor's load: 33 \(weak\)/); assert.match(text, /1\. Leaders do not last/);
+  assert.match(text, /Grace Chapel, Jos, Nigeria/); assert.match(text, /Workers and leaders: 44 \(needs work\)/); assert.match(text, /The Pastor's load: 33 \(weak\)/); assert.match(text, /1\. Leaders do not last/);
   assert.match(text, /How often do you train your workers\?: We do not train them/);
 });
 test('"another way" of choosing leaders is not scored, so it does not count against the Church', () => {

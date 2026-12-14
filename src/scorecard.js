@@ -1,8 +1,8 @@
-// The Church Structure Scorecard from "23 Signs", online. A pastor takes it on his phone in ten minutes, then sends a
-// link to his leaders. Each leader scores the Church on their own; the pastor sees all the answers side by side,
+// The Church Structure Scorecard from "23 Signs", online. A Pastor takes it on his phone in ten minutes, then sends a
+// link to his leaders. Each leader scores the Church on their own; the Pastor sees all the answers side by side,
 // with the signs where they differ most (the book's advice: "where your scores differ, the conversation that
 // follows will be very revealing").
-//   /scorecard/:token  the pastor's own scorecard (token from his emails)     merge tag {{SCORECARD_LINK}}
+//   /scorecard/:token  the Pastor's own scorecard (token from his emails)     merge tag {{SCORECARD_LINK}}
 //   /scorecard/t/:code the leaders' link (code = his share code, share.js)     merge tag {{TEAM_SCORECARD_LINK}}
 //   /scorecard         anyone, nothing saved; ends with an invitation to get the free book
 import express from 'express';
@@ -44,7 +44,7 @@ export function gaps(people) {
     .filter(g => g.gap > 0).sort((x, y) => y.gap - x.gap || x.n - y.n).slice(0, 5);
 }
 
-// The way forward, by the pastor's highest root: three first steps and the bundle materials that do the work.
+// The way forward, by the Pastor's highest root: three first steps and the bundle materials that do the work.
 export const BUNDLE_URL = 'https://kevinashwe.selar.com/016120o510';
 export const FORWARD = {
   'Authority and Delegation': { steps: ['For one week, write down every decision that comes to you. Mark the ones a leader could make.', 'Give every head of department a one-page role: what they own, what they decide alone, what they bring to you.', 'Announce from the pulpit who now decides what, so members stop bringing everything to you.'], tools: 'the Church organogram and the Church Worker Job Description Manual' },
@@ -100,7 +100,7 @@ export function makeScorecard({ q, site, brand, notify }) {
     res.send(shell(`<h1>Your result</h1>${meaning(score(a))}<div class="card np"><p><b>Want to know how to fix your highest root?</b> Get the free book, with a clear way forward for each of the 23 signs.</p><a class=btn href="${esc(site)}/">Get the free book</a></div>`, 'Your scorecard result'));
   });
 
-  // The pastor's own scorecard, and the comparison with his leaders.
+  // The Pastor's own scorecard, and the comparison with his leaders.
   r.get('/scorecard/:t', async (req, res) => {
     const s = await owner(req.params.t); if (!s) return res.status(404).send(shell('<p>This scorecard link has expired. <a href="/scorecard">Take the scorecard here.</a></p>', 'Scorecard'));
     const ps = await people(s.id), me = ps.find(p => !p.leader_name);
@@ -127,9 +127,9 @@ ${g.length ? `<h2>Where you see things differently</h2><div class=card><p>These 
     res.redirect(303, `/scorecard/${s.token}`);
   });
 
-  // A leader's link from the pastor.
+  // A leader's link from the Pastor.
   const byCode = async c => { const id = await findSharer(q, c); return id ? (await q(`SELECT * FROM subscribers WHERE id=$1 AND status='subscribed'`, [id])).rows[0] : null; };
-  const leaderIntro = s => `<p class=k>${esc(brand)}</p><h1>Church Structure Scorecard</h1><p><b>${esc(s.name)}</b> has asked you to score your Church honestly on 23 signs. It takes about ten minutes. Your answers go only to your pastor.</p><p class=k>Score the Church as it is today, not as you hope it will be.</p>`;
+  const leaderIntro = s => `<p class=k>${esc(brand)}</p><h1>Church Structure Scorecard</h1><p><b>${esc(s.name)}</b> has asked you to score your Church honestly on 23 signs. It takes about ten minutes. Your answers go only to your Pastor.</p><p class=k>Score the Church as it is today, not as you hope it will be.</p>`;
   const nameField = (v = '') => `<label style="font:600 14px Arial" for=ln>Your first name</label><input type=text id=ln name=leader_name maxlength=40 required autocomplete=given-name value="${esc(v)}">`;
   r.get('/scorecard/t/:c', async (req, res) => {
     const s = await byCode(req.params.c); if (!s) return res.status(404).send(shell('<p>This link is no longer active. <a href="/scorecard">Take the scorecard here.</a></p>', 'Scorecard'));

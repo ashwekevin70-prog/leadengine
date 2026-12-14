@@ -243,7 +243,7 @@ ${siteFooter()}</body></html>`;
 export const SITE_CSS = () => CSS;
 export const siteHeader = path => `<header class=top><div class=w><a class=mark href="/">Kevin Ashwe Ministries</a><nav class="nav full" aria-label=Main>${navList(path)}</nav>
 <details class=menu><summary>Menu</summary><nav class=nav aria-label=Main>${navList(path)}</nav></details></div></header>`;
-export const siteFooter = () => `<footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe Ministries</a><p>Raising pastors, Church leaders and workers who build Churches that work, grow, and last.</p><p class=where>The School of the Local Church and Gracedale Church<br>Wuse, Abuja, Nigeria</p></div>
+export const siteFooter = () => `<footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe Ministries</a><p>Raising Pastors, Church leaders and workers who build Churches that work, grow, and last.</p><p class=where>The School of the Local Church and Gracedale Church<br>Wuse, Abuja, Nigeria</p></div>
 <div><h3>Our ministries</h3><ul><li><a href="/training">The School of the Local Church</a></li><li><a href="/academy">Church Workers Academy</a></li><li><a href="${esc(C.materials)}">Books and Publications</a></li><li><a href="/consulting">Church Structure Consulting</a></li><li><a href="/church">Gracedale Church</a></li></ul><h3 style="margin-top:26px">More</h3><ul><li><a href="/about">About Kevin Ashwe</a></li><li><a href="/blog">Blog</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
 <div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${tel(p)}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
 <p class=fine>&copy; ${new Date().getFullYear()} Kevin Ashwe Ministries. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer>`;
@@ -372,7 +372,7 @@ ${error ? `<div class=err role=alert>${esc(error)}</div>` : ''}
 // ---------- the contact form ----------
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 // The Church Structure Assessment: one form, shown one section at a time when JavaScript runs (all at once when it does not).
-// Answers are kept on the device as the pastor goes, so a dropped connection loses nothing.
+// Answers are kept on the device as the Pastor goes, so a dropped connection loses nothing.
 const ASSESS_JS = `(function(){var f=document.getElementById('cs');if(!f)return;var K='cs-assessment-v1',steps=[].slice.call(f.querySelectorAll('fieldset.step')),i=+f.dataset.start||0,bar=document.getElementById('csbar'),cnt=document.getElementById('cscount'),back=f.querySelector('.back'),next=f.querySelector('.next'),send=f.querySelector('.send');
 f.classList.add('js');
 function save(){try{var o={};new FormData(f).forEach(function(v,k){if(k==='website')return;(o[k]=o[k]||[]).push(v)});o._i=i;localStorage.setItem(K,JSON.stringify(o))}catch(e){}}
@@ -462,8 +462,8 @@ export function makeSite({ q, emailAdmin, limited, clientIp }) {
         [answers.name, answers.email, answers.phone, answers.church, answers.place, JSON.stringify(answers), JSON.stringify(scores), JSON.stringify(flags), ip]);
       const text = `New Church Structure Assessment from kevinashwe.com\n\n${profileText(answers, scores, flags)}\n\nSee it in admin: ${freeBook()}/admin/assessments/${row.id}\nReply to this email to answer ${answers.name}.`;
       emailAdmin(`Assessment: ${answers.church}, ${answers.place} (${scores.overall ?? '-'}/100)`, `<pre style="font:15px/1.5 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>`, text, undefined, answers.email).catch(e => console.error('Assessment email failed', e.message));
-      const sum = pastorSummary(answers, scores, flags); // the pastor's own short summary; replies come to you
-      emailAdmin(sum.subject, sum.html, sum.text, answers.email, process.env.REPLY_TO).catch(e => console.error('Assessment summary to pastor failed', e.message));
+      const sum = pastorSummary(answers, scores, flags); // the Pastor's own short summary; replies come to you
+      emailAdmin(sum.subject, sum.html, sum.text, answers.email, process.env.REPLY_TO).catch(e => console.error('Assessment summary to Pastor failed', e.message));
       nostore(assessmentPage({ sent: true }));
     } catch (e) { next(e); }
   }));

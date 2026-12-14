@@ -10,7 +10,7 @@ Before the first song, someone opened the building. Someone cleaned it. Someone 
 
 That work is done by departments.
 
-When departments are strong, the Church feels ordered, warm and alive. When departments are weak, the pastor spends Sunday morning solving problems that should never have reached the pastor.
+When departments are strong, the Church feels ordered, warm and alive. When departments are weak, the Pastor spends Sunday morning solving problems that should never have reached the Pastor.
 
 This guide walks you through how to build departments that work.
 
@@ -51,7 +51,7 @@ Every Church is different, but most need some form of these:
 
 **Ushering and hospitality.** Welcomes people, seats them, keeps order in the service, handles offerings in the hall.
 
-**Protocol.** Receives and attends to the pastor, guest ministers and special guests.
+**Protocol.** Receives and attends to the Pastor, guest ministers and special guests.
 
 **Choir and music.** Leads worship and praise, prepares songs, rehearses.
 
@@ -63,7 +63,7 @@ Every Church is different, but most need some form of these:
 
 **Evangelism and outreach.** Takes the gospel outside the walls and brings souls in.
 
-**Prayer.** Leads and sustains prayer for the Church, the pastor and the programmes.
+**Prayer.** Leads and sustains prayer for the Church, the Pastor and the programmes.
 
 **Sanitation and environment.** Keeps the building and surroundings clean and ready.
 
@@ -109,7 +109,7 @@ Who does the head report to? How often? In what form?
 
 ## Organizing the departments together
 
-Once you have departments, you need to organize them so the pastor is not the direct supervisor of every head.
+Once you have departments, you need to organize them so the Pastor is not the direct supervisor of every head.
 
 A simple way is to group departments into units. For example:
 
@@ -118,9 +118,9 @@ A simple way is to group departments into units. For example:
 - **Growth and outreach:** evangelism, new converts, small groups.
 - **Administration and finance:** finance, records, administration.
 
-Each unit has a coordinator, often an assistant pastor, an elder or a mature leader. Department heads report to their coordinator. Coordinators report to the pastor.
+Each unit has a coordinator, often an assistant Pastor, an elder or a mature leader. Department heads report to their coordinator. Coordinators report to the Pastor.
 
-This way, the pastor meets regularly with four coordinators instead of twelve heads, and still knows the state of every department.
+This way, the Pastor meets regularly with four coordinators instead of twelve heads, and still knows the state of every department.
 
 ## Job descriptions for department heads
 
@@ -165,7 +165,7 @@ Thank workers publicly and privately. Celebrate faithful service. People who fee
 
 **Workers who come late or stop coming.** Check the standards, the training and the rota. Often workers drift because no one follows up with them.
 
-**Every small decision comes to the pastor.** Authority has not been released. Write down what heads can approve and stand by it.
+**Every small decision comes to the Pastor.** Authority has not been released. Write down what heads can approve and stand by it.
 
 ## Meetings that actually help
 
@@ -199,7 +199,7 @@ Departments are not a modern business idea brought into the Church. They are how
 
 When you build them well, you give every member a place to serve, every worker a clear role and every leader the room to grow.
 
-And you give yourself, the pastor, the time to do what God called you to do.
+And you give yourself, the Pastor, the time to do what God called you to do.
 
 ## Tools to help you
 

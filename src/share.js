@@ -1,4 +1,4 @@
-// Word of mouth. Each confirmed reader has a personal link to pass the free book to a fellow pastor.
+// Word of mouth. Each confirmed reader has a personal link to pass the free book to a fellow Pastor.
 // Signups through it are tagged utm_source=referral (never counted as ad results); utm_content holds a short
 // code for the person who shared, and the new person's referred_by is set to that sharer (Admin > Sharers).
 import crypto from 'node:crypto';
@@ -10,7 +10,7 @@ export const refCode = id => crypto.createHash('sha256').update(String(E.CLICK_S
 // No id (a test email): a plain link to the book, so nobody is wrongly credited.
 export const shareLink = s => s.id ? `${E.SITE_URL}/?utm_source=referral&utm_medium=share&utm_content=${refCode(s.id)}` : `${E.SITE_URL}/`;
 const shareText = s => `I found this free book helpful: "${E.LEAD_MAGNET_NAME || '23 Signs'}". It shows where a Church structure is quietly breaking and how to fix it. Get your free copy here: ${shareLink(s)}`;
-export const shareBox = s => `<div style="margin-top:28px;padding:18px;border:1px solid #d9e2ec;border-radius:10px;background:#fff"><p style="font-size:17px;margin:0 0 6px"><b>Know a pastor who needs this?</b></p>
+export const shareBox = s => `<div style="margin-top:28px;padding:18px;border:1px solid #d9e2ec;border-radius:10px;background:#fff"><p style="font-size:17px;margin:0 0 6px"><b>Know a Pastor who needs this?</b></p>
 <p style="margin:0 0 14px">Pass it on. It is free for them too.</p>${rewardLine()}<p style="margin:0"><a href="https://wa.me/?text=${encodeURIComponent(shareText(s))}" style="background:#1f8f4e;color:#fff;padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block;margin:0 8px 8px 0">Share on WhatsApp</a><a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(s))}" style="background:#1a3a5c;color:#fff;padding:11px 18px;border-radius:6px;text-decoration:none;display:inline-block;margin:0 8px 8px 0">Share on Facebook</a></p></div>`;
 // The SQL twin of refCode, so a code can be turned back into the person who shared it.
 export const REF_SQL = `left(encode(sha256(convert_to($SECRET || '|ref|' || r.id, 'UTF8')), 'hex'), 10)`;
@@ -36,7 +36,7 @@ export async function loadReward(q) {
   REWARD = { on: v.referral_on === '1' && !!url && !!plain(v.referral_gift), goal, gift: plain(v.referral_gift), url };
   return REWARD;
 }
-export const rewardLine = () => REWARD.on ? `<p style="margin:0 0 14px;font-size:15px">When ${REWARD.goal} pastors or leaders get their copy through your link, I will send you <b>${escH(REWARD.gift)}</b> free, as my thank you.</p>` : '';
+export const rewardLine = () => REWARD.on ? `<p style="margin:0 0 14px;font-size:15px">When ${REWARD.goal} Pastors or leaders get their copy through your link, I will send you <b>${escH(REWARD.gift)}</b> free, as my thank you.</p>` : '';
 // Called once when someone confirms. Returns what was queued (for tests): 'progress', 'gift', 'thanks' or null.
 export async function rewardSharer(q, friendId) {
   const R = await loadReward(q);
@@ -44,16 +44,16 @@ export async function rewardSharer(q, friendId) {
   const { rows: [f] } = await q(`SELECT f.name, f.country, p.id pid, p.status, p.token ptoken FROM subscribers f JOIN subscribers p ON p.id=f.referred_by WHERE f.id=$1`, [friendId]);
   if (!f || f.status !== 'subscribed') return null;
   const { rows: [c] } = await q(`SELECT count(*)::int n FROM subscribers WHERE referred_by=$1 AND confirmed_at IS NOT NULL`, [f.pid]);
-  const who = plain(f.name) || 'A pastor', from = plain(f.country), n = c.n, SIG = '\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church';
+  const who = plain(f.name) || 'A Pastor', from = plain(f.country), n = c.n, SIG = '\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church';
   const queue = (subject, body) => q(`INSERT INTO email_queue(subscriber_id,kind,subject,html) VALUES($1,'notice',$2,$3)`, [f.pid, subject, `Beloved {{FirstName}},\n\n${body}${SIG}`]);
   if (n >= R.goal) {
     const { rowCount } = await q(`INSERT INTO referral_rewards(sharer_id, gift) VALUES($1,$2) ON CONFLICT DO NOTHING`, [f.pid, R.gift]);
-    if (rowCount) { await queue(`Your gift: ${R.gift}`, `${R.goal} pastors and leaders now have "23 Signs" because you passed it on. The latest is ${who}${from ? ' from ' + from : ''}.\n\nThank you. As I promised, here is your gift, ${R.gift}:\n${R.url === 'file' ? `${E.SITE_URL}/gift/${f.ptoken}` : R.url}\n\nEvery Church that gets stronger through your sharing is fruit on your account.`); return 'gift'; }
+    if (rowCount) { await queue(`Your gift: ${R.gift}`, `${R.goal} Pastors and leaders now have "23 Signs" because you passed it on. The latest is ${who}${from ? ' from ' + from : ''}.\n\nThank you. As I promised, here is your gift, ${R.gift}:\n${R.url === 'file' ? `${E.SITE_URL}/gift/${f.ptoken}` : R.url}\n\nEvery Church that gets stronger through your sharing is fruit on your account.`); return 'gift'; }
     const { rows: [recent] } = await q(`SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='notice' AND subject LIKE '%through you%' AND scheduled_at > now()-interval '1 day' LIMIT 1`, [f.pid]);
     if (recent) return null; // at most one thank-you a day after the gift
     await queue(`${who} got the book through you`, `${who}${from ? ' from ' + from : ''} has just received "23 Signs" because you passed it on. That makes ${n} so far.\n\nThank you for helping another Church get stronger.`); return 'thanks';
   }
-  await queue(`${who} got the book through you`, `Good news. ${who}${from ? ' from ' + from : ''} has just received "23 Signs" because you passed it on.\n\nThat is ${n} of ${R.goal}. When ${R.goal} pastors or leaders get their copy through your link, I will send you ${R.gift} free, as my thank you.\n\n{{SHARE_BOX}}`);
+  await queue(`${who} got the book through you`, `Good news. ${who}${from ? ' from ' + from : ''} has just received "23 Signs" because you passed it on.\n\nThat is ${n} of ${R.goal}. When ${R.goal} Pastors or leaders get their copy through your link, I will send you ${R.gift} free, as my thank you.\n\n{{SHARE_BOX}}`);
   return 'progress';
 }
 

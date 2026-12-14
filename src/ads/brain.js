@@ -17,9 +17,9 @@ async function claude(system, user, max_tokens = 3500) {
 }
 export const parseJson = t => { const m = String(t).match(/[\[{][\s\S]*[\]}]/); if (!m) throw new Error('The AI reply had no data in it'); return JSON.parse(m[0]); };
 
-const BASE = () => `Organization: ${E().BRAND}, a ministry training organization founded by Kevin Ashwe, a senior pastor in Abuja, Nigeria.
+const BASE = () => `Organization: ${E().BRAND}, a ministry training organization founded by Kevin Ashwe, a senior Pastor in Abuja, Nigeria.
 Free offer: "${E().LEAD_MAGNET_NAME}", emailed after the person confirms their address. Follow-up emails lead toward a paid bundle of church structures, templates, policies and systems.
-Audience: ministry leaders worldwide (pastors, bishops, reverends, evangelists, apostles, prophets, church workers). Many read English as a second language.`;
+Audience: ministry leaders worldwide (Pastors, Bishops, reverends, evangelists, apostles, prophets, church workers). Many read English as a second language.`;
 const GOALS = {
   leads: () => `Campaign goal: get ministry leaders to download the free "${E().LEAD_MAGNET_NAME}" by confirming their email.`,
   sales: () => `Campaign goal: sell "${E().SALES_OFFER_NAME || 'the paid bundle of church structures, templates, policies and systems'}" to people who already know the organization. Be specific and honest about what is inside and who it is for. Never promise results. ${E().SALES_OFFER_NOTE || ''}`,
@@ -43,19 +43,19 @@ const OFFER = async () => {
 };
 export const offerText = OFFER;
 const RULES = `Ad rules you must follow (Meta and Google reject ads that break them):
-- Never state or imply who the viewer is or what they believe. No "Are you a pastor?", no "your faith", no "as a Christian". Talk about the resource and the work of the church instead ("church leaders" and "ministry teams" are fine as the subject of the offer).
+- Never state or imply who the viewer is or what they believe. No "Are you a Pastor?", no "your faith", no "as a Christian". Talk about the resource and the work of the church instead ("church leaders" and "ministry teams" are fine as the subject of the offer).
 - No guarantees, no promises of growth, money or healing, no fake urgency, no "100%", "overnight", "miracle".
 - Do not describe the viewer negatively ("struggling", "failing"). Be hopeful and practical.
-- Never address the viewer as a pastor or believer ("Dear Pastor", "pastors like you", "fellow believers").
+- Never address the viewer as a Pastor or believer ("Dear Pastor", "Pastors like you", "fellow believers").
 - No engagement bait ("type Amen", "tag someone", "share this"), no money or growth claims.
 - Never use em dashes or en dashes. Use commas or full stops.
 - At most one exclamation mark. No ALL CAPS shouting. Plain, warm, respectful English a second-language reader can follow.
 - Headline up to 40 characters. Main text up to 125 characters is ideal. Description up to 30 characters.
-- Each ad takes a different angle (for example: can the church run two weeks without the pastor, a checklist of 23 signs, over 10,000 church leaders have downloaded it, sharing the work with a trained team, what pastors say about it).`;
+- Each ad takes a different angle (for example: can the church run two weeks without the Pastor, a checklist of 23 signs, over 10,000 church leaders have downloaded it, sharing the work with a trained team, what Pastors say about it).`;
 
 export const FALLBACK = [
-  { angle: 'Two weeks away', headline: 'Can a Church Run Without Its Pastor?', primary_text: 'Sign 1 of 23: the church cannot function without the pastor for two weeks. Get the free manual and see all 23.', description: 'Free manual', image_brief: 'The manual cover on a desk beside an open Bible and a calendar, warm light' },
-  { angle: 'Checklist', headline: '23 Signs to Check in Any Church', primary_text: 'A free manual for pastors and church leaders. Go through 23 signs and see what to fix first.', description: 'Free download', image_brief: 'Hand ticking a printed checklist next to the manual cover, navy and gold' },
+  { angle: 'Two weeks away', headline: 'Can a Church Run Without Its Pastor?', primary_text: 'Sign 1 of 23: the church cannot function without the Pastor for two weeks. Get the free manual and see all 23.', description: 'Free manual', image_brief: 'The manual cover on a desk beside an open Bible and a calendar, warm light' },
+  { angle: 'Checklist', headline: '23 Signs to Check in Any Church', primary_text: 'A free manual for Pastors and church leaders. Go through 23 signs and see what to fix first.', description: 'Free download', image_brief: 'Hand ticking a printed checklist next to the manual cover, navy and gold' },
   { angle: 'Proof', headline: 'Downloaded by 10,000+ Church Leaders', primary_text: 'Pastors in Africa, Europe and Asia have used this free manual to find what holds a church back.', description: 'Free manual', image_brief: 'The manual cover with a simple map of Africa, Europe and Asia behind it' },
   { angle: 'Trained team', headline: 'From One Person to a Trained Team', primary_text: 'A church grows when the work is shared. This free manual shows where structure is missing.', description: 'Get it free', image_brief: 'Church workers around a table with notebooks, relaxed and organised' },
   { angle: 'Testimony', headline: 'What Pastors Say About This Manual', primary_text: '"Your manual gave language to silent burdens, clarity to hidden dysfunctions." Rev. Elisha, Kenya. Free download.', description: 'Free manual', image_brief: 'Quote card with the manual cover, navy background, gold quotation marks' },
@@ -68,7 +68,7 @@ const FALLBACK_OTHER = {
   ],
   awareness: [
     { angle: 'Meet SLC', headline: 'Teaching for Church Leaders', primary_text: 'Practical, Bible-based training on structure, teams and systems for ministry leaders worldwide.', description: 'Learn more', image_brief: 'Open Bible and notebook on a desk, warm light' },
-    { angle: 'Local church', headline: 'Strengthen the Local Church', primary_text: 'Resources that help pastors and church workers build healthy, well-ordered churches.', description: 'Learn more', image_brief: 'Small church building at sunrise, simple navy text space' },
+    { angle: 'Local church', headline: 'Strengthen the Local Church', primary_text: 'Resources that help Pastors and church workers build healthy, well-ordered churches.', description: 'Learn more', image_brief: 'Small church building at sunrise, simple navy text space' },
     { angle: 'Free help', headline: 'Free Tools for Ministry Leaders', primary_text: 'Start with a free resource, then go as deep as you wish. Made for leaders who serve.', description: 'Learn more', image_brief: 'Group of church workers smiling around a table' },
   ],
 };
@@ -126,10 +126,10 @@ Return JSON only: {"name","rationale","adsets":[{"name","countries":[],"daily_bu
 const trunc = (a, n) => [...new Set(a.map(s => String(s).trim()).filter(s => s && s.length <= n))];
 export async function writeGooglePack({ campaign }) {
   const fb = { headlines: ['Free Manual for Pastors', '23 Signs to Check in a Church', 'Church Structure Checklist', 'Free Church Leadership Manual', 'Build a Trained Church Team', 'Simple Church Systems', 'Downloaded by 10,000+ Leaders', 'Download the Free Manual', 'Church Structure and Systems', 'Training for Church Leaders'],
-    descriptions: ['23 signs that show what holds a church back, and what to fix first. Free manual.', 'A free manual for pastors and church leaders. Downloaded by over 10,000 leaders.', 'Share the work of ministry with a trained team. Get the free manual by email.'],
+    descriptions: ['23 signs that show what holds a church back, and what to fix first. Free manual.', 'A free manual for Pastors and church leaders. Downloaded by over 10,000 leaders.', 'Share the work of ministry with a trained team. Get the free manual by email.'],
     keywords: ['church structure template', 'church leadership training', 'church organizational chart', 'church policies and procedures', 'how to structure a church', 'church ministry team training'],
     negatives: ['jobs', 'salary', 'free movie', 'hymn lyrics', 'sermon download free', 'church near me'],
-    youtube: { shots: ['A pastor packs a small travel bag and looks back at the church', 'Close-up of the manual cover on a desk', 'A finger moving down a printed list of signs, ticking some', 'A team meeting around a table, relaxed and organised', 'End card with the manual name and web address'], hook: 'Could a church keep running if the pastor was away for two weeks?', script: 'Open on a pastor packing for a trip. Voice: "Could the church keep running for two weeks without the pastor? For many churches, the honest answer is no." Show the manual cover. Voice: "That is sign number 1 of 23 in this free manual. Over 10,000 church leaders have used it to find what to fix." Show the checklist being ticked. End card: the manual name and the web address.', title: '23 Signs Every Church Leader Should Check', cta: 'Download' } };
+    youtube: { shots: ['A Pastor packs a small travel bag and looks back at the church', 'Close-up of the manual cover on a desk', 'A finger moving down a printed list of signs, ticking some', 'A team meeting around a table, relaxed and organised', 'End card with the manual name and web address'], hook: 'Could a church keep running if the Pastor was away for two weeks?', script: 'Open on a Pastor packing for a trip. Voice: "Could the church keep running for two weeks without the Pastor? For many churches, the honest answer is no." Show the manual cover. Voice: "That is sign number 1 of 23 in this free manual. Over 10,000 church leaders have used it to find what to fix." Show the checklist being ticked. End card: the manual name and the web address.', title: '23 Signs Every Church Leader Should Check', cta: 'Download' } };
   if (!aiConfigured()) return fb;
   try {
     const p = parseJson(await claude(`You write Google Ads and YouTube ad assets for a ministry.\n${await OFFER()}\n${RULES}\nReturn JSON only: {"headlines":[12 to 15 items, each at most 30 characters],"descriptions":[4 items, each at most 90 characters],"keywords":[10 to 15 search phrases a church leader would type],"negatives":[8 to 12 negative keywords],"youtube":{"hook":"first 5 seconds, one sentence","script":"a 30 second skippable in-stream script","shots":["4 to 6 shots, one line each, simple enough to film on a phone"],"title":"video title","cta":"button text"}}`,
@@ -144,7 +144,7 @@ export async function narrate(d) {
   const plain = () => `${d.confirmed} people confirmed their email from your ads in the last ${d.days} days, at ${money(d.cpl)} each (your target is ${money(d.target)}). ${d.cpl <= d.target ? 'That is on target.' : 'That is above target, so the agent is watching it closely.'} ${d.auto} change(s) were made automatically and ${d.pending} are waiting for your approval.`;
   if (!aiConfigured()) return plain();
   try {
-    return (await claude('You write the opening paragraph of a daily ads report for a busy senior pastor who is not a marketer. 90 to 140 words, warm and plain, no jargon, no bullet points, no headings. Start with the one-sentence verdict. Use ONLY the numbers given. Say what the agent did and what needs the pastor\'s decision. Do not invent anything.', JSON.stringify(d), 600)).trim() || plain();
+    return (await claude('You write the opening paragraph of a daily ads report for a busy senior Pastor who is not a marketer. 90 to 140 words, warm and plain, no jargon, no bullet points, no headings. Start with the one-sentence verdict. Use ONLY the numbers given. Say what the agent did and what needs the Pastor\'s decision. Do not invent anything.', JSON.stringify(d), 600)).trim() || plain();
   } catch { return plain(); }
 }
 
@@ -174,7 +174,7 @@ export const letterTemplate = (topic, link = '') => ({
   subject: String(topic || 'A short note for you').slice(0, 80),
   body: `Beloved {{FirstName}},
 
-[One or two sentences about the problem pastors face with: ${topic}]
+[One or two sentences about the problem Pastors face with: ${topic}]
 
 [The main idea in plain words. One idea only.]
 
@@ -222,7 +222,7 @@ RULES THAT ALWAYS APPLY
 - Quote scripture only if you are certain of the exact words, with the reference.
 - Never promise results.${link ? `\n- Use this link, on its own line, once in the body and once in a P.S.: ${link}` : ''}
 Return JSON only: {"subjects":["best","second","third"],"preheader":"...","body":"..."} with line breaks in the body as \\n.`;
-export const editorSystem = p => `You are a senior email editor for a ministry list of thousands of pastors. Kevin Ashwe wrote this newsletter draft. Make it the best email it can be before it goes out, while keeping it unmistakably Kevin.
+export const editorSystem = p => `You are a senior email editor for a ministry list of thousands of Pastors. Kevin Ashwe wrote this newsletter draft. Make it the best email it can be before it goes out, while keeping it unmistakably Kevin.
 
 STYLE GUIDE (his voice, which you must keep)
 ${p.guide}
@@ -279,7 +279,7 @@ RULES THAT ALWAYS APPLY
 - Write "Church" with a capital C.
 - 800 to 1,300 words. Short paragraphs, often one or two lines. Plain English a second-language reader can follow.
 - Markdown only: "## " for 3 to 6 section headings, "- " for lists, "1. " for steps, "> " for one strong line or a scripture, **bold** sparingly. No "# " title, no HTML, no emojis, no tables.
-- Open with a picture of the problem a pastor will recognise. Explain what it reveals. Then give practical steps a Church can take this month.
+- Open with a picture of the problem a Pastor will recognise. Explain what it reveals. Then give practical steps a Church can take this month.
 - Quote scripture only if you are certain of the exact words, with the reference.
 - Never promise results. Never shame the reader.
 - End with a short closing section that invites the reader to get the free manual "${process.env.LEAD_MAGNET_NAME}" at [this link](/).
@@ -288,7 +288,7 @@ Return JSON only: {"title":"...","excerpt":"...","body":"..."} with line breaks 
 export const cleanArticle = s => String(s || '').replace(/\s*[—–]\s*/g, ', ').replace(/\r/g, '').replace(/^# .*\n+/, '').trim();
 export function articleTemplate(topic) {
   const t = String(topic || 'A new article').trim();
-  return { title: t.slice(0, 90), excerpt: '', body: `Start with a picture of the problem a pastor will recognise.\n\n## What this reveals\n\nExplain the root cause in a few short lines.\n\n## The hidden cost\n\n- Point one\n- Point two\n\n## What to do this month\n\n1. First step\n2. Second step\n3. Third step\n\n## Go deeper\n\nThis is one of the signs in my free manual, **${process.env.LEAD_MAGNET_NAME}**. [Get your free copy here](/).` };
+  return { title: t.slice(0, 90), excerpt: '', body: `Start with a picture of the problem a Pastor will recognise.\n\n## What this reveals\n\nExplain the root cause in a few short lines.\n\n## The hidden cost\n\n- Point one\n- Point two\n\n## What to do this month\n\n1. First step\n2. Second step\n3. Third step\n\n## Go deeper\n\nThis is one of the signs in my free manual, **${process.env.LEAD_MAGNET_NAME}**. [Get your free copy here](/).` };
 }
 export async function writeArticle({ topic, notes = '' }) {
   topic = String(topic || '').trim().slice(0, 300); notes = String(notes || '').slice(0, 4000);
@@ -312,7 +312,7 @@ ${RULES}
 How to answer:
 - Use ONLY the numbers in the data below. Never invent a number. If the data cannot answer, say what is missing.
 - Small numbers are noisy. Say how sure you are, and prefer waiting for more data over acting on luck.
-- Plain, short sentences a busy pastor can read. No jargon without a short explanation. Never use em dashes or en dashes.
+- Plain, short sentences a busy Pastor can read. No jargon without a short explanation. Never use em dashes or en dashes.
 - Suggest at most 3 changes, only when the data clearly supports them. Allowed kinds: ${ASK_KINDS.join(', ')}.
   Each change targets an item from the data by its id (ext) and platform. increase_budget/decrease_budget need params {"from":current,"to":new}. set_bid needs params {"bid":amount} (0 removes the cap). refresh_creative writes new ad versions for that ad's campaign, params {"campaign_ext":"..."}.
 - Offer at most 3 short lessons worth remembering for the long term, only if the data proves them.
