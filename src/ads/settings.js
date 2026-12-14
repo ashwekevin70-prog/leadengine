@@ -8,6 +8,7 @@ export const FIELDS = [
   ['target_cpa', 'Target cost per sale in naira (sales campaigns)', 'What you are happy to pay to win one paying customer. Used only for sales campaigns.'],
   ['max_increase_pct', 'Biggest budget increase at once (%)', 'Small steps keep the platform learning stable. 20 is safe.'],
   ['advantage_audience', 'Use Meta Advantage+ audience in new campaigns (1 = yes, 0 = no)', 'Recommended. Meta treats your countries as fixed, and ages and interests as hints, and finds the people most likely to sign up.'],
+  ['report_view', 'Let the view-only ads report open (1 = on, 0 = off)', 'The page your helper uses to check campaigns and ads. It shows no names or emails and cannot change anything.'],
   ['auto_scale', 'Let the agent raise budgets without asking (1 = yes, 0 = ask me)', 'Even when 1, it never passes the daily cap or the increase limit.'],
   ['min_judge_x', 'Spend before judging an ad (times the target)', 'Example: 2 means an ad is never paused before it has spent 2x your target. Copies of the same ad in different ad sets count together.'],
   ['pause_margin', 'Pause an ad when its real cost is likely above this many times the target', '1.2 means: pause ads that cost at least 20% more than the target. The agent judges each ad on everything since it started (up to 30 days).'],
@@ -33,7 +34,7 @@ export const FIELDS = [
   ['report_to', 'Send reports to (email)', 'Leave empty to use REPLY_TO.'],
 ];
 export const DEFAULTS = {
-  mode: 'dry_run', paused: '0', daily_cap: '40000', target_cpl: '4000', target_cpa: '33500', target_cpl_country: '{}', max_increase_pct: '20', auto_scale: '0', advantage_audience: '1',
+  mode: 'dry_run', paused: '0', daily_cap: '40000', target_cpl: '4000', target_cpa: '33500', target_cpl_country: '{}', max_increase_pct: '20', auto_scale: '0', advantage_audience: '1', report_view: '1',
   min_judge_x: '2', pause_margin: '1.2', pause_conf: '0.98', scale_conf: '0.8', min_download_rate: '0.3', min_conf: '5', judge_x: '1.5', low_ctr: '0.5', min_confirm_rate: '0.35',
   lookback: '7', cooldown_hours: '72', max_actions_day: '10', overspend_x: '1.8', report_hour: '7', report_to: '', knowledge: '', intraday_minutes: '30', max_bid_x: '1.5', critical_minutes: '10', shift_ceiling: '0', calendar_custom: '', weekly_lead_goal: '0', fx_rates: DEFAULT_RATES, fx_auto: '1',
 };

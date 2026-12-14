@@ -62,8 +62,9 @@ It is free. Get it today, and fix it before the new year starts.
 
 Tap the button below to download your copy now.` },
 ];
-// Each copy runs with the black and the yellow picture, so the results show which words and which picture work best.
-const LOOKS = [['ad2-black', 'black'], ['ad4-yellow', 'yellow']];
-export const READY_ADS = COPIES.flatMap(c => LOOKS.map(([picture, look]) => ({ ...c, picture, angle: `${c.angle}, ${look} picture (your own ad)` })));
+// Kevin's test (Dec 14, 2026): both copies with the black picture, Prayer with the checklist picture, Moses with the yellow one.
+const PICS = { black: 'ad2-black', checklist: 'ad1-checklist', yellow: 'ad4-yellow' };
+const PAIRS = [['Prayer and fasting', 'black'], ['Prayer and fasting', 'checklist'], ['Moses and Jethro', 'black'], ['Moses and Jethro', 'yellow']];
+export const READY_ADS = PAIRS.map(([angle, look]) => ({ ...COPIES.find(c => c.angle === angle), picture: PICS[look], angle: `${angle}, ${look} picture (your own ad)` }));
 export const PICTURES = ['ad1-checklist', 'ad2-black', 'ad3-navy', 'ad4-yellow'];
 export const pictureUrl = (name, site = process.env.SITE_URL || '', shape = 'feed') => `${site.replace(/\/$/, '')}/static/ads/${name}-${shape === 'story' ? 'story-9x16' : 'feed-4x5'}.png`;

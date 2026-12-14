@@ -65,6 +65,7 @@ async function detectCode(req) { // Cloudflare header first, then offline GeoIP 
   return /^[A-Za-z]{2}$/.test(code || '') ? code.toUpperCase() : '';
 }
 // The phone's own time zone is a better guide than the internet address, which on mobile networks can point to another country.
+{ const { mount } = await import('./ads/report-view.js'); mount(app); } // view-only ads report (/ads-report/<key>)
 app.get('/where', async (req, res) => {
   const code = pickCountry({ ip: await detectCode(req), tz: String(req.query.tz || '').slice(0, 60), langs: String(req.query.l || '').slice(0, 200) });
   let name = ''; try { name = code ? regionNames.of(code) : ''; } catch {}
