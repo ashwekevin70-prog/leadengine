@@ -10,7 +10,7 @@ const full = () => {
 };
 
 test('9 sections; every question has a unique key; words follow the house style', () => {
-  assert.equal(SECTIONS.length, 10);
+  assert.equal(SECTIONS.length, 11);
   assert.equal(new Set(QUESTIONS.map(q => q.k)).size, QUESTIONS.length);
   const words = JSON.stringify(SECTIONS);
   assert.ok(!/[–—→·]/.test(words), 'no dashes, arrows or middle dots');
@@ -71,4 +71,11 @@ test('anything else: optional, kept, and shown first in the profile', () => {
   const a = checkAnswers({ ...full(), extra: 'Our founding pastor passed on last year.' }).answers;
   assert.match(profileText(a), /Anything else they want us to know: Our founding pastor passed on last year\./);
   assert.equal(QUESTIONS.at(-1).k, 'extra'); assert.equal(checkAnswers({ ...full(), extra: 'x'.repeat(12000) }).answers.extra.length, 10000);
+});
+test('unity and conflict: scored, warned and described', () => {
+  const a = checkAnswers({ ...full(), split: 'large', conflict: 'ongoing', left_badly: 'several', conflict_way: 'none', conflict_story: 'Two elders left with forty members.' }).answers;
+  assert.equal(scoreAnswers(a).areas.unity, 0);
+  const f = flagsFor(a); assert.equal(f[0], 'Serious conflict is still going on.'); assert.ok(f.includes('A large group left in a split in the last three years.'));
+  assert.match(profileText(a), /What happened in the conflict or split: Two elders left with forty members\./);
+  assert.equal(checkAnswers({ ...full(), split: '' }).section, 'unity');
 });

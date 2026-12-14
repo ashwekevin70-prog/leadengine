@@ -7,6 +7,7 @@
 export const AREAS = [
   ['prayer', 'Prayer and spiritual life'],
   ['leadership', 'Leadership and decisions'],
+  ['unity', 'Unity and conflict'],
   ['structure', 'Structure and departments'],
   ['workforce', 'Workers and leaders'],
   ['systems', 'Systems and administration'],
@@ -46,6 +47,13 @@ export const SECTIONS = [
     { k: 'decisions', t: 'radio', l: 'How are decisions made?', req: true, area: 'leadership', o: [o('pastor', 'The pastor decides almost everything', 0), o('few', 'The pastor with a few trusted leaders', 1), o('clear', 'A council or board, with clear roles for each level', 2)] },
     { k: 'constitution', t: 'radio', l: 'Is there a written constitution or governing policy?', req: true, area: 'leadership', o: [o('followed', 'Yes, and we follow it', 2), o('unused', 'Yes, but it is not really followed', 1), o('none', 'No', 0)] },
     { k: 'authority', t: 'scale', l: 'Leaders know what they can decide without asking the pastor', req: true, area: 'leadership', o: scale('not at all', 'very clearly') },
+  ] },
+  { id: 'unity', title: 'Unity and conflict', intro: 'Every Church faces conflict. Knowing what has happened helps us help you well.', qs: [
+    { k: 'split', t: 'radio', l: 'Has the Church gone through a split in the last three years?', req: true, area: 'unity', o: [o('no', 'No', 2), o('small', 'Yes, a small group left', 1), o('large', 'Yes, a large group left', 0)] },
+    { k: 'conflict', t: 'radio', l: 'Has there been serious conflict among leaders or members in the last three years?', req: true, area: 'unity', o: [o('no', 'No', 2), o('resolved', 'Yes, and it was resolved', 1), o('ongoing', 'Yes, and it is still going on', 0)] },
+    { k: 'left_badly', t: 'radio', l: 'Have leaders or workers left badly, in anger or taking members with them?', req: true, area: 'unity', o: [o('no', 'No', 2), o('few', 'One or two', 1), o('several', 'Several', 0)] },
+    { k: 'conflict_way', t: 'radio', l: 'Is there a set way to handle disagreements and conflict?', req: true, area: 'unity', o: [o('written', 'Yes, written down and followed', 2), o('informal', 'Only informally', 1), o('none', 'No', 0)] },
+    { k: 'conflict_story', t: 'textarea', l: 'If there has been a split or serious conflict, what happened?', hint: 'Optional' },
   ] },
   { id: 'structure', title: 'Structure and departments', qs: [
     { k: 'departments', t: 'check', l: 'Which departments or units do you have?', hint: 'Tick all that apply', o: ['Ushering', 'Choir or music', 'Children', 'Youth', 'Follow-up', 'Evangelism', 'Prayer', 'Media', 'Protocol', 'Welfare', 'Finance', 'Sanitation', 'Counselling', 'Other'].map(x => o(x, x)) },
@@ -149,6 +157,8 @@ export function scoreAnswers(a = {}) {
 const FLAGS = [
   [a => a.two_weeks === 'stops', 'The Church stops in many areas when the pastor is away.'],
   [a => a.prayer_meet === 'rarely', 'The Church rarely gathers to pray.'],
+  [a => a.conflict === 'ongoing', 'Serious conflict is still going on.'],
+  [a => a.split === 'large', 'A large group left in a split in the last three years.'],
   [a => a.decisions === 'pastor', 'The pastor makes almost every decision.'],
   [a => a.spending === 'pastor', 'The pastor approves all spending alone.'],
   [a => a.pipeline === 'none', 'No leadership pipeline from member to worker to leader.'],
@@ -162,6 +172,9 @@ const FLAGS = [
   [a => a.intercessors === 'none', 'No prayer team or intercessors.'],
   [a => a.leaders_pray === 'rarely', 'Pastors and leaders rarely pray together.'],
   [a => a.workers_pray === 'rarely', 'Workers rarely pray together before services.'],
+  [a => a.left_badly === 'several', 'Several leaders or workers have left badly.'],
+  [a => a.split === 'small', 'A small group left in a split in the last three years.'],
+  [a => a.conflict_way === 'none', 'No set way to handle disagreements and conflict.'],
   [a => a.job_desc === 'none', 'No written job descriptions.'],
   [a => a.followup === 'rarely', 'First-timers are rarely followed up.'],
   [a => ['few', 'unknown'].includes(a.retention), 'Few first-timers stay, or nobody knows how many stay.'],
@@ -194,13 +207,14 @@ export function profileText(a, s = scoreAnswers(a), flags = flagsFor(a)) {
   for (const [k, t] of AREAS) L.push(`  ${t}: ${s.areas[k] ?? '-'} (${level(s.areas[k]) || 'not scored'})`);
   L.push('', flags.length ? 'Warning signs:' : 'No warning signs.', ...flags.map(f => `  - ${f}`));
   if (a.attacks) L.push('', `Spiritual battles they face: ${a.attacks}`);
+  if (a.conflict_story) L.push('', `What happened in the conflict or split: ${a.conflict_story}`);
   if (a.extra) L.push('', `Anything else they want us to know: ${a.extra}`);
   L.push('', 'Their challenges:', ...['challenge1', 'challenge2', 'challenge3'].filter(k => a[k]).map((k, i) => `  ${i + 1}. ${a[k]}`));
   if (a.success) L.push('', `Success in 12 months: ${a.success}`);
   if (a.tried) L.push('', `Already tried: ${a.tried}`);
   for (const sec of SECTIONS) {
     L.push('', sec.title);
-    for (const q of sec.qs) { const t = answerText(q, a[q.k]); if (t && !['name', 'email', 'phone', 'church', 'place', 'challenge1', 'challenge2', 'challenge3', 'success', 'tried', 'attacks', 'extra'].includes(q.k)) L.push(`  ${q.l}: ${t}`); }
+    for (const q of sec.qs) { const t = answerText(q, a[q.k]); if (t && !['name', 'email', 'phone', 'church', 'place', 'challenge1', 'challenge2', 'challenge3', 'success', 'tried', 'attacks', 'conflict_story', 'extra'].includes(q.k)) L.push(`  ${q.l}: ${t}`); }
   }
   return L.join('\n');
 }
