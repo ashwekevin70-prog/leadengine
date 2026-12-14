@@ -72,7 +72,7 @@ export const SITE_CONTENT = {
     story: [
       'I am Kevin Ashwe. I am a Pastor, and I train Pastors, Church leaders and workers. My passion is to see efficient, effective and vibrant local Churches.',
       'I gave my life to Christ in 1997 and was discipled at Praise Church, Zaria. I still relate with that Church and preach there.',
-      'I studied at Evangel Christian University: a Diploma in Ministerial Education, then a Bachelor of Arts in Theology in 2008. After that I taught in a Bible school for eight years.',
+      'I studied at Evangel Christian University: a Diploma in Ministerial Education, then a Bachelor of Arts in Theology in 2008. After that I taught in the same Bible school for eight years, and I have taught in a few others to date.',
       'In 2009 I started what is now The School of the Local Church. Its work is simple: to teach, train and equip believers for effective and efficient service in their local Churches.',
       'Today I Pastor Gracedale Church in Wuse, Abuja, with my wife, Franca. I lecture at Berean Bible Academy, and I lead the Church Workers Academy, our online Bible school.',
       'I have written over 60 books, manuals and pamphlets for training the Church workforce. They are used in Bible colleges, local Churches and Pastors\' conferences in Africa, Europe, Asia and America.',
