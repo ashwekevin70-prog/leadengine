@@ -66,3 +66,9 @@ test('pastor summary: greeting, scores, first steps, signs, next step and the us
   assert.ok(!/[–—]/.test(m.text + m.html));
   assert.equal((m.text.match(/^- /gm) || []).length, 3, 'at most three signs');
 });
+test('anything else: optional, kept, and shown first in the profile', () => {
+  assert.equal(checkAnswers(full()).error, undefined);
+  const a = checkAnswers({ ...full(), extra: 'Our founding pastor passed on last year.' }).answers;
+  assert.match(profileText(a), /Anything else they want us to know: Our founding pastor passed on last year\./);
+  assert.equal(QUESTIONS.at(-1).k, 'extra'); assert.equal(checkAnswers({ ...full(), extra: 'x'.repeat(12000) }).answers.extra.length, 10000);
+});

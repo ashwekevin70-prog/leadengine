@@ -99,6 +99,7 @@ export const SECTIONS = [
     { k: 'start', t: 'radio', l: 'When would you like to start?', req: true, o: [o('now', 'As soon as possible'), o('1-3', 'In 1 to 3 months'), o('later', 'Later this year'), o('exploring', 'We are still exploring')] },
     { k: 'budget_set', t: 'radio', l: 'Have you set aside a budget for this work?', req: true, o: [o('yes', 'Yes'), o('notyet', 'Not yet'), o('discuss', 'I would like to discuss it on the call')] },
     { k: 'heard', t: 'text', l: 'How did you hear about us?', hint: 'Optional' },
+    { k: 'extra', t: 'textarea', l: "Is there anything else you would like us to know about your Church's situation?", hint: 'Optional. Write as much as you need.', max: 10000 },
   ] },
 ];
 
@@ -116,7 +117,7 @@ export function checkAnswers(body = {}) {
     const v = String(Array.isArray(raw) ? raw[0] ?? '' : raw ?? '').trim();
     if (q.o) a[q.k] = q.o.some(x => x.v === v) ? v : '';
     else if (q.t === 'number') a[q.k] = /^\d{1,6}$/.test(v) ? v : '';
-    else a[q.k] = v.slice(0, LIMIT[q.t] || 200);
+    else a[q.k] = v.slice(0, q.max || LIMIT[q.t] || 200);
   }
   a.email = (a.email || '').toLowerCase();
   if (String(body.website || '').trim()) return { answers: a, spam: true };
@@ -193,12 +194,13 @@ export function profileText(a, s = scoreAnswers(a), flags = flagsFor(a)) {
   for (const [k, t] of AREAS) L.push(`  ${t}: ${s.areas[k] ?? '-'} (${level(s.areas[k]) || 'not scored'})`);
   L.push('', flags.length ? 'Warning signs:' : 'No warning signs.', ...flags.map(f => `  - ${f}`));
   if (a.attacks) L.push('', `Spiritual battles they face: ${a.attacks}`);
+  if (a.extra) L.push('', `Anything else they want us to know: ${a.extra}`);
   L.push('', 'Their challenges:', ...['challenge1', 'challenge2', 'challenge3'].filter(k => a[k]).map((k, i) => `  ${i + 1}. ${a[k]}`));
   if (a.success) L.push('', `Success in 12 months: ${a.success}`);
   if (a.tried) L.push('', `Already tried: ${a.tried}`);
   for (const sec of SECTIONS) {
     L.push('', sec.title);
-    for (const q of sec.qs) { const t = answerText(q, a[q.k]); if (t && !['name', 'email', 'phone', 'church', 'place', 'challenge1', 'challenge2', 'challenge3', 'success', 'tried', 'attacks'].includes(q.k)) L.push(`  ${q.l}: ${t}`); }
+    for (const q of sec.qs) { const t = answerText(q, a[q.k]); if (t && !['name', 'email', 'phone', 'church', 'place', 'challenge1', 'challenge2', 'challenge3', 'success', 'tried', 'attacks', 'extra'].includes(q.k)) L.push(`  ${q.l}: ${t}`); }
   }
   return L.join('\n');
 }

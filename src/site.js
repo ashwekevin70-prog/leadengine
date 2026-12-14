@@ -395,7 +395,7 @@ const qHtml = (q, a) => {
     return `<fieldset class=q id=${id}><legend>${esc(q.l)}${hint}</legend><div class="${cls}">${opts}</div>${ends}</fieldset>`;
   }
   const attrs = `id=${id} name=${q.k}${req}${q.ac ? ` autocomplete=${q.ac}` : ''}`;
-  const input = q.t === 'textarea' ? `<textarea ${attrs} maxlength=3000>${esc(v || '')}</textarea>`
+  const input = q.t === 'textarea' ? `<textarea ${attrs} maxlength=${q.max || 3000}>${esc(v || '')}</textarea>`
     : `<input ${attrs} type=${q.t === 'number' ? 'text' : q.t}${q.t === 'number' ? ' inputmode=numeric pattern="[0-9]*" maxlength=6' : ''}${q.t === 'email' ? ' inputmode=email' : ''} value="${esc(v || '')}">`;
   return `<div class=q><label for=${id}>${esc(q.l)}${hint}</label>${input}</div>`;
 };
