@@ -49,7 +49,7 @@ const CSS = `
 .blog{padding:52px 0 72px}@media (min-width:900px){.blog{padding:80px 0 96px}}
 .col{max-width:720px}
 .crumbs{font:14px var(--sans);color:var(--muted);margin:0 0 22px}.crumbs a{color:var(--muted)}
-.kicker{font:italic 400 19px var(--serif);color:var(--gold);margin:0 0 10px}
+.kicker{font:italic 400 19px var(--serif);color:var(--gold-ink);margin:0 0 10px}
 h1.t{font-size:clamp(34px,6vw,52px);line-height:1.08;max-width:20ch}
 .lede{font-size:clamp(18px,2.4vw,21px);line-height:1.55;color:var(--muted);margin:18px 0 0;max-width:40em}
 .meta{font:14px var(--sans);color:var(--muted);margin:0}.meta a{color:var(--ink);text-decoration-color:var(--gold);text-decoration-thickness:2px}
