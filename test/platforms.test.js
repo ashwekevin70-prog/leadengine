@@ -53,7 +53,7 @@ test('meta: launch builds campaign (paused) > ad set > creative > ad in order, w
   globalThis.fetch = fakeFetch([[/adimages/, { images: { f: { hash: 'H' } } }], [/search/, { data: [{ id: '6003', name: 'Pastor' }] }], [/graph/, () => ({ id: 'ID' + ++n })]]);
   const made = await meta.launch({ campaign: { name: 'C', plan: { adsets: [{ name: 'NG', countries: ['Nigeria'], daily_budget: 5, interests: ['Pastor'] }] } },
     creatives: [{ id: 1, angle: 'a', headline: 'H', primary_text: 'T', cta: 'DOWNLOAD' }], siteUrl: 'https://join.example.com', image: async () => Buffer.from('x') });
-  const posts = calls.filter(c => c.opts.method === 'POST').map(c => c.url.split('/').pop());
+  const posts = calls.filter(c => c.opts.method === 'POST' && !/instagram/.test(c.url)).map(c => c.url.split('/').pop());
   assert.deepEqual(posts, ['campaigns', 'adimages', 'adsets', 'adcreatives', 'ads']);
   const camp = calls.find(c => c.url.endsWith('/campaigns')).body, set = calls.find(c => c.url.endsWith('/adsets')).body, cr = calls.find(c => c.url.endsWith('/adcreatives')).body;
   assert.equal(camp.status, 'PAUSED'); assert.equal(set.daily_budget, '500'); assert.deepEqual(JSON.parse(set.targeting).geo_locations.countries, ['NG']); assert.deepEqual(JSON.parse(set.targeting).publisher_platforms, ['facebook', 'instagram']);
@@ -82,6 +82,22 @@ test('meta: Advantage+ placements sends no placement list; Advantage+ audience k
     creatives: [{ id: 1, headline: 'H', primary_text: 'T', cta: 'DOWNLOAD' }], siteUrl: 'https://join.example.com', image: async () => Buffer.from('x') });
   const t = JSON.parse(calls.find(c => c.url.endsWith('/adsets')).body.targeting);
   assert.equal(t.publisher_platforms, undefined); assert.equal(t.targeting_automation.advantage_audience, 1); assert.equal(t.age_min, 24); assert.deepEqual(t.age_range, [24, 65]);
+});
+test('meta: uses the Page-backed Instagram account when no Instagram is linked', async () => {
+  calls.length = 0; let n = 0; meta._resetIg(); delete process.env.META_IG_USER_ID;
+  globalThis.fetch = fakeFetch([[/adimages/, { images: { f: { hash: 'H' } } }], [/page_backed_instagram_accounts/, (u, o) => o.method === 'GET' ? { data: [] } : { id: 'IGPB' }],
+    [/campaigns\?/, { data: [] }], [/graph/, () => ({ id: 'ID' + ++n })]]);
+  await meta.launch({ campaign: { name: 'C', plan: { advantage_placements: true, adsets: [{ name: 'NG', countries: ['Nigeria'], daily_budget: 5 }] } },
+    creatives: [{ id: 1, headline: 'H', primary_text: 'T', cta: 'DOWNLOAD' }], siteUrl: 'https://join.example.com', image: async () => Buffer.from('x') });
+  assert.equal(JSON.parse(calls.find(c => c.url.endsWith('/adcreatives')).body.object_story_spec).instagram_user_id, 'IGPB');
+});
+test('meta: with no Instagram identity the ads run on Facebook only, and a failed launch removes the half-made campaign', async () => {
+  calls.length = 0; let n = 0; meta._resetIg();
+  globalThis.fetch = fakeFetch([[/adimages/, { images: { f: { hash: 'H' } } }], [/campaigns\?/, { data: [] }], [/adcreatives/, () => { throw 0; }], [/graph\.facebook\.com\/v[\d.]+\/(act_\d+\/(campaigns|adsets)|ID\d)/, () => ({ id: 'ID' + ++n })]]);
+  await assert.rejects(meta.launch({ campaign: { name: 'C', plan: { advantage_placements: true, adsets: [{ name: 'NG', countries: ['Nigeria'], daily_budget: 5 }] } },
+    creatives: [{ id: 1, headline: 'H', primary_text: 'T', cta: 'DOWNLOAD' }], siteUrl: 'https://join.example.com', image: async () => Buffer.from('x') }));
+  assert.deepEqual(JSON.parse(calls.find(c => c.url.endsWith('/adsets')).body.targeting).publisher_platforms, ['facebook']);
+  assert.ok(calls.some(c => c.opts.method === 'DELETE' && /\/ID1$/.test(c.url)));
 });
 test('google: oauth, entities, metrics, budget and conversion upload', async () => {
   calls.length = 0;

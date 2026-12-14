@@ -103,12 +103,26 @@ export async function createLookalike(originId, country, ratio = 0.01) {
 // the ad is made with the single picture everywhere, so a launch never fails because of it.
 const STORY_RULES = { feed: { publisher_platforms: ['facebook', 'instagram'], facebook_positions: ['feed', 'marketplace', 'video_feeds', 'search'], instagram_positions: ['stream', 'explore', 'explore_home', 'profile_feed'] },
   story: { publisher_platforms: ['facebook', 'instagram'], facebook_positions: ['story', 'facebook_reels'], instagram_positions: ['story', 'reels'] } };
-export function placementSpec({ cr, feedHash, storyHash, link, cta }) {
+// Instagram ads need an Instagram identity. In order: META_IG_USER_ID, the Instagram account linked to the Page,
+// or the Page's own "page-backed" Instagram account (made if missing). null means none: the ads then run on Facebook only.
+let igId;
+export async function igIdentity() {
+  if (E().META_IG_USER_ID) return E().META_IG_USER_ID;
+  if (igId) return igId;
+  const pg = E().META_PAGE_ID; if (!pg) return null; let id = null, pt;
+  try { const p = await call('GET', pg, { fields: 'instagram_business_account,access_token' }); id = p.instagram_business_account?.id || null; pt = p.access_token; } catch {}
+  if (!id) try { id = (await call('GET', `${pg}/page_backed_instagram_accounts`, {}, pt)).data?.[0]?.id || null; } catch {}
+  if (!id) try { id = (await call('POST', `${pg}/page_backed_instagram_accounts`, {}, pt)).id || null; } catch (e) { console.error('No Instagram identity for ads:', e.message); }
+  return (igId = id);
+}
+export const _resetIg = () => { igId = undefined; };
+const fbOnly = r => ({ publisher_platforms: ['facebook'], facebook_positions: r.facebook_positions });
+export function placementSpec({ cr, feedHash, storyHash, link, cta, ig = true }) {
   return { images: [{ hash: feedHash, adlabels: [{ name: 'feed' }] }, { hash: storyHash, adlabels: [{ name: 'story' }] }],
     bodies: [{ text: cr.primary_text }], titles: [{ text: cr.headline }], ...(cr.description ? { descriptions: [{ text: cr.description }] } : {}),
     link_urls: [{ website_url: link }], call_to_action_types: [cta], ad_formats: ['SINGLE_IMAGE'], optimization_type: 'PLACEMENT',
-    asset_customization_rules: [{ customization_spec: STORY_RULES.story, image_label: { name: 'story' }, priority: 1 },
-      { customization_spec: STORY_RULES.feed, image_label: { name: 'feed' }, priority: 2 },
+    asset_customization_rules: [{ customization_spec: ig ? STORY_RULES.story : fbOnly(STORY_RULES.story), image_label: { name: 'story' }, priority: 1 },
+      { customization_spec: ig ? STORY_RULES.feed : fbOnly(STORY_RULES.feed), image_label: { name: 'feed' }, priority: 2 },
       { customization_spec: { age_min: 13, age_max: 65 }, image_label: { name: 'feed' }, priority: 3 }] }; // default rule for any other placement
 }
 async function uploadImage(bytes) { const up = await call('POST', `${act()}/adimages`, { bytes: bytes.toString('base64') }); const h = Object.values(up.images || {})[0]?.hash; if (!h) throw new Error('Meta did not return an image hash'); return h; }
@@ -116,10 +130,10 @@ async function storyHash(cr, image) { // null when the ad has no tall picture, o
   if (!/^https:\/\//.test(cr.story_image_url || '')) return null;
   try { return await uploadImage(await image({ ...cr, image_url: cr.story_image_url })); } catch (e) { console.error('Tall picture skipped for ad', cr.id, e.message); return null; }
 }
-async function makeCreative({ name, tags, cr, feedHash, sHash, link_data, form, link, cta }) {
-  const page = { page_id: E().META_PAGE_ID, ...(E().META_IG_USER_ID ? { instagram_user_id: E().META_IG_USER_ID } : {}) };
+async function makeCreative({ name, tags, cr, feedHash, sHash, link_data, form, link, cta, ig }) {
+  const page = { page_id: E().META_PAGE_ID, ...(ig ? { instagram_user_id: ig } : {}) };
   if (sHash && !form) {
-    try { return (await call('POST', `${act()}/adcreatives`, { name, url_tags: tags, object_story_spec: page, asset_feed_spec: placementSpec({ cr, feedHash, storyHash: sHash, link, cta }) })).id; }
+    try { return (await call('POST', `${act()}/adcreatives`, { name, url_tags: tags, object_story_spec: page, asset_feed_spec: placementSpec({ cr, feedHash, storyHash: sHash, link, cta, ig: !!ig }) })).id; }
     catch (e) { console.error('Meta refused the feed + Stories pictures for ad', cr.id, '- using the single picture.', e.message); }
   }
   return (await call('POST', `${act()}/adcreatives`, { name, url_tags: tags, object_story_spec: { ...page, link_data } })).id;
@@ -130,7 +144,13 @@ export async function launch({ campaign, creatives, siteUrl, image }) {
   const ctaFor = (cr, g) => (g === 'leads' ? cr.cta || 'DOWNLOAD' : cr.cta === 'SIGN_UP' ? 'SIGN_UP' : 'LEARN_MORE');
   const E_ = E(), plan = campaign.plan || {}, form = plan.destination === 'form' && plan.form_id, tags = 'utm_source=meta&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{placement}}';
   await accountInfo(); const goal = campaign.goal || 'leads', OBJ = { leads: 'OUTCOME_LEADS', sales: 'OUTCOME_SALES', awareness: 'OUTCOME_AWARENESS' }[goal] || 'OUTCOME_LEADS';
+  const ig = await igIdentity();
+  // A launch that failed half way leaves a paused, empty campaign with the same name on Meta. Remove those first.
+  for (const old of await all(`${act()}/campaigns`, { fields: 'id,name,effective_status', filtering: [{ field: 'name', operator: 'EQUAL', value: campaign.name }] }).catch(() => []))
+    if (old.name === campaign.name && old.effective_status === 'PAUSED') await call('DELETE', old.id).catch(() => {});
   const c = await call('POST', `${act()}/campaigns`, { name: campaign.name, objective: OBJ, status: 'PAUSED', special_ad_categories: [], buying_type: 'AUCTION', is_adset_budget_sharing_enabled: false });
+  try { return await build(); } catch (e) { await call('DELETE', c.id).catch(() => {}); throw e; }
+  async function build() {
   const hashes = new Map(), stories = new Map(), made = { campaign_id: c.id, adsets: [], ads: {}, creatives: {} };
   for (const cr of creatives) { // upload each picture once
     hashes.set(cr.id, await uploadImage(await image(cr))); stories.set(cr.id, form ? null : await storyHash(cr, image));
@@ -148,7 +168,7 @@ export async function launch({ campaign, creatives, siteUrl, image }) {
     const ages = adv ? { age_min: Math.min(25, lo), age_range: [lo, hi] } : { age_min: lo, age_max: hi };
     // Advantage+ placements (plan.advantage_placements): no placement list, so Meta shows the ads wherever results are cheapest.
     const targeting = { geo_locations: { countries: geo, location_types: ['home', 'recent'] }, ...ages,
-      ...(plan.advantage_placements ? {} : { publisher_platforms: a.placements || ['facebook', 'instagram'] }), targeting_automation: { advantage_audience: adv ? 1 : 0 },
+      ...(!ig ? { publisher_platforms: ['facebook'] } : plan.advantage_placements ? {} : { publisher_platforms: a.placements || ['facebook', 'instagram'] }), targeting_automation: { advantage_audience: adv ? 1 : 0 },
       ...(interests.length ? { flexible_spec: [{ interests }] } : {}), ...(a.audience_ids?.length ? { custom_audiences: a.audience_ids.map(id => ({ id })) } : {}) };
     // Instant form: people sign up inside Facebook or Instagram. QUALITY_LEAD ("conversion leads") once Meta has enough lead-stage events from us.
     const goalFields = form ? { optimization_goal: plan.quality_lead ? 'QUALITY_LEAD' : 'LEAD_GENERATION', destination_type: 'ON_AD', promoted_object: { page_id: E_.META_PAGE_ID } } : goal === 'awareness' ? { optimization_goal: 'REACH' } : { optimization_goal: 'OFFSITE_CONVERSIONS', destination_type: 'WEBSITE', promoted_object: { pixel_id: E_.META_PIXEL_ID, custom_event_type: goal === 'sales' ? 'PURCHASE' : 'LEAD' } };
@@ -158,23 +178,24 @@ export async function launch({ campaign, creatives, siteUrl, image }) {
     for (const cr of creatives) {
       if (!made.creatives[cr.id]) { // one creative object per ad, reused across ad sets
         const link_data = { message: cr.primary_text, link: siteUrl, name: cr.headline, description: cr.description || undefined, image_hash: hashes.get(cr.id), call_to_action: form ? { type: cr.cta === 'DOWNLOAD' ? 'DOWNLOAD' : 'SIGN_UP', value: { lead_gen_form_id: plan.form_id } } : { type: ctaFor(cr, goal), value: { link: siteUrl } } };
-        made.creatives[cr.id] = await makeCreative({ name: `${campaign.name} | ${cr.angle || cr.id}`, tags, cr, feedHash: hashes.get(cr.id), sHash: stories.get(cr.id), link_data, form, link: siteUrl, cta: ctaFor(cr, goal) });
+        made.creatives[cr.id] = await makeCreative({ name: `${campaign.name} | ${cr.angle || cr.id}`, tags, cr, feedHash: hashes.get(cr.id), sHash: stories.get(cr.id), link_data, form, link: siteUrl, cta: ctaFor(cr, goal), ig });
       }
       const ad = await call('POST', `${act()}/ads`, { name: `${a.name} | ${cr.angle || cr.id}`, adset_id: s.id, creative: { creative_id: made.creatives[cr.id] }, status: 'ACTIVE' });
       (made.ads[cr.id] ||= []).push(ad.id);
     }
   }
   return made;
+  }
 }
 export const name = 'meta';
 
 // Adds new ads to ad sets that are already running (used when you approve fresh ad versions for a live campaign).
 export async function addAds({ campaign, adsetIds, creatives, siteUrl, image }) {
-  const form = campaign.plan?.destination === 'form' && campaign.plan?.form_id, E_ = E(), tags = 'utm_source=meta&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{placement}}', made = {};
+  const ig = await igIdentity(), form = campaign.plan?.destination === 'form' && campaign.plan?.form_id, E_ = E(), tags = 'utm_source=meta&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{placement}}', made = {};
   for (const cr of creatives) {
     const hash = await uploadImage(await image(cr)), sHash = form ? null : await storyHash(cr, image);
     const link_data = { message: cr.primary_text, link: siteUrl, name: cr.headline, description: cr.description || undefined, image_hash: hash, call_to_action: form ? { type: cr.cta === 'DOWNLOAD' ? 'DOWNLOAD' : 'SIGN_UP', value: { lead_gen_form_id: campaign.plan.form_id } } : { type: (campaign.goal || 'leads') === 'leads' ? cr.cta || 'DOWNLOAD' : 'LEARN_MORE', value: { link: siteUrl } } };
-    const creative = { id: await makeCreative({ name: `${campaign.name} | ${cr.angle || cr.id}`, tags, cr, feedHash: hash, sHash, link_data, form, link: siteUrl, cta: link_data.call_to_action.type }) };
+    const creative = { id: await makeCreative({ name: `${campaign.name} | ${cr.angle || cr.id}`, tags, cr, feedHash: hash, sHash, link_data, form, link: siteUrl, cta: link_data.call_to_action.type, ig }) };
     for (const adset_id of adsetIds) (made[cr.id] ||= []).push((await call('POST', `${act()}/ads`, { name: `${campaign.name} | ${cr.angle || cr.id}`, adset_id, creative: { creative_id: creative.id }, status: 'ACTIVE' })).id);
   }
   return made;
