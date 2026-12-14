@@ -75,7 +75,8 @@ export const guessOffer = t => { t = String(t || '').toLowerCase();
     : /story|when i|i remember/.test(t) ? 'story' : /free (manual|copy|guide|download)|download/.test(t) ? 'free manual' : 'other'; };
 export function featuresOf(cr) {
   const h = String(cr.headline || '').length, p = String(cr.primary_text || '').length;
-  return { style: /^https:\/\//.test(cr.image_url || '') ? 'own photo' : STYLE_NAMES[(num(cr.id) + num(cr.style_n)) % STYLE_NAMES.length],
+  const mine = /\/static\/ads\/ad\d+-([a-z]+)-/.exec(cr.image_url || '');
+  return { style: mine ? `your ${mine[1]} picture` : /^https:\/\//.test(cr.image_url || '') ? 'own photo' : STYLE_NAMES[(num(cr.id) + num(cr.style_n)) % STYLE_NAMES.length],
     headline: h <= 25 ? 'short headline (up to 25 letters)' : h <= 40 ? 'medium headline (26 to 40 letters)' : 'long headline (over 40 letters)',
     text: p <= 125 ? 'short main text (up to 125 letters)' : 'long main text', button: String(cr.cta || 'DOWNLOAD').toLowerCase().replace('_', ' '), offer: cr.offer || guessOffer(`${cr.headline} ${cr.primary_text}`) };
 }
@@ -93,7 +94,7 @@ export const creativeText = board => { const lines = Object.entries(board || {})
   return lines.length ? 'What the ads themselves show (chance each choice is the best, last 90 days):\n' + lines.join('\n') : ''; };
 // The style for the next picture: mostly the proven best, sometimes another one so the agent keeps learning.
 export function pickStyle(board, rng = Math.random) {
-  const best = (board?.style || []).find(r => r.value !== 'own photo' && r.confirmed >= 5 && r.pBest >= 0.5);
+  const best = (board?.style || []).find(r => !/^(own photo|your )/.test(r.value) && r.confirmed >= 5 && r.pBest >= 0.5);
   if (best && rng() < 0.7) return STYLE_NAMES.indexOf(best.value);
   return Math.floor(rng() * STYLE_NAMES.length);
 }

@@ -1,7 +1,7 @@
 // Ads Kevin wrote himself. "Add my ready ads" on a draft campaign puts them in as drafts.
 const DESC = 'Free checklist: 23 signs your Church structure is broken';
-export const READY_ADS = [
-  { angle: 'Prayer and fasting (your own ad)', picture: 'ad2-black', headline: 'Is Your Church Losing the People God Sends?', description: DESC, cta: 'DOWNLOAD',
+const COPIES = [
+  { angle: 'Prayer and fasting', headline: 'Is Your Church Losing the People God Sends?', description: DESC, cta: 'DOWNLOAD',
     primary_text: `Prayer. Fasting. Preaching with everything in you.
 
 And still, in many Churches, the same thing happens Sunday after Sunday.
@@ -31,7 +31,7 @@ You cannot fix what you cannot see.
 Download it free today. Go through it with your leaders. Fix it before the new year starts, so 2027 does not look like 2026.
 
 Tap the button below to get your free copy.` },
-  { angle: 'Moses and Jethro (your own ad)', picture: 'ad2-black', headline: 'Even Moses Needed Structure', description: DESC, cta: 'DOWNLOAD',
+  { angle: 'Moses and Jethro', headline: 'Even Moses Needed Structure', description: DESC, cta: 'DOWNLOAD',
     primary_text: `Moses was anointed. He saw God face to face. He parted the Red Sea.
 
 Yet one day his father in law watched him from morning till evening, surrounded by people who all needed him, and said:
@@ -62,5 +62,8 @@ It is free. Get it today, and fix it before the new year starts.
 
 Tap the button below to download your copy now.` },
 ];
+// Each copy runs with the black and the yellow picture, so the results show which words and which picture work best.
+const LOOKS = [['ad2-black', 'black'], ['ad4-yellow', 'yellow']];
+export const READY_ADS = COPIES.flatMap(c => LOOKS.map(([picture, look]) => ({ ...c, picture, angle: `${c.angle}, ${look} picture (your own ad)` })));
 export const PICTURES = ['ad1-checklist', 'ad2-black', 'ad3-navy', 'ad4-yellow'];
 export const pictureUrl = (name, site = process.env.SITE_URL || '', shape = 'feed') => `${site.replace(/\/$/, '')}/static/ads/${name}-${shape === 'story' ? 'story-9x16' : 'feed-4x5'}.png`;
