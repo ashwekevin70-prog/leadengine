@@ -148,13 +148,13 @@ ${v.pages > 1 ? `<nav class=pager aria-label=Pages>${v.page > 1 ? `<a href="${pa
 export function renderPost(v) {
   const p = v.post, url = `${v.site}/blog/${p.slug}`, desc = summary(p), { html, toc } = withAnchors(mdHtml(p.body));
   const f = v.form || {};
-  const country = f.country ? `<details class=ctry><summary>Country: <b>${esc(f.country)}</b> <u>change</u></summary><label for=country>Country</label><input id=country name=country autocomplete=country-name value="${esc(f.country)}"></details>`
+  const country = f.country ? `<details class=ctry data-zones="${esc(f.zones || '')}"><summary>Country: <b>${esc(f.country)}</b> <u>change</u></summary><label for=country>Country</label><input id=country name=country autocomplete=country-name value="${esc(f.country)}"><input type=hidden name=ca value="${esc(f.country)}"></details>`
     : `<div class=f><label for=country>Country</label><input id=country name=country required autocomplete=country-name></div>`;
   const sub = `<section class=getbox id=get><form id=signup method=post action=/subscribe novalidate><h2>Get the free manual</h2>
 <p class=lead>${esc(f.pitch || 'Find out where your Church structure is weak, sign by sign, and what to do about it.')}</p>
 <div class=f><label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h><span class=hint id=name-h aria-live=polite></span></div>
 <div class=f><label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 aria-describedby=email-h><span class=hint id=email-h aria-live=polite></span></div>
-${country}<input class=hp name=website tabindex=-1 autocomplete=off aria-hidden=true>${f.tracking || ''}
+${country}<input type=hidden name=tz id=tz><input class=hp name=website tabindex=-1 autocomplete=off aria-hidden=true>${f.tracking || ''}
 ${f.eu ? `<div class=consent><input type=checkbox id=consent name=consent value=1 required><label for=consent style="font:inherit;margin:0">${esc(f.consent || '')}</label></div>` : ''}
 <button class=btn type=submit>${esc(f.button || 'Send me the free manual')}</button>${f.eu ? '' : `<p class=small>${esc(f.note || '')}</p>`}</form></section>`;
   const a = p.author_name ? `<a href="/blog/author/${esc(p.author)}">${esc(p.author_name)}</a>` : '';

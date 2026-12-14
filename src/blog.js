@@ -1,3 +1,4 @@
+import { zonesOf } from './zone-countries.js';
 // The blog: public articles at /blog (with sign-up box, RSS, sitemap, AI-friendly text) and the editor at /admin/blog.
 import express from 'express';
 import crypto from 'node:crypto';
@@ -99,7 +100,7 @@ export function makeBlog({ page, NAV, admin, detectCode, regionName, needsTick, 
     const tf = trackingFields(req).replace('name=utm_source value=""', 'name=utm_source value="blog"').replace('name=utm_medium value=""', 'name=utm_medium value="article"')
       .replace('name=utm_campaign value=""', `name=utm_campaign value="${esc(p.slug.slice(0, 200))}"`);
     res.set('Cache-Control', 'private, no-store').type('html').send(renderPost({ ...v(), post: p, related, preview,
-      form: { country, eu: needsTick(code, country), consent: CONTENT.consent(E.BRAND), note: CONTENT.note(E.BRAND), button: CONTENT.button, tracking: tf, scripts: trackingScripts(req) } }));
+      form: { country, zones: zonesOf(code).join(' '), eu: needsTick(code, country), consent: CONTENT.consent(E.BRAND), note: CONTENT.note(E.BRAND), button: CONTENT.button, tracking: tf, scripts: trackingScripts(req) } }));
   }
   pub.get('/blog/:slug', wrap(async (req, res, next) => {
     const slug = String(req.params.slug); if (!/^[a-z0-9-]+$/.test(slug)) return next();

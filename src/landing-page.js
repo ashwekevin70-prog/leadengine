@@ -43,7 +43,7 @@ details.ctry summary u{color:#1a3a5c}
 /* A smaller, tighter form on phones (Kevin, Dec 14, 2026) */
 @media (max-width:819px){#signup{margin:0 14px;padding:14px 14px 12px}#signup h2{font-size:21px}#signup .lead{margin:0 0 12px}#signup .bonus{margin:-4px 0 12px;padding:8px 10px;font-size:13px}
 #signup label{font-size:13.5px;margin:0 0 3px}#signup input[type=text],#signup input[type=email],#signup input:not([type]){min-height:44px;padding:9px 12px}
-#signup .f{margin:0 0 12px}#signup details.ctry{margin:0 0 10px}#signup details.ctry summary{min-height:40px;padding:4px 0}#signup fieldset.role{margin:0 0 12px}#signup fieldset.role legend{font-size:14.5px;margin:0 0 6px}
+#signup .f{margin:0 0 12px}#signup .f:has(#email){margin-bottom:4px}#signup details.ctry{margin:0 0 6px}#signup details.ctry summary{min-height:32px;padding:2px 0}#signup details[open].ctry summary{margin-bottom:4px}#signup fieldset.role{margin:0 0 12px}#signup fieldset.role legend{font-size:14.5px;margin:0 0 6px}
 #signup .chip{margin:0 0 6px}#signup .chip span{min-height:42px;font-size:15px;padding:0 12px}#signup .btn{min-height:50px;padding:13px;font-size:16.5px}}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 section{margin-top:32px}h2{font-size:24px;margin-bottom:12px}
@@ -87,6 +87,10 @@ ${meta.preload === false ? '' : '<link rel=preload as=image href="/static/cover.
 // Checks each field when the visitor leaves it (never while typing), suggests a fix for common email typos,
 // clears the message as soon as they correct it, and shows "Sending..." so nobody presses twice on slow data.
 export const FORM_JS = `(function(){var f=document.getElementById('signup');if(!f)return;try{var z=document.getElementById('tz');if(z)z.value=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+try{var tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'',c=document.getElementById('country'),d=c&&c.parentNode.tagName==='DETAILS'?c.parentNode:null;
+ if(tz&&c&&(d?(' '+(d.getAttribute('data-zones')||'')+' ').indexOf(' '+tz+' ')<0:!c.value.trim())){var o=c.value;
+  fetch('/where?tz='+encodeURIComponent(tz)).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.name||c.value!==o)return;c.value=j.name;
+   if(d){var b=d.querySelector('summary b');if(b)b.textContent=j.name;d.setAttribute('data-zones',j.zones||'')}})['catch'](function(){})}}catch(e){}
 var T={'gmial.com':'gmail.com','gmai.com':'gmail.com','gamil.com':'gmail.com','gmail.co':'gmail.com','gmail.con':'gmail.com','gmal.com':'gmail.com','yaho.com':'yahoo.com','yahooo.com':'yahoo.com','yahoo.con':'yahoo.com','hotmial.com':'hotmail.com','outlok.com':'outlook.com'};
 function say(i,m,fix){var h=document.getElementById(i.id+'-h');if(!h)return;h.textContent='';i.removeAttribute('aria-invalid');if(!m)return;
  if(fix){h.textContent='Did you mean ';var b=document.createElement('button');b.type='button';b.textContent=fix;b.onclick=function(){i.value=fix;say(i);i.focus()};h.appendChild(b);h.appendChild(document.createTextNode('?'));}
@@ -122,7 +126,7 @@ export function renderLanding(v) {
   const needRole = /describes you/.test(v.error || '');
   const C = v.content, lp = v.lp, val = v.values || {}, country = val.country ?? v.country ?? '';
   const countryField = country && !v.error?.includes('country')
-    ? `<details class=ctry><summary>Country: <b>${esc(country)}</b> <u>change</u></summary><label for=country>Country</label><input id=country name=country autocomplete=country-name value="${esc(country)}"></details>`
+    ? `<details class=ctry data-zones="${esc(v.zones || '')}"><summary>Country: <b>${esc(country)}</b> <u>change</u></summary><label for=country>Country</label><input id=country name=country autocomplete=country-name value="${esc(country)}"><input type=hidden name=ca value="${esc(country)}"></details>`
     : `<div class=f><label for=country>Country</label><input id=country name=country required autocomplete=country-name value="${esc(country)}"></div>`;
   const consent = v.eu
     ? `<div class=consent><input type=checkbox id=consent name=consent value=1 required ${val.consent ? 'checked' : ''}><label for=consent style="font:inherit;margin:0">${esc(C.consent(v.brand))}</label></div>`
