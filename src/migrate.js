@@ -60,4 +60,5 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
   if (f.rowCount) { const ids = (await pool.query(`SELECT id FROM sequence_steps WHERE audience='worker' AND subject='Thank you for serving'`)).rows.map(r => r.id);
     if (ids.length) { const c = await pool.query(`UPDATE email_queue SET status='skipped', error='letter removed' WHERE step_id=ANY($1) AND status IN ('queued','held')`, [ids]);
       await pool.query(`DELETE FROM sequence_steps WHERE id=ANY($1)`, [ids]); console.log(`Removed the day 122 Church Worker letter (${c.rowCount} waiting emails cancelled).`); } } }
+{ const { seedNigeria } = await import('./ads/seed-ng.js'); const id = await seedNigeria(pool); if (id) console.log(`Nigeria campaign drafted (Ads agent > Campaigns, number ${id}): 4 ready ads waiting for your approval.`); }
 console.log('Database ready'); await pool.end();
