@@ -99,6 +99,12 @@ test('meta: with no Instagram identity the ads run on Facebook only, and a faile
   assert.deepEqual(JSON.parse(calls.find(c => c.url.endsWith('/adsets')).body.targeting).publisher_platforms, ['facebook']);
   assert.ok(calls.some(c => c.opts.method === 'DELETE' && /\/ID1$/.test(c.url)));
 });
+test('meta: adIdentities reports the Instagram identity each ad uses', async () => {
+  globalThis.fetch = fakeFetch([[/C9\/ads/, { data: [{ name: 'A', effective_status: 'ACTIVE', creative: { object_story_spec: { page_id: 'P', instagram_user_id: 'IG1' } } }] }],
+    [/C9\/adsets/, { data: [{ targeting: {} }] }], [/IG1\?/, { username: 'pagename' }], [/graph/, { name: 'The Page', instagram_business_account: null }]]);
+  const r = await meta.adIdentities('C9');
+  assert.equal(r.ads[0].instagram_id, 'IG1'); assert.equal(r.ads[0].instagram_username, 'pagename'); assert.equal(r.page.name, 'The Page'); assert.equal(r.placements, 'Advantage+ (all)');
+});
 test('google: oauth, entities, metrics, budget and conversion upload', async () => {
   calls.length = 0;
   globalThis.fetch = fakeFetch([[/oauth2/, { access_token: 'AT', expires_in: 3600 }], [/googleAds:search/, (u, o) => { const q = JSON.parse(o.body).query;

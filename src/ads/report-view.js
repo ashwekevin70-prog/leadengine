@@ -68,6 +68,14 @@ export function mount(app) {
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
     const off = (await q(`SELECT value FROM ad_settings WHERE key='report_view'`)).rows[0]?.value === '0';
     if (off || !keyOk(req.params.key)) return res.status(404).send('Not found');
-    const d = await gather(); req.query.json ? res.json(d) : res.type('html').send(html(d));
+    const d = await gather();
+    if (req.query.meta) { // live, read-only look at Meta: which identity the ads use, and spend per platform
+      const { adIdentities } = await import('./meta.js');
+      d.meta_identity = {};
+      for (const c of (await q(`SELECT name, ext_id FROM ad_campaigns WHERE platform='meta' AND ext_id IS NOT NULL ORDER BY id DESC LIMIT 3`)).rows)
+        d.meta_identity[c.name] = await Promise.race([adIdentities(c.ext_id), new Promise(r => setTimeout(() => r({ error: 'Meta took too long' }), 15000))]).catch(e => ({ error: String(e.message).replace(/[^\s@]+@[^\s@]+/g, '[email]') }));
+      d.placement_spend = (await q(`SELECT key, sum(spend)::float spend, sum(impressions)::int imp FROM ad_metrics WHERE dim='placement' AND day > current_date - 14 GROUP BY 1`)).rows;
+    }
+    req.query.json ? res.json(d) : res.type('html').send(html(d));
   });
 }

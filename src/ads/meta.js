@@ -115,6 +115,19 @@ export async function igIdentity() {
   if (!id) try { id = (await call('POST', `${pg}/page_backed_instagram_accounts`, {}, pt)).id || null; } catch (e) { console.error('No Instagram identity for ads:', e.message); }
   return (igId = id);
 }
+// Read-only: which Page and Instagram identity each ad of a campaign runs under, and where its delivery is allowed.
+export async function adIdentities(campaignExt) {
+  const ads = await all(`${campaignExt}/ads`, { fields: 'name,effective_status,creative{object_story_spec{page_id,instagram_user_id,instagram_actor_id},instagram_user_id,instagram_actor_id}' });
+  const pg = await call('GET', E().META_PAGE_ID, { fields: 'name,instagram_business_account{id,username}' }).catch(e => ({ error: e.message }));
+  const names = {};
+  const out = ads.map(a => { const c = a.creative || {}, o = c.object_story_spec || {};
+    return { ad: a.name, status: a.effective_status, page_id: o.page_id || null, instagram_id: o.instagram_user_id || c.instagram_user_id || o.instagram_actor_id || c.instagram_actor_id || null }; });
+  for (const id of new Set(out.map(x => x.instagram_id).filter(Boolean)))
+    names[id] = await call('GET', id, { fields: 'username' }).then(j => j.username || null).catch(() => null);
+  const set = (await all(`${campaignExt}/adsets`, { fields: 'targeting{publisher_platforms}' }).catch(() => []))[0];
+  return { page: pg.error ? { error: pg.error } : { name: pg.name, linked_instagram: pg.instagram_business_account || null },
+    placements: set?.targeting?.publisher_platforms || 'Advantage+ (all)', ads: out.map(x => ({ ...x, instagram_username: x.instagram_id ? names[x.instagram_id] : null })) };
+}
 export const _resetIg = () => { igId = undefined; };
 const fbOnly = r => ({ publisher_platforms: ['facebook'], facebook_positions: r.facebook_positions });
 export function placementSpec({ cr, feedHash, storyHash, link, cta, ig = true }) {
