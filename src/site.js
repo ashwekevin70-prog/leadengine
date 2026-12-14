@@ -304,7 +304,7 @@ export function trainingPage() {
 <section class=sec style="padding-top:40px"><div class=w><figure><div class="photo framed">${pic('training-group', 'Church workers and leaders with Kevin Ashwe after a training', { w: 1024, h: 768 })}</div><figcaption>Church workers and leaders after a training with Kevin Ashwe.</figcaption></figure></div></section>
 <section class="sec stone"><div class=w><div class="split wide"><div class=measure><h2>${esc(T.schoolTitle)}</h2>${T.school.map(p => `<p>${esc(p)}</p>`).join('')}</div>
 <div><h2>${esc(T.eventsTitle)}</h2><p>${esc(T.events)}</p><a class=go href="/contact?topic=training">${esc(T.eventsButton)}</a></div></div></div></section>
-<section class=sec id=consulting><div class=w><div class="split mid"><div><p class=kicker>Our flagship service</p><h2>${esc(T.consultingTitle)}</h2></div>
+<section class=sec id=consulting><div class=w><div class="split mid"><div><p class=kicker>Consulting</p><h2>${esc(T.consultingTitle)}</h2></div>
 <div><p class=lead>${esc(T.consultingLead)}</p><div class=acts><a class=btn href="/consulting">${esc(T.consultingButton)}</a></div></div></div></div></section>
 <section class="sec on-ink" id=academy><div class=w><h2>${esc(T.academyTitle)}</h2><p class=lead style="color:#d9dfe8">${esc(T.academy)}</p>
 <div class=tracks style="margin-top:32px">${T.tracks.map(([t, list]) => `<div><h3>${esc(t)}</h3><ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
