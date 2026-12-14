@@ -43,8 +43,8 @@ details.ctry summary u{color:#1a3a5c}
 /* A smaller, tighter form on phones (Kevin, Dec 14, 2026) */
 @media (max-width:819px){#signup{margin:0 10px;padding:16px 14px 12px}#signup h2{font-size:21px}#signup .lead{margin:0 0 12px}#signup .bonus{margin:-4px 0 12px;padding:8px 10px;font-size:13px}
 #signup label{font-size:13.5px;margin:0 0 3px}#signup input[type=text],#signup input[type=email],#signup input:not([type]){min-height:0;height:40px;padding:6px 12px;font-size:16px;line-height:1.3}
-#signup .f{margin:0 0 12px}#signup .f:has(#email){margin-bottom:4px}#signup details.ctry{margin:0 0 6px}#signup details.ctry summary{min-height:32px;padding:2px 0}#signup details[open].ctry summary{margin-bottom:4px}#signup fieldset.role{margin:0 0 12px}#signup fieldset.role legend{font-size:14.5px;margin:0 0 6px}
-#signup .chip{margin:0 0 5px}#signup .chip span{min-height:0;height:34px;font-size:14px;font-weight:500;padding:0 11px;border-radius:8px}#signup .chip input:checked+span{font-weight:700}#signup .btn{min-height:54px;padding:14px;font-size:17px}}
+#signup .f{margin:0 0 12px}#signup .f:has(#email){margin-bottom:4px}#signup details.ctry{margin:0 0 6px}#signup details.ctry summary{min-height:32px;padding:2px 0}#signup details[open].ctry summary{margin-bottom:4px}#signup fieldset.role{margin:0 0 14px}#signup fieldset.role legend{font-size:14.5px;margin:0 0 6px}
+#signup .chip{margin:0 0 5px}#signup .chip span{min-height:0;height:36px;font-size:15.5px;line-height:1.2;font-weight:500;padding:0 12px;border-radius:8px}#signup .chip input:checked+span{font-weight:700}#signup .btn{min-height:54px;padding:14px;font-size:17px}}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 section{margin-top:32px}h2{font-size:24px;margin-bottom:12px}
 .intro{margin:-4px 0 16px;color:#2a3f57;max-width:65ch}
