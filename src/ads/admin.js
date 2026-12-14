@@ -8,6 +8,7 @@ import * as brain from './brain.js';
 import { clearLandingCache } from './landing.js';
 import { cardSvg, png, STYLE_COUNT } from './image.js';
 import { checkCopy, preflightLaunch, preflightGoogle } from './rules.js';
+import { READY_ADS, PICTURES, pictureUrl } from './ready-ads.js';
 import { money, pct, num, isoFromName, trackingBlocked } from './util.js';
 import { esc } from '../util.js';
 import { remember, forget, restore } from './memory.js';
@@ -95,14 +96,16 @@ ${plan.rationale ? `<div class=card><b>Why this plan</b><br>${esc(plan.rationale
 ${!c.ext_id ? `<form method=post action=/admin/ads/campaigns/${c.id}/budgets><h3>Ad sets</h3><table class=t><tr><th>Ad set<th>Countries<th>Daily budget<th>Audience IDs (optional, from Audiences)</tr>${sets.map((a, i) => `<tr><td>${esc(a.name)}<br><small>${esc((a.interests || []).join(', '))}</small><td>${esc((a.countries || []).join(', '))}<td><input name=b${i} type=number step=0.01 min=1 value="${a.daily_budget}"><td><input name=a${i} value="${esc((a.audience_ids || []).join(','))}"></tr>`).join('')}</table><button class="b" style="margin-top:8px">Save ad sets</button></form>` : ''}
 <h3>Ads</h3>${cr.map(x => `<div class=card><div style="display:flex;gap:16px;flex-wrap:wrap"><div style="width:180px"><img src="${/^https:\/\//.test(x.image_url || '') ? esc(x.image_url) : `/admin/ads/creative/${x.id}.svg`}" style="width:180px;border-radius:8px"><br><small>${esc(x.image_brief || '')}</small><br><small><a href=/admin/ads/creative/${x.id}.png>Square PNG</a> | <a href="/admin/ads/creative/${x.id}.png?story=1">Story PNG</a></small><br>${btn(`/admin/ads/campaigns/${c.id}/creative/${x.id}/style`, 'Next look', 'gry')}</div>
 <form method=post action=/admin/ads/campaigns/${c.id}/creative/${x.id} style="flex:1;min-width:260px;padding:0;background:none"><b>${esc(x.angle || 'Ad')}</b> <span class=pill>${esc(x.status)}</span>
-<label>Headline</label><input name=headline value="${esc(x.headline)}" maxlength=60><label>Main text</label><textarea name=primary_text rows=3>${esc(x.primary_text)}</textarea><label>Short description</label><input name=description value="${esc(x.description || '')}" maxlength=60>
+<label>Headline</label><input name=headline value="${esc(x.headline)}" maxlength=60><label>Main text</label><textarea name=primary_text rows=10>${esc(x.primary_text)}</textarea><label>Short description</label><input name=description value="${esc(x.description || '')}" maxlength=60>
 <label>Button</label><select name=cta>${['DOWNLOAD', 'LEARN_MORE', 'SIGN_UP'].map(o => `<option ${o === x.cta ? 'selected' : ''}>${o}</option>`).join('')}</select><label>Your own picture (recommended: square 1080 x 1080, PNG or JPG, under 3 MB)</label><input type=file accept="image/png,image/jpeg,image/webp" onchange="upAd(this)" style="padding:6px 0"><small class=upst></small>
+<div style="font:13px Arial;margin:6px 0">Or use one of your ad pictures: ${PICTURES.map(p => `<a href="#" onclick="usePic(this,'${pictureUrl(p)}');return false">${p.replace(/^ad\d-/, '')}</a>`).join(' | ')}</div>
 <label>Picture link (filled in for you after an upload; otherwise a text card is made)</label><input name=image_url value="${esc(x.image_url || '')}">
 ${(x.policy_flags || []).map(f => `<div class="${f.level === 'block' ? 'warn' : ''}">${f.level === 'block' ? 'BLOCKS LAUNCH: ' : 'Careful: '}${esc(f.msg)}</div>`).join('')}<button class="b gry" style="margin-top:8px">Save changes</button></form></div>
 <div>${x.status !== 'live' ? btn(`/admin/ads/campaigns/${c.id}/creative/${x.id}/status`, c.ext_id ? 'Approve and add to live campaign' : 'Approve', 'grn', '<input type=hidden name=s value=approved>') + btn(`/admin/ads/campaigns/${c.id}/creative/${x.id}/status`, 'Reject', 'red', '<input type=hidden name=s value=rejected>') : '<small>Running</small>'}</div></div>`).join('')}
-<p>${btn(`/admin/ads/campaigns/${c.id}/more`, 'Write 3 more ad versions', 'gry')}${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/launch`, 'Request launch on Facebook and Instagram', 'grn') : ''}${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/delete`, 'Delete this draft', 'red') : ''}</p>
+<p>${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/ready`, 'Add my ready ads (Prayer and Moses)', 'grn') : ''}${btn(`/admin/ads/campaigns/${c.id}/more`, 'Write 3 more ad versions', 'gry')}${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/launch`, 'Request launch on Facebook and Instagram', 'grn') : ''}${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/delete`, 'Delete this draft', 'red') : ''}</p>
 <form method=post action=/admin/ads/campaigns/${c.id}/google><button class="b gry">Make the Google and YouTube launch pack</button></form>
-<script>async function upAd(i){var f=i.files[0];if(!f)return;var fm=i.closest('form'),st=fm.querySelector('.upst');if(f.size>3*1024*1024){st.textContent='Please use a picture under 3 MB.';return}st.textContent='Uploading...';
+<script>function usePic(a,u){var fm=a.closest('form');fm.querySelector('[name=image_url]').value=u;var im=fm.parentNode.querySelector('img');if(im)im.src=u;fm.querySelector('.upst').textContent='Picture chosen. Now tap "Save changes".'}
+async function upAd(i){var f=i.files[0];if(!f)return;var fm=i.closest('form'),st=fm.querySelector('.upst');if(f.size>3*1024*1024){st.textContent='Please use a picture under 3 MB.';return}st.textContent='Uploading...';
 try{var r=await fetch('/admin/blog/img',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});var j=await r.json();if(!r.ok)throw new Error(j.error||'Upload failed');
 var u=location.origin+j.url;fm.querySelector('[name=image_url]').value=u;var im=fm.parentNode.querySelector('img');if(im)im.src=u;st.textContent='Uploaded. Now tap "Save changes", then approve this ad again.'}catch(e){st.textContent=e.message}finally{i.value=''}}</script>`));
   });
@@ -112,7 +115,7 @@ var u=location.origin+j.url;fm.querySelector('[name=image_url]').value=u;var im=
     await q('UPDATE ad_campaigns SET plan=$2, daily_budget=$3, updated_at=now() WHERE id=$1', [c.id, JSON.stringify(plan), plan.adsets.reduce((s, a) => s + a.daily_budget, 0)]); back(res, `/campaigns/${c.id}`, 'Saved.');
   });
   post('/campaigns/:id/creative/:cid', async (req, res) => {
-    const b = req.body, v = { headline: String(b.headline || '').trim().slice(0, 60), primary_text: String(b.primary_text || '').trim().slice(0, 600), description: String(b.description || '').trim().slice(0, 60) };
+    const b = req.body, v = { headline: String(b.headline || '').trim().slice(0, 60), primary_text: String(b.primary_text || '').trim().slice(0, 3000), description: String(b.description || '').trim().slice(0, 60) };
     const img = String(b.image_url || '').trim(); const flags = checkCopy(v).flags;
     await q(`UPDATE ad_creatives SET headline=$3, primary_text=$4, description=$5, cta=$6, image_url=$7, policy_flags=$8, status=CASE WHEN status IN ('approved','rejected') THEN 'draft' ELSE status END WHERE id=$1 AND campaign_id=$2 AND status<>'live'`,
       [req.params.cid, req.params.id, v.headline, v.primary_text, v.description, ['DOWNLOAD', 'LEARN_MORE', 'SIGN_UP'].includes(b.cta) ? b.cta : 'DOWNLOAD', /^https:\/\//.test(img) ? img : null, JSON.stringify(flags)]);
@@ -125,6 +128,15 @@ var u=location.origin+j.url;fm.querySelector('[name=image_url]').value=u;var im=
     await q('UPDATE ad_creatives SET status=$2, policy_flags=$3 WHERE id=$1', [x.id, to, JSON.stringify(checkCopy(x).flags)]);
     if (to === 'approved' && c.ext_id) { const id = await engine.requestAction({ platform: 'meta', kind: 'add_creatives', target_kind: 'campaign', target_ext: String(c.id), target_name: c.name, params: { creative_ids: [x.id] }, reason: 'You approved a new ad for a live campaign.' }, 'approved'); await engine.executeAction(id); const { rows: [a] } = await q('SELECT status,result FROM ad_actions WHERE id=$1', [id]); return back(res, `/campaigns/${c.id}`, `${a.status === 'dry_run' ? 'Simulated (dry run)' : a.status}: ${a.result}`); }
     back(res, `/campaigns/${c.id}`, to === 'approved' ? 'Approved.' : 'Rejected.');
+  });
+  post('/campaigns/:id/ready', async (req, res) => {
+    const { c, cr } = await load(req.params.id); if (!c || c.ext_id) return back(res, '/campaigns', 'Ready ads can be added to a draft campaign only.');
+    let n = 0;
+    for (const x of READY_ADS) {
+      if (cr.some(k => k.headline === x.headline && k.status !== 'rejected')) continue;
+      await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_url,image_brief,policy_flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [c.id, x.angle, x.headline, x.primary_text, x.description, x.cta, pictureUrl(x.picture), 'Your own picture', JSON.stringify(checkCopy(x).flags)]); n++;
+    }
+    back(res, `/campaigns/${c.id}`, n ? `${n} ready ad(s) added as drafts. Check them, then approve.` : 'Your ready ads are already in this campaign.');
   });
   post('/campaigns/:id/more', async (req, res) => {
     const { c } = await load(req.params.id), S = await settings(); const list = await brain.writeCreatives({ campaign: c, n: 3, history: await engine.historyText(S) });
