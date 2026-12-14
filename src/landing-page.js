@@ -150,8 +150,8 @@ ${v.eu ? '' : `<p class=small>${esc(C.note(v.brand))}</p>`}
 <span class=eyebrow>${esc(C.eyebrow)}</span><h1>${esc(lp.headline)}</h1><p class=sub>${esc(lp.subhead)}</p>
 <div class=offer>${cover(C.coverAlt)}<div class=pains>${C.bulletsTitle ? `<p class=pt>${esc(C.bulletsTitle)}</p>` : ''}<ul>${C.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div></div>
 </div>${form}</div>
-${C.inside ? `<section class=narrow><h2>${esc(C.insideTitle)}</h2><p class=intro>${esc(C.insideIntro)}</p><ul class=inside>${C.inside.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ul></section>` : ''}
 <section class=narrow><h2>${esc(C.quotesTitle)}</h2><div class=quotes>${C.quotes.map(q => `<blockquote><p>"${esc(q.text)}"</p><footer>${esc(q.who)}, ${esc(q.where)}</footer></blockquote>`).join('')}</div></section>
+${C.inside ? `<section class=narrow><h2>${esc(C.insideTitle)}</h2><p class=intro>${esc(C.insideIntro)}</p><ul class=inside>${C.inside.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ul></section>` : ''}
 <section class=narrow><h2>${esc(C.aboutTitle)}</h2><div class=about><picture><source srcset="/static/kevin.webp?v=1" type="image/webp"><img src="/static/kevin.jpg?v=1" width=240 height=240 alt="Kevin Ashwe" loading=lazy></picture><p>${esc(C.about)}</p></div></section>
 ${C.faq ? `<section class="narrow faq"><h2>${esc(C.faqTitle)}</h2>${C.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>` : ''}
 <section class="narrow close"><p>${esc(C.closing)}</p><a class="btn alt" href=#signup onclick="var e=document.getElementById('name');if(e){setTimeout(function(){e.focus()},300)}">${esc(lp.button)}</a></section>
