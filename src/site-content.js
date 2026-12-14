@@ -211,7 +211,7 @@ export const SITE_CONTENT = {
     ],
     processTitle: 'How the consulting process works',
     process: [
-      ['Request an assessment', 'Fill the form below. We call you to understand your Church and agree on the next step.'],
+      ['Request an assessment', 'Complete the Church Structure Assessment. We study your answers, then call you to agree on the next step.'],
       ['Assessment', 'We study your structure, workforce and systems through conversations, questionnaires and a visit, in person or online.'],
       ['Report and plan', 'You receive a written report of what we found and a step-by-step plan.'],
       ['Build', 'We develop the structure, policies, SOPs and job descriptions with your leaders.'],
@@ -236,9 +236,14 @@ export const SITE_CONTENT = {
       'We serve Churches across Nigeria and beyond, in person and online.',
     ],
     formTitle: 'Request a Church Structure Assessment',
-    formLead: 'Tell us a little about your Church. We will contact you within two working days to arrange your assessment.',
-    sizes: ['Under 100 members', '100 to 300 members', '300 to 1,000 members', 'Over 1,000 members'],
-    thanks: 'Thank you. Your request has reached us. We will contact you within two working days to arrange your Church Structure Assessment.',
+    formLead: 'Start with our Church Structure Assessment. In about 10 to 12 minutes it gives us a clear picture of your Church: its leadership, structure, workers, systems and growth. We study it before we speak with you, so the first conversation is useful.',
+    assessPageTitle: 'Church Structure Assessment | Kevin Ashwe Ministries',
+    assessDescription: 'Tell us about your Church: leadership, structure, workers and leaders, systems, growth and your challenges. We study your answers before we call you.',
+    assessTitle: 'Church Structure Assessment',
+    assessLead: 'Tell us about your Church so we can understand it before we speak. Please answer as things are today, not as you would like them to be.',
+    assessFacts: ['About 10 to 12 minutes, in 9 short sections', 'Most questions are a single tap', 'Your answers are kept on this device as you go, so you can stop and come back'],
+    assessPrivacy: 'Only Kevin Ashwe and his team read your answers. We use them to prepare for your assessment and never share them.',
+    assessThanks: 'Your assessment has reached us. We will study your answers and contact you within two working days to arrange a call.',
   },
 
   contact: {

@@ -135,3 +135,11 @@ ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '
 UPDATE blog_posts SET category='church-structure-and-systems' WHERE category='' AND title ILIKE 'Can Your Church Run for Two Weeks Without You%';
 UPDATE blog_posts SET category='pastoral-leadership' WHERE category='' AND title ILIKE 'Stop Approving Tissue Paper%';
 UPDATE blog_posts SET category='church-workforce' WHERE category='' AND title ILIKE 'When the Same Few People Do Everything%';
+
+-- Church Structure Assessments from kevinashwe.com/consulting/assessment: the full answers, scores by area and warning signs.
+CREATE TABLE IF NOT EXISTS assessments(
+ id SERIAL PRIMARY KEY, created_at TIMESTAMPTZ DEFAULT now(), status TEXT NOT NULL DEFAULT 'new',
+ name TEXT, email TEXT, phone TEXT, church TEXT, place TEXT,
+ answers JSONB NOT NULL DEFAULT '{}', scores JSONB NOT NULL DEFAULT '{}', flags JSONB NOT NULL DEFAULT '[]',
+ notes TEXT NOT NULL DEFAULT '', ip TEXT, updated_at TIMESTAMPTZ DEFAULT now());
+CREATE INDEX IF NOT EXISTS assessments_created ON assessments(created_at DESC);

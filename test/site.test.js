@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 process.env.STORE_URL = 'https://kevinashwe.com';
-const { checkContact, checkAssessment, consultingPage, homePage, aboutPage, churchPage, trainingPage, contactPage, mainHost } = await import('../src/site.js');
+const { checkContact, assessmentPage, consultingPage, homePage, aboutPage, churchPage, trainingPage, contactPage, mainHost } = await import('../src/site.js');
 const { SITE_CONTENT } = await import('../src/site-content.js');
 
 test('the main address comes from STORE_URL', () => assert.equal(mainHost(), 'kevinashwe.com'));
@@ -24,17 +24,15 @@ test('pages: no dashes, no pen name, Church capitalised, escaped values', () => 
   for (const p of ['/about', '/church', '/training', '/consulting', '/contact', 'https://kevinashwe.selar.com', 'https://kevinashwe.selar.com/016120o510']) assert.ok(homePage().includes(`href="${p}"`));
 });
 
-test('assessment request: checks and page', () => {
-  const ok = { name: 'Ade', email: 'a@b.co', phone: '+234 803 000 0000', church: 'Grace Chapel', message: 'Our departments need structure', size: '100 to 300 members' };
-  assert.equal(checkAssessment(ok).error, undefined);
-  assert.equal(checkAssessment(ok).values.size, '100 to 300 members');
-  assert.equal(checkAssessment({ ...ok, size: 'huge' }).values.size, 'Under 100 members');
-  assert.match(checkAssessment({ ...ok, phone: '12' }).error, /phone/);
-  assert.match(checkAssessment({ ...ok, church: '' }).error, /Church/);
-  assert.match(checkAssessment({ ...ok, message: '' }).error, /help/);
-  assert.equal(checkAssessment({ ...ok, website: 'x' }).spam, true);
+test('assessment: consulting page links to it; the form page, errors and thanks', () => {
   const page = consultingPage();
-  assert.ok(page.includes('Request a Church Structure Assessment') && page.includes('id=request') && page.includes('action="/consulting#request"'));
-  assert.ok(consultingPage({ sent: true }).includes('role=status'));
+  assert.ok(page.includes('Request a Church Structure Assessment') && page.includes('id=request') && page.includes('href="/consulting/assessment"'));
   assert.ok(!/[–—]/.test(page));
+  const form = assessmentPage();
+  assert.ok(form.includes('action="/consulting/assessment"') && form.includes('name=pipeline') && form.includes('name=leader_curr') && form.includes('Send the assessment'));
+  assert.equal((form.match(/<fieldset class=step>/g) || []).length, 9);
+  assert.ok(!/[–—]/.test(form) && !/ church\b/.test(form.replace(/local Church/g, '')));
+  const err = assessmentPage({ answers: { church: '<b>x</b>', pipeline: 'none' }, error: 'Please answer: X.', section: 'workforce', field: 'pipeline' });
+  assert.ok(err.includes('data-start=3') && err.includes('&lt;b&gt;x&lt;/b&gt;') && /value="none" checked/.test(err) && err.includes('role=alert'));
+  assert.ok(assessmentPage({ sent: true }).includes('role=status') && assessmentPage({ sent: true }).includes("removeItem('cs-assessment-v1')"));
 });

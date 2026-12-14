@@ -5,12 +5,13 @@
 import express from 'express';
 import { esc } from './util.js';
 import { SITE_CONTENT as C } from './site-content.js';
+import { SECTIONS, checkAnswers, scoreAnswers, flagsFor, profileText } from './assessment-logic.js';
 
 const E = process.env;
 export const MAIN = () => String(E.STORE_URL || '').replace(/\/+$/, '');
 export const mainHost = () => { try { return new URL(MAIN()).host; } catch { return ''; } };
-const PAGES = ['/', '/about', '/church', '/training', '/academy', '/consulting', '/contact'];
-export const SITE_PAGES = ['/about', '/church', '/training', '/academy', '/consulting', '/contact']; // for the sitemap (src/blog.js)
+const PAGES = ['/', '/about', '/church', '/training', '/academy', '/consulting', '/consulting/assessment', '/contact'];
+export const SITE_PAGES = ['/about', '/church', '/training', '/academy', '/consulting', '/consulting/assessment', '/contact']; // for the sitemap (src/blog.js)
 // Paths that belong on the main address (the store and what it needs).
 const KEEP = /^\/(blog(\/|$)|llms\.txt$|[a-f0-9]{32}\.txt$|store(\/|$)|store-assets\/|thank-?you\/?$|static\/|media\/covers\/|site\/|robots\.txt$|sitemap\.xml$|favicon\.ico$|health$|webhook\/)/;
 
@@ -187,6 +188,7 @@ input,select,textarea{width:100%;padding:13px 14px;border:1px solid #b9c2cd;bord
 input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:2px solid var(--gold-lt);outline-offset:1px}
 textarea{min-height:150px;resize:vertical}
 form.contact .btn{margin-top:18px;width:100%}
+.cs{max-width:720px}.cs [hidden]{display:none!important}.cs fieldset{border:0;padding:0;margin:0;min-width:0}.cs-facts{margin-top:22px}.cs .prog{display:grid;gap:8px;font:600 14px var(--sans);color:var(--muted);margin-bottom:22px;scroll-margin-top:90px}.cs .bar{height:4px;background:var(--line)}.cs .bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .25s}.cs:not(.js) .prog .bar{display:none}.cs:not(.js) .step{margin-bottom:48px}.cs .step>legend{font:500 clamp(26px,5vw,32px)/1.2 var(--serif);color:var(--ink);padding:0;outline:0}.cs .intro{color:var(--muted);margin:6px 0 0}.cs .q{margin-top:24px;display:grid}.cs .q>legend{font:600 15.5px/1.4 var(--sans);color:var(--ink);padding:0}.cs label small,.cs legend small{font-weight:400;color:var(--muted)}.cs .opts{display:grid;gap:8px;margin-top:10px}.cs .opt{display:flex;gap:12px;align-items:center;border:1px solid #b9c2cd;border-radius:4px;padding:12px 14px;margin:0;font:400 16px/1.35 var(--sans);color:var(--text);background:#fff;cursor:pointer}.cs .opt input{width:20px;height:20px;margin:0;flex:0 0 20px;accent-color:var(--ink)}.cs .opt:has(input:checked){border-color:var(--ink);background:#f3f5f8;box-shadow:inset 3px 0 0 var(--gold)}.cs .opt:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:1px}.cs .opts.scale{grid-template-columns:repeat(5,1fr)}.cs .scale .opt{flex-direction:column;gap:6px;padding:10px 0;font-weight:600}.cs .ends{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;color:var(--muted);margin:6px 0 0}.cs .opts.multi{grid-template-columns:1fr 1fr}.cs [aria-invalid=true]{border-color:#8a1f12}.cs .navs{display:flex;gap:12px;margin-top:32px}.cs .navs .btn{flex:1}.cs .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--ink)}.cs .btn.ghost:hover{background:var(--stone)}.cs .small{font-size:14px;color:var(--muted);margin-top:16px}@media (max-width:420px){.cs .opts.multi{grid-template-columns:1fr}}
 .hp{position:absolute;left:-9999px}
 .err{background:#fbeceb;color:#8a1f12;border-left:3px solid #8a1f12;padding:12px 14px;font-size:15px;margin-bottom:6px}
 .ok{border-left:3px solid var(--gold);padding:8px 0 8px 20px;font:italic 400 22px/1.45 var(--serif);color:var(--ink)}
@@ -328,45 +330,22 @@ export function academyPage() {
 <section class=sec><div class=w><div class="split mid"><div><h2>Ready to begin?</h2><p class=lead>Apply online, choose your intake and start studying on the first day of your intake.</p></div>
 <div><div class=acts><a class=btn href="${url('/')}">${esc(A.cta)}</a><a class="btn ghost" href="${url('/#verify')}">Verify a certificate</a></div></div></div></div></section>` });
 }
-export function consultingPage({ values = {}, error = '', sent = false } = {}) {
-  const K = C.consulting, v = k => esc(values[k] || '');
-  const formHtml = sent ? `<p class=ok role=status>${esc(K.thanks)}</p>` : `<form class=contact method=post action="/consulting#request" novalidate>
-${error ? `<div class=err role=alert>${esc(error)}</div>` : ''}
-<label for=name>Your name</label><input id=name name=name autocomplete=name required value="${v('name')}">
-<label for=email>Email</label><input id=email name=email type=email autocomplete=email inputmode=email required value="${v('email')}">
-<label for=phone>Phone or WhatsApp</label><input id=phone name=phone type=tel autocomplete=tel required value="${v('phone')}">
-<label for=church>Name of your Church</label><input id=church name=church required value="${v('church')}">
-<label for=place>City and country</label><input id=place name=place autocomplete=address-level2 value="${v('place')}">
-<label for=size>Size of your Church</label><select id=size name=size>${K.sizes.map(t => `<option${values.size === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-<label for=message>What would you like help with?</label><textarea id=message name=message required>${v('message')}</textarea>
-<div class=hp aria-hidden=true><label for=website>Leave this empty</label><input id=website name=website tabindex=-1 autocomplete=off></div>
-<button class=btn type=submit>${esc(K.cta)}</button></form>`;
+export function consultingPage() {
+  const K = C.consulting;
   return layout({ path: '/consulting', title: K.title, description: K.description, image: 'training-group', body: `
 <section class=head><div class=w><p class=kicker>${esc(K.kicker)}</p><h1>${esc(K.h1)}</h1><p class=lead>${esc(K.lead)}</p>
-<div class=acts><a class=btn href="#request">${esc(K.cta)}</a></div></div></section>
+<div class=acts><a class=btn href="/consulting/assessment">${esc(K.cta)}</a></div></div></section>
 <section class="sec stone" style="margin-top:48px"><div class=w><div class=split><div><h2>${esc(K.problemsTitle)}</h2><hr class=rule><ul class=diamonds>${K.problems.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
 <div><h2>${esc(K.forTitle)}</h2><hr class=rule><ul class=diamonds>${K.forList.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div></div></section>
 <section class=sec><div class=w><h2>${esc(K.servicesTitle)}</h2><hr class=rule><div class=ledger>${K.services.map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></div></section>
 <section class="sec on-ink"><div class=w><h2>${esc(K.processTitle)}</h2><hr class=rule><div class="ledger steps">${K.process.map(([t, d]) => `<div style="border-color:rgba(255,255,255,.16)"><h3>${esc(t)}</h3><p style="color:#c3ccd8">${esc(d)}</p></div>`).join('')}</div></div></section>
 <section class=sec><div class=w><div class=split><div><h2>${esc(K.receiveTitle)}</h2><hr class=rule><ul class=diamonds>${K.receive.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
 <div><h2>${esc(K.implTitle)}</h2><hr class=rule>${K.impl.map(p => `<p>${esc(p)}</p>`).join('')}</div></div></div></section>
-<section class="sec stone" id=request><div class=w><div class="split wide"><div><h2>${esc(K.formTitle)}</h2><p class=lead>${esc(K.formLead)}</p>${formHtml}</div>
+<section class="sec stone" id=request><div class=w><div class="split wide"><div><h2>${esc(K.formTitle)}</h2><p class=lead>${esc(K.formLead)}</p><div class=acts><a class=btn href="/consulting/assessment">Start the assessment</a></div></div>
 <div><h2>Prefer to talk first?</h2><ul class=facts>
 <li><b>Phone</b><span>${C.phones.map(p => `<a href="tel:${tel(p)}">${esc(p)}</a>`).join('<br>')}</span></li>
 <li><b>WhatsApp</b><a href="https://wa.me/${C.whatsapp}">Message us on WhatsApp</a></li>
 <li><b>Email</b><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li></ul></div></div></div></section>` });
-}
-export function checkAssessment(b = {}) {
-  const t = (k, n) => String(b[k] || '').trim().slice(0, n);
-  const values = { name: t('name', 120), email: t('email', 200).toLowerCase(), phone: t('phone', 40), church: t('church', 160), place: t('place', 120),
-    size: C.consulting.sizes.includes(b.size) ? b.size : C.consulting.sizes[0], message: t('message', 5000) };
-  if (String(b.website || '').trim()) return { values, spam: true };
-  if (!values.name) return { values, error: 'Please tell us your name.' };
-  if (!EMAIL_RE.test(values.email)) return { values, error: 'Please check your email address. We need it to reply to you.' };
-  if (values.phone.replace(/\D/g, '').length < 7) return { values, error: 'Please add a phone or WhatsApp number, so we can call you about the assessment.' };
-  if (!values.church) return { values, error: 'Please tell us the name of your Church.' };
-  if (values.message.length < 5) return { values, error: 'Please tell us briefly what you would like help with.' };
-  return { values };
 }
 export function contactPage({ values = {}, error = '', sent = false } = {}) {
   const K = C.contact, v = k => esc(values[k] || '');
@@ -392,6 +371,53 @@ ${error ? `<div class=err role=alert>${esc(error)}</div>` : ''}
 
 // ---------- the contact form ----------
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// The Church Structure Assessment: one form, shown one section at a time when JavaScript runs (all at once when it does not).
+// Answers are kept on the device as the pastor goes, so a dropped connection loses nothing.
+const ASSESS_JS = `(function(){var f=document.getElementById('cs');if(!f)return;var K='cs-assessment-v1',steps=[].slice.call(f.querySelectorAll('fieldset.step')),i=+f.dataset.start||0,bar=document.getElementById('csbar'),cnt=document.getElementById('cscount'),back=f.querySelector('.back'),next=f.querySelector('.next'),send=f.querySelector('.send');
+f.classList.add('js');
+function save(){try{var o={};new FormData(f).forEach(function(v,k){if(k==='website')return;(o[k]=o[k]||[]).push(v)});o._i=i;localStorage.setItem(K,JSON.stringify(o))}catch(e){}}
+function load(){try{var o=JSON.parse(localStorage.getItem(K)||'null');if(!o)return;[].forEach.call(f.elements,function(el){var v=o[el.name];if(!v||el.name==='website')return;if(el.type==='radio'||el.type==='checkbox')el.checked=v.indexOf(el.value)>-1;else el.value=v[0]});if(o._i)i=+o._i}catch(e){}}
+function show(n,focus){i=Math.max(0,Math.min(steps.length-1,n));steps.forEach(function(s,j){s.hidden=j!==i});bar.style.width=Math.round((i+1)/steps.length*100)+'%';cnt.textContent='Section '+(i+1)+' of '+steps.length;back.hidden=i===0;next.hidden=i===steps.length-1;send.hidden=i!==steps.length-1;if(focus){var t=document.getElementById('cstop');t.scrollIntoView({behavior:'smooth'});steps[i].querySelector('legend').focus({preventScroll:true})}}
+function ok(){var els=steps[i].querySelectorAll('input,textarea,select');for(var j=0;j<els.length;j++){if(!els[j].checkValidity()){els[j].reportValidity();return false}}return true}
+if(f.dataset.restore==='1')load();
+next.addEventListener('click',function(){if(ok()){show(i+1,true);save()}});
+back.addEventListener('click',function(){show(i-1,true);save()});
+f.addEventListener('input',save);f.addEventListener('change',save);
+f.addEventListener('submit',function(e){if(!ok()){e.preventDefault();return}send.disabled=true;send.textContent='Sending...'});
+show(i,false)})();`;
+
+const qHtml = (q, a) => {
+  const v = a[q.k], id = 'q_' + q.k, req = q.req ? ' required' : '', hint = q.hint ? ` <small>${esc(q.hint)}</small>` : '';
+  if (q.t === 'radio' || q.t === 'scale' || q.t === 'check') {
+    const type = q.t === 'check' ? 'checkbox' : 'radio', cls = q.t === 'scale' ? 'opts scale' : q.t === 'check' ? 'opts multi' : 'opts';
+    const opts = q.o.map(x => { const on = Array.isArray(v) ? v.includes(x.v) : v === x.v; return `<label class=opt><input type=${type} name=${q.k} value="${esc(x.v)}"${on ? ' checked' : ''}${type === 'radio' ? req : ''}><span>${esc(q.t === 'scale' ? x.v : x.label)}</span></label>`; }).join('');
+    const ends = q.t === 'scale' ? `<p class=ends><span>1 = ${esc(q.o[0].label.split(', ')[1])}</span><span>5 = ${esc(q.o[4].label.split(', ')[1])}</span></p>` : '';
+    return `<fieldset class=q id=${id}><legend>${esc(q.l)}${hint}</legend><div class="${cls}">${opts}</div>${ends}</fieldset>`;
+  }
+  const attrs = `id=${id} name=${q.k}${req}${q.ac ? ` autocomplete=${q.ac}` : ''}`;
+  const input = q.t === 'textarea' ? `<textarea ${attrs} maxlength=3000>${esc(v || '')}</textarea>`
+    : `<input ${attrs} type=${q.t === 'number' ? 'text' : q.t}${q.t === 'number' ? ' inputmode=numeric pattern="[0-9]*" maxlength=6' : ''}${q.t === 'email' ? ' inputmode=email' : ''} value="${esc(v || '')}">`;
+  return `<div class=q><label for=${id}>${esc(q.l)}${hint}</label>${input}</div>`;
+};
+
+export function assessmentPage({ answers = {}, error = '', section = '', field = '', sent = false } = {}) {
+  const K = C.consulting, start = Math.max(0, SECTIONS.findIndex(s => s.id === section));
+  const body = sent ? `<section class=head><div class=w><p class=kicker>Consulting</p><h1>Thank you</h1>
+<p class=ok role=status>${esc(K.assessThanks)}</p>
+<div class=acts><a class=btn href="https://wa.me/${C.whatsapp}">Message us on WhatsApp</a><a class=link href="/consulting">Back to consulting</a></div></div></section>
+<script>try{localStorage.removeItem('cs-assessment-v1')}catch(e){}</script>`
+    : `<section class=head><div class=w><p class=kicker>Consulting</p><h1>${esc(K.assessTitle)}</h1><p class=lead>${esc(K.assessLead)}</p>
+<ul class="facts cs-facts">${K.assessFacts.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></section>
+<section class=sec style="padding-top:24px"><div class=w><form class=cs id=cs method=post action="/consulting/assessment" novalidate data-start=${start} data-restore=${error ? 0 : 1}>
+<div class=prog id=cstop><span id=cscount>${SECTIONS.length} sections</span><div class=bar><i id=csbar></i></div></div>
+${error ? `<div class=err role=alert>${esc(error)}</div>` : ''}
+${SECTIONS.map(s => `<fieldset class=step><legend tabindex=-1>${esc(s.title)}</legend>${s.intro ? `<p class=intro>${esc(s.intro)}</p>` : ''}${s.qs.map(q => qHtml(q, answers)).join('\n')}</fieldset>`).join('\n')}
+<div class=hp aria-hidden=true><label for=website>Leave this empty</label><input id=website name=website tabindex=-1 autocomplete=off></div>
+<div class=navs><button type=button class="btn ghost back" hidden>Back</button><button type=button class="btn next" hidden>Next</button><button type=submit class="btn send">Send the assessment</button></div>
+<p class=small>${esc(K.assessPrivacy)}</p>
+</form></div></section><script>${ASSESS_JS}</script>${field ? `<script>document.addEventListener('DOMContentLoaded',function(){var el=document.querySelector('[name=${field}]');if(el){el.setAttribute('aria-invalid','true')}})</script>` : ''}`;
+  return layout({ path: '/consulting/assessment', title: K.assessPageTitle, description: K.assessDescription, image: 'training-group', body });
+}
 export function checkContact(b = {}) {
   const t = (k, n) => String(b[k] || '').trim().slice(0, n);
   const values = { name: t('name', 120), email: t('email', 200).toLowerCase(), phone: t('phone', 40), topic: C.contact.topics.some(([k]) => k === b.topic) ? b.topic : 'other', message: t('message', 5000) };
@@ -421,18 +447,22 @@ export function makeSite({ q, emailAdmin, limited, clientIp }) {
   r.get('/training', only((req, res) => send(res, trainingPage())));
   r.get('/academy', only((req, res) => send(res, academyPage())));
   r.get('/consulting', only((req, res) => send(res, consultingPage())));
-  r.post('/consulting', only(form), only(async (req, res, next) => {
+  r.post('/consulting', only((req, res) => res.redirect(303, '/consulting/assessment'))); // the old short form
+  r.get('/consulting/assessment', only((req, res) => send(res, assessmentPage())));
+  const bigForm = express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 300 });
+  r.post('/consulting/assessment', only(bigForm), only(async (req, res, next) => {
     try {
-      const { values, error, spam } = checkAssessment(req.body), ip = clientIp(req);
       const nostore = (h, st = 200) => res.status(st).set('Cache-Control', 'no-store').type('html').send(h);
-      if (spam) return nostore(consultingPage({ sent: true }));
-      if (error) return nostore(consultingPage({ values, error }), 400);
-      if (limited(ip, values.email)) return nostore(consultingPage({ values, error: 'Too many requests in a short time. Please wait a little, or send us a WhatsApp message.' }), 429);
-      const message = `Church: ${values.church}\nCity and country: ${values.place || '-'}\nSize: ${values.size}\n\n${values.message}`;
-      await q('INSERT INTO site_messages(name,email,phone,topic,message,ip) VALUES($1,$2,$3,$4,$5,$6)', [values.name, values.email, values.phone, 'assessment', message, ip]);
-      const text = `New Church Structure Assessment request from kevinashwe.com\n\nName: ${values.name}\nEmail: ${values.email}\nPhone: ${values.phone}\n${message}\n\nReply to this email to answer ${values.name}.`;
-      emailAdmin(`Assessment request: ${values.church} (${values.name})`, `<pre style="font:15px/1.5 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>`, text, undefined, values.email).catch(e => console.error('Assessment email failed', e.message));
-      nostore(consultingPage({ sent: true }));
+      const { answers, error, section, field, spam } = checkAnswers(req.body), ip = clientIp(req);
+      if (spam) return nostore(assessmentPage({ sent: true }));
+      if (error) return nostore(assessmentPage({ answers, error, section, field }), 400);
+      if (limited(ip, answers.email)) return nostore(assessmentPage({ answers, error: 'Too many requests in a short time. Please wait a little, or send us a WhatsApp message.', section: 'readiness' }), 429);
+      const scores = scoreAnswers(answers), flags = flagsFor(answers);
+      const { rows: [row] } = await q(`INSERT INTO assessments(name,email,phone,church,place,answers,scores,flags,ip) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+        [answers.name, answers.email, answers.phone, answers.church, answers.place, JSON.stringify(answers), JSON.stringify(scores), JSON.stringify(flags), ip]);
+      const text = `New Church Structure Assessment from kevinashwe.com\n\n${profileText(answers, scores, flags)}\n\nSee it in admin: ${freeBook()}/admin/assessments/${row.id}\nReply to this email to answer ${answers.name}.`;
+      emailAdmin(`Assessment: ${answers.church}, ${answers.place} (${scores.overall ?? '-'}/100)`, `<pre style="font:15px/1.5 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>`, text, undefined, answers.email).catch(e => console.error('Assessment email failed', e.message));
+      nostore(assessmentPage({ sent: true }));
     } catch (e) { next(e); }
   }));
   r.get('/contact', only((req, res) => send(res, contactPage({ values: { topic: String(req.query.topic || '') } }))));

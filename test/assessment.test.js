@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SECTIONS, QUESTIONS, AREAS, checkAnswers, scoreAnswers, flagsFor, profileText } from '../src/assessment-logic.js';
+
+// A complete, healthy set of answers: the first choice that scores 2 (or the first choice) for every question.
+const full = () => {
+  const b = { name: 'Ade Bello', email: 'Ade@Grace.org', phone: '+234 803 000 0000', church: 'Grace Chapel', place: 'Jos, Nigeria', challenge1: 'Leaders do not last', success: 'Every department runs without me' };
+  for (const q of QUESTIONS) if (q.o && !(q.k in b)) b[q.k] = q.t === 'check' ? [q.o[0].v] : (q.o.find(x => x.pts === 2) || q.o[0]).v;
+  return b;
+};
+
+test('9 sections; every question has a unique key; words follow the house style', () => {
+  assert.equal(SECTIONS.length, 9);
+  assert.equal(new Set(QUESTIONS.map(q => q.k)).size, QUESTIONS.length);
+  const words = JSON.stringify(SECTIONS);
+  assert.ok(!/[–—→·]/.test(words), 'no dashes, arrows or middle dots');
+  assert.ok(!/ church\b/.test(words), 'Church has a capital C');
+  for (const k of ['train_freq', 'worker_curr', 'leader_select', 'leader_train', 'leader_curr', 'pipeline']) assert.ok(QUESTIONS.some(q => q.k === k && q.section === 'workforce'), k);
+});
+test('check: required answers, email, phone, only allowed choices, bot field', () => {
+  const ok = checkAnswers(full());
+  assert.equal(ok.error, undefined); assert.equal(ok.answers.email, 'ade@grace.org');
+  const miss = checkAnswers({ ...full(), pipeline: '' });
+  assert.equal(miss.section, 'workforce'); assert.equal(miss.field, 'pipeline'); assert.match(miss.error, /leadership pipeline/);
+  assert.equal(checkAnswers({ ...full(), pipeline: 'hacked' }).field, 'pipeline');
+  assert.equal(checkAnswers({ ...full(), email: 'nope' }).field, 'email');
+  assert.equal(checkAnswers({ ...full(), phone: '12' }).field, 'phone');
+  assert.deepEqual(checkAnswers({ ...full(), departments: ['Youth', 'Bad', 'Choir or music'] }).answers.departments, ['Youth', 'Choir or music']);
+  assert.equal(checkAnswers({ ...full(), founded: '20x2' }).answers.founded, '');
+  assert.equal(checkAnswers({ ...full(), website: 'spam' }).spam, true);
+  assert.equal(checkAnswers({ ...full(), tried: 'x'.repeat(9000) }).answers.tried.length, 3000);
+});
+test('scores: healthy answers score 100 everywhere and show no warning signs', () => {
+  const a = checkAnswers(full()).answers, s = scoreAnswers(a);
+  for (const [k] of AREAS) assert.equal(s.areas[k], 100, k);
+  assert.equal(s.overall, 100); assert.deepEqual(flagsFor(a), []);
+});
+test('scores and warning signs for a pastor-dependent Church', () => {
+  const a = checkAnswers({ ...full(), decisions: 'pastor', spending: 'pastor', two_weeks: 'stops', pipeline: 'none', train_freq: 'never', worker_curr: 'none', leader_curr: 'no', few_people: '5', hours: '60+' }).answers;
+  const s = scoreAnswers(a), f = flagsFor(a);
+  assert.ok(s.areas.workforce < 50 && s.areas.load < 50 && s.areas.structure === 100);
+  assert.equal(f[0], 'The Church stops in many areas when the pastor is away.');
+  assert.ok(f.includes('No leadership pipeline from member to worker to leader.') && f.includes('Workers are not trained.') && f.includes('The same few people do most of the work.'));
+  const text = profileText(a, s, f);
+  assert.match(text, /Grace Chapel, Jos, Nigeria/); assert.match(text, /Workers and leaders: 44 \(needs work\)/); assert.match(text, /The pastor's load: 33 \(weak\)/); assert.match(text, /1\. Leaders do not last/);
+  assert.match(text, /How often do you train your workers\?: We do not train them/);
+});
+test('"another way" of choosing leaders is not scored, so it does not count against the Church', () => {
+  const a = checkAnswers({ ...full(), leader_select: 'other' }).answers;
+  assert.equal(scoreAnswers(a).areas.workforce, 100);
+});
