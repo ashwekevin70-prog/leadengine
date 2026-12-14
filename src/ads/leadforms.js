@@ -10,7 +10,8 @@ import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import { q } from '../db.js';
 import * as meta from './meta.js';
-import { TYPOS, DISPOSABLE, tidyName } from '../util.js';
+import { TYPOS, DISPOSABLE, tidyName, firstName } from '../util.js';
+import { readRole, audienceOf } from '../roles.js';
 import { isoFromName, nameFromIso, trackingBlocked } from './util.js';
 import { confirmSubject, confirmHtml, queueAlready } from '../mail.js';
 import { getSettings, setSetting } from './settings.js';
@@ -63,6 +64,10 @@ export function cleanEmail(raw) {
   if (DISPOSABLE.has(email.split('@')[1])) return { ok: false, reason: 'throwaway email address' };
   return { ok: true, email, fixed: !!TYPOS[dom] };
 }
+// The "Which best describes you?" answer, if the form has that question (any question whose answer reads like a role).
+const roleOf = lead => { for (const f of lead.field_data || []) { const k = String(f.name || '').toLowerCase();
+  if (['email', 'work_email', 'full_name', 'first_name', 'last_name', 'country', 'phone_number', 'city'].includes(k)) continue;
+  const r = readRole(f.values?.[0]); if (r) return r; } return null; };
 export function parseLead(lead) {
   const e = cleanEmail(field(lead, 'email', 'work_email'));
   if (!e.ok) return { ok: false, reason: e.reason };
@@ -72,7 +77,7 @@ export function parseLead(lead) {
   if (box && !(box.is_checked === true || box.is_checked === '1' || box.is_checked === 1)) return { ok: false, reason: 'consent box not ticked' };
   return { ok: true, email: e.email, fixed: e.fixed, name: name || '', country: country || 'Unknown', consented: !!box, organic: !!lead.is_organic,
     form_id: lead.form_id ? String(lead.form_id) : null, ad_id: lead.ad_id ? String(lead.ad_id) : null, adset_id: lead.adset_id ? String(lead.adset_id) : null,
-    campaign_id: lead.campaign_id ? String(lead.campaign_id) : null, created: lead.created_time ? new Date(lead.created_time) : new Date(), platform: lead.platform || '' };
+    campaign_id: lead.campaign_id ? String(lead.campaign_id) : null, role: roleOf(lead), created: lead.created_time ? new Date(lead.created_time) : new Date(), platform: lead.platform || '' };
 }
 const hasMail = async email => { try { return (await dns.resolveMx(email.split('@')[1])).length > 0; } catch { return false; } };
 
@@ -119,10 +124,11 @@ export async function ingestLead(id, { lead = null, mx = hasMail } = {}) {
       WHERE id=$1 RETURNING *`, [old.id, p.name, fresh, attr.utm_source, attr.utm_medium, attr.utm_campaign, attr.utm_content, attr.utm_term, p.created, id, rejoin, consent]));
     outcome = ['subscribed', 'inactive'].includes(s.status) ? 'already subscribed' : rejoin ? 'rejoined' : 'already waiting to confirm';
   }
+  if (p.role) await q(`UPDATE subscribers SET role=$2, audience=$3 WHERE id=$1 AND (status='pending' OR role IS NULL)`, [s.id, p.role, audienceOf(p.role)]);
   // The confirmation email. Queued, so it works from the website and from the ads worker alike; the email worker sends it within seconds.
   if (s.status === 'pending' && +(s.confirm_sends || 0) < 4) {
     const qd = await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT $1,'confirm',$2,$3,now()
-      WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(), confirmHtml(s, (s.name || '').split(' ')[0])]);
+      WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(), confirmHtml(s, firstName(s.name))]);
     if (qd.rowCount) await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
   }
   if (outcome === 'already subscribed') await queueAlready(q, s, (s.name || '').split(' ')[0]).catch(e => console.error('already email', e.message));
@@ -134,7 +140,7 @@ export async function ingestLead(id, { lead = null, mx = hasMail } = {}) {
 export async function crmStage(subscriberId, stage, at = new Date()) {
   if (!meta.capiConfigured()) return false;
   const { rows: [s] } = await q('SELECT * FROM subscribers WHERE id=$1', [subscriberId]);
-  const name = STAGES[stage]; if (!s || !name || !s.meta_lead_id || (s.crm_stages || []).includes(name) || trackingBlocked(s.country)) return false;
+  const name = STAGES[stage]; if (!s || !name || !s.meta_lead_id || (s.audience === 'worker' && stage !== 'lead') || (s.crm_stages || []).includes(name) || trackingBlocked(s.country)) return false;
   // Meta accepts lead events up to 7 days old.
   if (Date.now() - new Date(at).getTime() > 6.5 * 864e5) at = new Date();
   await meta.sendStage(s, name, at);

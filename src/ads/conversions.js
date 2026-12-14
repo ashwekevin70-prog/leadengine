@@ -11,6 +11,8 @@ const SKIP = new Date(0); // 1970 in capi_sent_at / gads_sent_at = skipped on pu
 export async function onConfirmed(id) {
   const { rows: [s] } = await q('SELECT * FROM subscribers WHERE id=$1', [id]);
   if (!s || !s.confirmed_at) return;
+  // Only Pastors are reported, so Meta and Google learn to find more Pastors. Workers are marked as skipped on purpose.
+  if (s.audience === 'worker') { await q('UPDATE subscribers SET capi_sent_at=COALESCE(capi_sent_at,$2), gads_sent_at=COALESCE(gads_sent_at,$2) WHERE id=$1', [id, SKIP]); return; }
   // A Meta form lead never visited the website, so it is reported by its Meta lead ID (Conversions API for CRM), not as a website event.
   if (s.meta_lead_id) { await crmStage(id, 'confirmed', s.confirmed_at).catch(e => console.error('Meta lead stage failed:', e.message));
     await q('UPDATE subscribers SET capi_sent_at=COALESCE(capi_sent_at,$2) WHERE id=$1', [id, SKIP]); if (!s.gclid) return; }
@@ -42,4 +44,5 @@ export async function onPurchase(id, p) {
 }
 
 // The manual was downloaded: for form leads this is the strongest sign of a real, interested pastor.
-export async function onDownloaded(id) { await crmStage(id, 'read').catch(e => console.error('Meta lead stage failed:', e.message)); }
+export async function onDownloaded(id) { const { rows: [s] } = await q('SELECT audience FROM subscribers WHERE id=$1', [id]); if (s?.audience === 'worker') return;
+  await crmStage(id, 'read').catch(e => console.error('Meta lead stage failed:', e.message)); }

@@ -1,6 +1,7 @@
 // Draws the landing page and the "check your inbox" page. Pure functions (no database), so they can be tested.
 // Built for phones on mobile data: one small picture loads first, no web fonts, no heavy scripts, the button visible without scrolling.
 import { esc } from './util.js';
+import { ROLES } from './roles.js';
 
 const CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
@@ -26,7 +27,7 @@ label{display:block;font:600 14px Arial,sans-serif;margin:0 0 4px}
 input[type=text],input[type=email],input:not([type]){width:100%;min-height:48px;padding:12px 14px;margin:0;border:1px solid #b9c3cf;border-radius:8px;font-size:16px;background:#fff;color:#1b2430}
 input:focus{outline:3px solid #ffcf33;outline-offset:1px;border-color:#1a3a5c}
 input[aria-invalid=true]{border-color:#b3261e}
-.f{margin:0 0 16px}.hint{display:block;margin-top:4px;font-size:13.5px;color:#8a1f12}.hint:empty{display:none}
+.f{margin:0 0 16px}fieldset.role{border:0;padding:0;margin:0 0 16px;min-width:0}fieldset.role legend{font-weight:600;font-size:15px;margin:0 0 8px;padding:0}.chip{display:block;margin:0 0 8px;cursor:pointer;position:relative}.chip input{position:absolute;opacity:0;inset:0;margin:0}.chip span{display:flex;align-items:center;min-height:46px;padding:0 14px;border:1.5px solid #c9d2dc;border-radius:10px;font-size:15.5px;background:#fff}.chip input:checked+span{border-color:#1a3a5c;background:#eef3f8;font-weight:600}.chip input:focus-visible+span{outline:3px solid #1a3a5c;outline-offset:2px}.hint{display:block;margin-top:4px;font-size:13.5px;color:#8a1f12}.hint:empty{display:none}
 .hint button{background:none;border:0;padding:0;font:inherit;color:#1a3a5c;text-decoration:underline;cursor:pointer;min-height:24px}
 .btn{display:block;width:100%;min-height:56px;padding:16px;border:0;border-radius:12px;background:#ffcf33;color:#14283f;font:600 17px Arial,sans-serif;text-align:center;text-decoration:none;cursor:pointer;transition:background-color .15s ease-out}
 .btn:hover{background:#ffc400}.btn:focus-visible{outline:3px solid #1a3a5c;outline-offset:2px}.btn[aria-busy=true]{opacity:.75;cursor:progress}
@@ -91,9 +92,11 @@ function check(i){var v=i.value.trim();if(i.id==='name')return v?'':'Please ente
  i.addEventListener('blur',function(){if(!i.value.trim()&&!i.dataset.t)return;var m=check(i);var d=(i.value.trim().toLowerCase().split('@')[1]||'');
   if(!m&&id==='email'&&T[d])return say(i,1,i.value.trim().split('@')[0]+'@'+T[d]);say(i,m);});
  i.addEventListener('input',function(){i.dataset.t=1;if(i.getAttribute('aria-invalid')&&!check(i))say(i);});});
+f.addEventListener('change',function(e){if(e.target.name==='role')document.getElementById('role-h').textContent='';});
 var B=f.querySelector('button[type=submit]'),L=B&&B.textContent,busy=false;
 window.addEventListener('pageshow',function(){busy=false;if(B){B.removeAttribute('aria-busy');B.textContent=L;}});
 f.addEventListener('submit',function(e){if(busy){e.preventDefault();return;}var bad=null;['name','email'].forEach(function(id){var i=document.getElementById(id);if(!i)return;var m=check(i);say(i,m);if(m&&!bad)bad=i;});
+ var rh=document.getElementById('role-h'),r0=f.querySelector('input[name=role]');if(r0&&!f.querySelector('input[name=role]:checked')){rh.textContent='Please choose which best describes you.';if(!bad)bad=r0;}
  if(bad){e.preventDefault();bad.focus();return;}busy=true;if(B){setTimeout(function(){if(busy){B.setAttribute('aria-busy','true');B.textContent='Sending...';}},100);}});})();`;
 
 const cover = (alt, eager = true) => `<picture><source srcset="/static/cover.webp?v=1" type="image/webp"><img src="/static/cover.jpg?v=1" width=560 height=618 alt="${esc(alt)}" ${eager ? 'fetchpriority=high' : 'loading=lazy'}></picture>`;
@@ -123,6 +126,7 @@ ${v.error ? `<div class=err role=alert>${esc(v.error)}</div>` : ''}
 <div class=f><label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h value="${esc(val.name || '')}"><span class=hint id=name-h aria-live=polite></span></div>
 <div class=f><label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 aria-describedby=email-h value="${esc(val.email || '')}"><span class=hint id=email-h aria-live=polite></span></div>
 ${countryField}
+<fieldset class=role><legend>Which best describes you?</legend>${ROLES.map(r => `<label class=chip><input type=radio name=role value="${esc(r)}" required ${val.role === r ? 'checked' : ''}><span>${esc(r)}</span></label>`).join('')}<span class=hint id=role-h aria-live=polite></span></fieldset>
 <input type=hidden name=tz id=tz><input type=hidden name=ft value="${esc(v.formTime || '')}">
 <input class=hp name=website tabindex=-1 autocomplete=off aria-hidden=true>${v.tracking?.fields || ''}<input type=hidden name=lpv value="${lp.forced ? '' : lp.id ?? ''}"><input type=hidden name=lpf value="${lp.forced ? lp.id : ''}">
 ${v.turnstileSite ? `<div class=cf-turnstile data-sitekey="${esc(v.turnstileSite)}" style="margin-bottom:12px"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : ''}

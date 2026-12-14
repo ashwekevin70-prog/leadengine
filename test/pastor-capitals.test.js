@@ -24,3 +24,27 @@ test('greeting uses the title they typed, written out', () => {
   assert.equal(merge('Beloved {{FirstName}},', { name: 'Pst Dan Okoro' }, true), 'Beloved Pastor Dan,');
   assert.equal(merge('Beloved {{FirstName}},', { name: 'Mr' }, true), 'Dearly Beloved,');
 });
+
+import { readRole, audienceOf, ROLES, WORKER_STEPS, WORKER_WELCOME } from '../src/roles.js';
+import { placeShareBox } from '../src/share.js';
+test('roles: Pastors and workers, from our form and from Meta lead forms', () => {
+  assert.equal(audienceOf('Senior/Resident Pastor'), 'pastor');
+  assert.equal(audienceOf('Bishop or Overseer'), 'pastor');
+  assert.equal(audienceOf('Church worker or leader'), 'worker');
+  assert.equal(audienceOf('Other'), 'worker');
+  assert.equal(audienceOf(null), null);
+  assert.equal(readRole('senior_pastor'), 'Senior/Resident Pastor');
+  assert.equal(readRole('Resident Pastor'), 'Senior/Resident Pastor');
+  assert.equal(readRole('assistant_pastor'), 'Assistant Pastor');
+  assert.equal(readRole('General Overseer'), 'Bishop or Overseer');
+  assert.equal(readRole('church_worker_or_leader'), 'Church worker or leader');
+  assert.equal(readRole('Lagos'), null);
+  assert.equal(ROLES[0], 'Senior/Resident Pastor');
+  for (const t of [WORKER_WELCOME, ...WORKER_STEPS]) { assert.match(t.body, /^Beloved \{\{FirstName\}\},/); assert.doesNotMatch(t.body + t.subject, /—|–/); }
+  assert.match(WORKER_WELCOME.body, /\{\{BOOK_LINK\}\}/);
+});
+test("workers' early follow-ups keep their Pass it on box; Pastors' early ones do not", () => {
+  const h = 'Hi {{SHARE_BOX}}';
+  assert.match(placeShareBox(h, { kind: 'drip', day: 2, worker: true }), /SHARE_BOX/);
+  assert.doesNotMatch(placeShareBox(h, { kind: 'drip', day: 2 }), /SHARE_BOX/);
+});

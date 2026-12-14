@@ -18,6 +18,7 @@ import { getReminder, saveReminder, reminderStats, reminderHtml, reminderSubject
 import { getRescue, saveRescue, rescueStats, rescueHtml, SUBJECT as RESCUE_SUBJECT, RESCUE } from './rescue.js';
 import { getImports, saveImports, importStats, showDaily } from './imports.js';
 import { WELCOME } from './sequence-v3.js';
+import { ROLES, AUDIENCES, audienceOf, isWorker, WORKER_WELCOME } from './roles.js';
 import crypto from 'node:crypto';
 import { makeAdsRouter } from './ads/admin.js';
 import { makeNewsletterRouter } from './newsletters.js';
@@ -76,7 +77,7 @@ const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).upd
 const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
 // Word of mouth: the share link and "Pass it on" box live in share.js (also used inside emails as {{SHARE_BOX}}).
 // The email that delivers the manual, sent the moment someone confirms.
-const welcomeHtml = s => toHtml(WELCOME.body).replace('{{BOOK_LINK}}', `<a href="${SITE}/download/${s.token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a>`);
+const welcomeHtml = (s, W = WELCOME) => toHtml(W.body).replace('{{BOOK_LINK}}', `<a href="${SITE}/download/${s.token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a>`);
 // Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
@@ -127,13 +128,15 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   let email = String(b.email || '').trim().toLowerCase(), country = String(b.country || '').trim().slice(0, 60) || await detectCountry(req);
   const at = readAttribution(b, req), tick = needsTick(code, country);
   // Any problem: show the same page again with what they typed still filled in, and the problem above the form.
-  const values = () => ({ name, email, country, consent: !!b.consent });
+  const role = ROLES.includes(b.role) ? b.role : null;
+  const values = () => ({ name, email, country, role, consent: !!b.consent });
   const fail = async (m, status = 400, extra = {}) => landing(req, res, { lp: await variantById(b.lpf || b.lpv, !!b.lpf), values: values(), error: m, status, ...extra });
   if (b.website) return res.send(thanks(email || 'your address')); // honeypot: bots see the normal page and nothing happens
   const hits = limited.hit(ip, email), fill = fillSeconds(b.ft, E.CLICK_SECRET);
   if (!name) return fail('Please enter your first name.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please enter a valid email address, for example name@gmail.com.');
   if (!country) return fail('Please enter your country.');
+  if (!role) return fail('Please choose which best describes you.');
   if (tick && !b.consent) return fail('Please tick the box to agree to receive emails, so we can send you the book.');
   { const [lp, dom] = email.split('@');
     if (TYPOS[dom]) { email = lp + '@' + TYPOS[dom]; return fail(`Did you mean ${email}? We have corrected it below. Press the button again to continue.`); }
@@ -155,6 +158,8 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
     const by = await findSharer(q, at.utm_content).catch(() => null);
     if (by && by !== s.id) await q('UPDATE subscribers SET referred_by=$2 WHERE id=$1 AND referred_by IS NULL', [s.id, by]);
   }
+  // Pastor or worker (roles.js). Someone already in the list keeps their series unless they had no answer yet.
+  if (s.status !== 'subscribed' || !s.role) { await q('UPDATE subscribers SET role=$2, audience=$3 WHERE id=$1', [s.id, role, audienceOf(role)]); s.role = role; s.audience = audienceOf(role); }
   if (validZone(b.tz)) await q('UPDATE subscribers SET tz=$2 WHERE id=$1', [s.id, b.tz]); // so follow-ups reach them in daytime
   // Coming back after leaving. A new signup is a new, clear request, so they may join again, but only by confirming
   // from their inbox (which also proves an old bounced address works now). People who marked us as spam stay blocked.
@@ -164,8 +169,8 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   } else if (s.status === 'suppressed') return fail(`We cannot send email to this address. Please use a different email address, or write to ${E.REPLY_TO}.`);
   if (s.status === 'pending') {
     await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
-    await sendConfirm(s, name.split(' ')[0]).catch(console.error);
-  } else if (s.status === 'subscribed' || s.status === 'inactive') await queueAlready(q, s, firstName(s.name) || name.split(' ')[0]).catch(console.error);
+    await sendConfirm(s, firstName(name)).catch(console.error);
+  } else if (s.status === 'subscribed' || s.status === 'inactive') await queueAlready(q, s, firstName(s.name) || firstName(name)).catch(console.error);
   res.send(thanks(email));
 });
 // "Send the email again" on the check-your-inbox page: signed, only for people still unconfirmed, at most 3 extra times, 2 minutes apart.
@@ -190,8 +195,9 @@ app.get('/confirm/:t', async (req, res) => {
       await c.query('BEGIN');
       const u = await c.query(`UPDATE subscribers SET status='subscribed', confirmed_at=now() WHERE id=$1 AND status='pending'`, [s.id]);
       if (u.rowCount) { first = true; // only the first click schedules emails
-        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,preheader) VALUES($1,'welcome',$2,$3,$4)`, [s.id, WELCOME.subject, welcomeHtml(s), WELCOME.preheader]);
-        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id,preheader) SELECT $1,'drip',subject,body,now()+make_interval(days=>day_offset),id,nullif(preheader,'') FROM sequence_steps`, [s.id]);
+        const W = isWorker(s) ? WORKER_WELCOME : WELCOME; // workers get their own welcome and follow-ups (roles.js)
+        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,preheader) VALUES($1,'welcome',$2,$3,$4)`, [s.id, W.subject, welcomeHtml(s, W), W.preheader]);
+        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id,preheader) SELECT $1,'drip',subject,body,now()+make_interval(days=>day_offset),id,nullif(preheader,'') FROM sequence_steps WHERE audience=$2`, [s.id, isWorker(s) ? 'worker' : 'pastor']);
       }
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
@@ -369,8 +375,8 @@ ${radio('imp', 'limit', IM.daily, 200)}
 <div class=c><input type=checkbox name=on value=1 ${RS.on ? 'checked' : ''} style="width:auto"><span>Send it</span></div>
 <label>Most per day (1 to ${RESCUE.maxDaily}). Keep it low while your sending is new.</label><input name=daily type=number min=1 max=${RESCUE.maxDaily} value="${RS.daily}" required>
 <button>Save</button><button formaction=/admin/rescue/test style="background:#666;margin-top:8px">Send test to ${esc(E.REPLY_TO)}</button></form>`;
-  const { rows } = await q(`SELECT s.*, (SELECT count(*) FROM email_queue e WHERE e.step_id=s.id AND e.status='queued') pending FROM sequence_steps s ORDER BY day_offset, id`);
-  const form = (s, isNew) => `<form id="${isNew ? 'new' : 'step-' + s.id}" method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0;scroll-margin-top:12px">${note(isNew ? 'new' : 'step-' + s.id)}<b>${isNew ? 'Add a new email' : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>
+  let { rows } = await q(`SELECT s.*, (SELECT count(*) FROM email_queue e WHERE e.step_id=s.id AND e.status='queued') pending FROM sequence_steps s ORDER BY day_offset, id`);
+  const form = (s, isNew) => { const nid = s.audience === 'worker' ? 'new-worker' : 'new'; return `<form id="${isNew ? nid : 'step-' + s.id}" method=post action="/admin/sequence/${isNew ? 'new' : s.id}" style="margin:14px 0;scroll-margin-top:12px">${note(isNew ? nid : 'step-' + s.id)}<b>${isNew ? (s.audience === 'worker' ? 'Add a new email for workers' : 'Add a new email') : 'Email #' + s.id + ' (' + s.pending + ' waiting to send)'}</b>${isNew ? `<input type=hidden name=audience value="${s.audience === 'worker' ? 'worker' : 'pastor'}">` : ''}
 <label>Send this many days after confirmation</label><input name=day_offset type=number min=0 value="${isNew ? 7 : s.day_offset}" required><label>Subject</label><input name=subject value="${esc(isNew ? '' : s.subject)}" required>
 <label>Preview text (the grey line shown after the subject in the inbox; optional)</label><input name=preheader value="${esc(isNew ? '' : s.preheader || '')}" maxlength=200>
 <label>Body (plain text or HTML. Merge tags: {{FirstName}} (their title and first name, like Pastor Dan) {{Name}} {{Country}} {{SHARE_BOX}} for the reader's own "Pass it on" box)</label><textarea name=body rows=18 style="width:100%;font:16px/1.5 Arial,sans-serif;padding:10px;box-sizing:border-box" required>${esc(isNew ? '' : s.body)}</textarea>
@@ -381,14 +387,15 @@ ${radio('imp', 'limit', IM.daily, 200)}
 <label>Text for buyers</label><textarea name=buyer_body rows=14 style="width:100%;font:16px/1.5 Arial,sans-serif;padding:10px;box-sizing:border-box">${esc(s.buyer_body || '')}</textarea>
 ${isNew ? '' : '<button formaction="/admin/sequence/' + s.id + '/test?buyer=1" style="background:#666;margin-top:4px">Send buyer version test to ' + esc(E.REPLY_TO) + '</button>'}</details>
 ${isNew ? '<div class=c><input type=checkbox name=backfill style="width:auto"><span>Also schedule it for people already subscribed</span></div><button>Add email</button>'
-  : '<button>Save changes</button><button formaction="/admin/sequence/' + s.id + '/test" style="background:#666;margin-top:8px">Send test to ' + esc(E.REPLY_TO) + '</button><button formaction="/admin/sequence/' + s.id + '/delete" style="background:#a33;margin-top:8px" onclick="return confirm(\'Delete this email and cancel its pending sends?\')">Delete</button>'}</form>`;
+  : '<button>Save changes</button><button formaction="/admin/sequence/' + s.id + '/test" style="background:#666;margin-top:8px">Send test to ' + esc(E.REPLY_TO) + '</button><button formaction="/admin/sequence/' + s.id + '/delete" style="background:#a33;margin-top:8px" onclick="return confirm(\'Delete this email and cancel its pending sends?\')">Delete</button>'}</form>`; };
+  const workerRows = rows.filter(s => s.audience === 'worker'); rows = rows.filter(s => s.audience !== 'worker');
   const have = new Set(rows.map(s => s.subject.trim().toLowerCase()));
   const lib = STEPS_V2.map((s, i) => ({ ...s, i })).filter(s => s.isNew && !have.has(s.subject.trim().toLowerCase()));
   const days = rows.map(s => s.day_offset).join(', ');
   const library = lib.length ? `<h3>Ready-made emails you can add</h3><p style="font:14px Arial">Written for this sequence and signed as Kevin Ashwe, The School of the Local Church. Tap a title to read it, then "Add this email". You can change its day and text afterwards, like any other email. Your emails now go out on days: <b>${esc(days || 'none yet')}</b>.</p>
 ${lib.map(s => `<form method=post action="/admin/sequence/library/${s.i}" style="margin:10px 0"><details><summary style="font:600 15px Arial;cursor:pointer">Day ${s.day}: ${esc(s.subject)}</summary><div style="white-space:pre-wrap;font:15px/1.5 Arial;margin:10px 0;padding:10px;background:#f6f3ec;border-radius:8px">${esc(s.body)}</div></details>${rows.some(r => r.day_offset === s.day) ? `<p style="font:14px Arial;color:#8a5a00;margin:6px 0">You already have an email on day ${s.day} ("${esc(rows.find(r => r.day_offset === s.day).subject)}"). After adding this one, change the day of one of them so they do not arrive together.${s.day === 15 ? ' In the new plan, your day 15 email moves to day 18.' : ''}</p>` : ''}<button style="margin-top:8px">Add this email (day ${s.day})</button></form>`).join('')}<hr>` : '';
   const sixRoots = (await q(`SELECT value FROM ad_settings WHERE key IN ('six_roots_report','month_two_report','letters_v5_report','pastor_caps_report') ORDER BY key DESC`)).rows.map(r => r.value).join(' ');
-  r.send(page(`${NAV}<h2>Drip sequence</h2>${note('page')}${importBox}${reminderBox}${rescueBox}<h3>Follow-up emails after confirmation</h3>${sixRoots ? `<p style="font:14px Arial;background:#eef4fb;border:1px solid #c9d8ea;border-radius:8px;padding:10px">${esc(sixRoots)}</p>` : ''}<p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p><button type=button id=copyall style="background:#666;margin-bottom:6px">Copy all emails</button><p id=copymsg role=status style="font:14px Arial;margin:4px 0 10px"></p><textarea id=copybox rows=8 style="display:none;width:100%;box-sizing:border-box" readonly></textarea>${rows.map(s => form(s)).join('')}<hr><div id=library style="scroll-margin-top:12px">${note('top')}</div>${library}${form({}, true)}<script>document.getElementById('copyall').onclick=async()=>{const t=[...document.querySelectorAll('form[id^="step-"]')].map(f=>'DAY '+f.day_offset.value+(f.skip_tag.value?' (skipped for: '+f.skip_tag.value+')':'')+'\\nSubject: '+f.subject.value+'\\n\\n'+f.body.value+(f.buyer_body.value.trim()?'\\n\\n--- Version for buyers ---\\nSubject: '+(f.buyer_subject.value||f.subject.value)+'\\n\\n'+f.buyer_body.value:'')).join('\\n\\n==========\\n\\n');const m=document.getElementById('copymsg'),b=document.getElementById('copybox');try{await navigator.clipboard.writeText(t);m.textContent='Copied all your follow-up emails. Now paste them in your chat.';}catch{b.style.display='block';b.value=t;b.focus();b.select();m.textContent='Press and hold in the box below, choose Select all, then Copy.';}};</script><script>document.addEventListener('click',async e=>{const b=e.target.closest('button[formaction*="/test"]');if(!b)return;e.preventDefault();const f=b.form;let o=b.nextElementSibling;if(!o||!o.classList.contains('tmsg')){o=document.createElement('p');o.className='tmsg';o.setAttribute('role','status');o.style.cssText='font:600 15px Arial;border-radius:8px;padding:10px 12px;margin:8px 0';b.after(o);}const t=b.textContent;b.disabled=true;b.textContent='Sending test...';o.style.display='none';try{const r=await fetch(b.formAction,{method:'POST',headers:{'x-test':'1'},body:new URLSearchParams(new FormData(f))});const j=await r.json();o.textContent=j.m;o.style.background=/could not/.test(j.m)?'#fbe9e7':'#e6f2e6';o.style.color=/could not/.test(j.m)?'#8a1c12':'#1d4d1d';}catch{o.textContent='The test could not be sent. Check your connection and try again.';o.style.background='#fbe9e7';o.style.color='#8a1c12';}o.style.display='block';b.disabled=false;b.textContent=t;});</script>`, 'Sequence'));
+  r.send(page(`${NAV}<h2>Drip sequence</h2>${note('page')}${importBox}${reminderBox}${rescueBox}<h3>Follow-up emails for Pastors</h3><p style="font:14px Arial">For people who chose Senior/Resident Pastor, Assistant Pastor or Bishop or Overseer on the form, and everyone who signed up before the question was added. Workers have their own series: <a href="#workers">Follow-ups for workers</a>.</p>${sixRoots ? `<p style="font:14px Arial;background:#eef4fb;border:1px solid #c9d8ea;border-radius:8px;padding:10px">${esc(sixRoots)}</p>` : ''}<p style="font:14px Arial">Edits also update emails already waiting in the queue. Emails already sent are not changed.</p><button type=button id=copyall style="background:#666;margin-bottom:6px">Copy all emails</button><p id=copymsg role=status style="font:14px Arial;margin:4px 0 10px"></p><textarea id=copybox rows=8 style="display:none;width:100%;box-sizing:border-box" readonly></textarea>${rows.map(s => form(s)).join('')}<hr><div id=library style="scroll-margin-top:12px">${note('top')}</div>${library}${form({}, true)}<hr><h3 id=workers style="scroll-margin-top:12px">Follow-up emails for workers</h3><p style="font:14px Arial">For people who chose Church worker or leader, or Other. They get the book with their own welcome email (it tells them the book was written for Pastors and to think of their Pastor as they read), then these. A {{SHARE_BOX}} in these emails shows from the first day, so they can pass the book to their Pastor.</p>${workerRows.map(s => form(s)).join('') || '<p style="font:14px Arial">No worker emails yet.</p>'}${form({ audience: 'worker' }, true)}<script>document.getElementById('copyall').onclick=async()=>{const t=[...document.querySelectorAll('form[id^="step-"]')].map(f=>'DAY '+f.day_offset.value+(f.skip_tag.value?' (skipped for: '+f.skip_tag.value+')':'')+'\\nSubject: '+f.subject.value+'\\n\\n'+f.body.value+(f.buyer_body.value.trim()?'\\n\\n--- Version for buyers ---\\nSubject: '+(f.buyer_subject.value||f.subject.value)+'\\n\\n'+f.buyer_body.value:'')).join('\\n\\n==========\\n\\n');const m=document.getElementById('copymsg'),b=document.getElementById('copybox');try{await navigator.clipboard.writeText(t);m.textContent='Copied all your follow-up emails. Now paste them in your chat.';}catch{b.style.display='block';b.value=t;b.focus();b.select();m.textContent='Press and hold in the box below, choose Select all, then Copy.';}};</script><script>document.addEventListener('click',async e=>{const b=e.target.closest('button[formaction*="/test"]');if(!b)return;e.preventDefault();const f=b.form;let o=b.nextElementSibling;if(!o||!o.classList.contains('tmsg')){o=document.createElement('p');o.className='tmsg';o.setAttribute('role','status');o.style.cssText='font:600 15px Arial;border-radius:8px;padding:10px 12px;margin:8px 0';b.after(o);}const t=b.textContent;b.disabled=true;b.textContent='Sending test...';o.style.display='none';try{const r=await fetch(b.formAction,{method:'POST',headers:{'x-test':'1'},body:new URLSearchParams(new FormData(f))});const j=await r.json();o.textContent=j.m;o.style.background=/could not/.test(j.m)?'#fbe9e7':'#e6f2e6';o.style.color=/could not/.test(j.m)?'#8a1c12':'#1d4d1d';}catch{o.textContent='The test could not be sent. Check your connection and try again.';o.style.background='#fbe9e7';o.style.color='#8a1c12';}o.style.display='block';b.disabled=false;b.textContent=t;});</script>`, 'Sequence'));
 });
 app.post('/admin/reminder', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
   const v = await saveReminder(req.body);
@@ -425,15 +432,16 @@ app.post('/admin/sequence/library/:i', admin, urlenc, async (req, res) => {
   if (dup) return back(res, `"${s.subject}" is already in your sequence.`, 'top');
   const { rows: [st] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag,buyer_subject,buyer_body) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', [s.day, s.subject, s.body, s.skip_tag, s.buyer_subject || null, s.buyer_body || null]);
   const n = (await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id) SELECT id,'drip',$2,$3,confirmed_at+make_interval(days=>$4),$1 FROM subscribers
-    WHERE status='subscribed' AND confirmed_at IS NOT NULL AND confirmed_at+make_interval(days=>$4) > now()`, [st.id, s.subject, s.body, s.day])).rowCount;
+    WHERE status='subscribed' AND confirmed_at IS NOT NULL AND confirmed_at+make_interval(days=>$4) > now() AND coalesce(audience,'pastor')<>'worker'`, [st.id, s.subject, s.body, s.day])).rowCount;
   back(res, `Added "${s.subject}" on day ${s.day}.${n ? ` ${n} people already in the sequence will get it when they reach that day.` : ''} You can change its day or text right here.`, 'step-' + st.id);
 });
 app.post('/admin/sequence/new', admin, urlenc, async (req, res) => {
   const { day_offset, subject, body, backfill } = req.body, d = Math.max(0, parseInt(day_offset) || 0);
   const pre = String(req.body.preheader || '').trim().slice(0, 200) || null;
-  const { rows: [s] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag,buyer_subject,buyer_body,preheader) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id', [d, subject, body, String(req.body.skip_tag || '').trim().toLowerCase().slice(0, 80) || null, String(req.body.buyer_subject || '').trim() || null, String(req.body.buyer_body || '').trim() || null, pre]);
+  const aud = req.body.audience === 'worker' ? 'worker' : 'pastor';
+  const { rows: [s] } = await q('INSERT INTO sequence_steps(day_offset,subject,body,skip_tag,buyer_subject,buyer_body,preheader,audience) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id', [d, subject, body, String(req.body.skip_tag || '').trim().toLowerCase().slice(0, 80) || null, String(req.body.buyer_subject || '').trim() || null, String(req.body.buyer_body || '').trim() || null, pre, aud]);
   let n = 0;
-  if (backfill) n = (await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id,preheader) SELECT id,'drip',$2,$3,GREATEST(now(),confirmed_at+make_interval(days=>$4)),$1,$5 FROM subscribers WHERE status='subscribed'`, [s.id, subject, body, d, pre])).rowCount;
+  if (backfill) n = (await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id,preheader) SELECT id,'drip',$2,$3,GREATEST(now(),confirmed_at+make_interval(days=>$4)),$1,$5 FROM subscribers WHERE status='subscribed' AND (coalesce(audience,'pastor')='worker') = ($6='worker')`, [s.id, subject, body, d, pre, aud])).rowCount;
   back(res, `Added. ${n} existing subscribers scheduled.`, 'step-' + s.id);
 });
 app.post('/admin/sequence/:id', admin, urlenc, async (req, res) => {
@@ -460,35 +468,37 @@ app.post('/admin/sequence/:id/test', admin, urlenc, async (req, res) => {
 // Where each person came from, in plain words (Facebook form, landing page, blog...)
 const cameFrom = r => r.source === 'leadform' ? 'Facebook/Instagram form' : ['landing', 'website'].includes(r.source) ? (/^(meta|facebook|fb|ig|instagram)$/i.test(r.utm_source || '') ? 'Landing page (from Meta ads)' : r.utm_source ? `Landing page (from ${r.utm_source})` : 'Landing page') : ({ blog: 'Blog', review: 'Review page', owner: 'Added by you', import: 'Imported' })[r.source] || (r.source ? r.source[0].toUpperCase() + r.source.slice(1) : 'Imported or other');
 const FROM_SQL = { form: `source='leadform'`, landing: `source IN ('landing','website')`, other: `coalesce(source,'') NOT IN ('leadform','landing','website')` };
+const WHO_SQL = { pastor: `coalesce(audience,'pastor')<>'worker'`, worker: `audience='worker'` };
 const STATUS_SQL = { pending: `status='pending'`, subscribed: `status IN ('subscribed','inactive')`, left: `status IN ('unsubscribed','suppressed')` };
 const STATUS_WORD = { pending: 'Not confirmed yet', subscribed: 'Confirmed', inactive: 'Confirmed (quiet lately)', unsubscribed: 'Left', suppressed: 'Blocked (bounced or complained)' };
 app.get('/admin/subscribers', admin, async (req, res) => {
-  const term = String(req.query.q || '').trim().slice(0, 100), from = FROM_SQL[req.query.from] ? req.query.from : '', status = STATUS_SQL[req.query.status] ? req.query.status : '';
+  const term = String(req.query.q || '').trim().slice(0, 100), from = FROM_SQL[req.query.from] ? req.query.from : '', status = STATUS_SQL[req.query.status] ? req.query.status : '', who = WHO_SQL[req.query.who] ? req.query.who : '';
   const pg = Math.max(1, Math.min(10000, parseInt(req.query.p) || 1)), per = 50, where = [], args = [];
   if (term) { args.push('%' + term.toLowerCase().replace(/[%_\\]/g, '\\$&') + '%'); where.push(`(lower(email) LIKE $${args.length} OR lower(coalesce(name,'')) LIKE $${args.length})`); }
-  if (from) where.push(FROM_SQL[from]); if (status) where.push(STATUS_SQL[status]);
+  if (from) where.push(FROM_SQL[from]); if (status) where.push(STATUS_SQL[status]); if (who) where.push(WHO_SQL[who]);
   const W = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const { rows: [c] } = await q(`SELECT count(*) n FROM subscribers ${W}`, args);
-  const { rows } = await q(`SELECT name,email,country,status,source,utm_source,created_at FROM subscribers ${W} ORDER BY created_at DESC, id DESC LIMIT ${per} OFFSET ${(pg - 1) * per}`, args);
+  const { rows } = await q(`SELECT name,email,country,status,source,utm_source,created_at,role FROM subscribers ${W} ORDER BY created_at DESC, id DESC LIMIT ${per} OFFSET ${(pg - 1) * per}`, args);
   const { rows: [t] } = await q(`SELECT count(*) FILTER (WHERE created_at > now()-interval '1 day') d1, count(*) FILTER (WHERE created_at > now()-interval '7 days') w7,
     count(*) FILTER (WHERE created_at > now()-interval '7 days' AND ${FROM_SQL.form}) week_form, count(*) FILTER (WHERE created_at > now()-interval '7 days' AND ${FROM_SQL.landing}) week_page, count(*) total FROM subscribers`);
   const tz = process.env.TIMEZONE || 'Africa/Lagos', when = d => new Date(d).toLocaleString('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const link = o => '/admin/subscribers?' + new URLSearchParams(Object.fromEntries(Object.entries({ q: term, from, status, ...o }).filter(([, v]) => v))).toString();
+  const link = o => '/admin/subscribers?' + new URLSearchParams(Object.fromEntries(Object.entries({ q: term, from, status, who, ...o }).filter(([, v]) => v))).toString();
   const sel = (name, cur, opts) => `<select name=${name} style="width:100%;padding:12px;margin:6px 0">${opts.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   const pages = Math.max(1, Math.ceil(+c.n / per));
   res.send(page(`${NAV}<h2>Subscribers</h2>
 <p style="font:14px Arial">Last 24 hours: <b>${t.d1}</b> &nbsp; Last 7 days: <b>${t.w7}</b> (${t.week_form} from Facebook forms, ${t.week_page} from the landing page) &nbsp; Everyone: <b>${t.total}</b></p>
 <form method=get action=/admin/subscribers><input name=q value="${esc(term)}" placeholder="Search a name or email">
 ${sel('from', from, [['', 'From anywhere'], ['form', 'Facebook/Instagram forms'], ['landing', 'Landing page'], ['other', 'Blog, imports and other']])}
-${sel('status', status, [['', 'Any status'], ['pending', 'Not confirmed yet'], ['subscribed', 'Confirmed'], ['left', 'Left or blocked']])}<button>Show</button></form>
-<p style="font:14px Arial">${c.n} found${term || from || status ? ` &nbsp; <a href=/admin/subscribers>Clear</a>` : ''} &nbsp; <a href=/admin/export.csv>Download everyone (CSV)</a></p>
-${rows.map(r => `<div style="background:#fff;border:1px solid #e3e0d8;border-radius:8px;padding:10px 12px;margin:8px 0;font:14px Arial;word-break:break-word"><b>${esc(r.name || '(no name)')}</b><br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a><br><span style="color:#556">${esc(cameFrom(r))} · ${esc(STATUS_WORD[r.status] || r.status)}${r.country ? ' · ' + esc(r.country) : ''}<br>${esc(when(r.created_at))}</span></div>`).join('') || '<p>No one matches.</p>'}
+${sel('status', status, [['', 'Any status'], ['pending', 'Not confirmed yet'], ['subscribed', 'Confirmed'], ['left', 'Left or blocked']])}
+${sel('who', who, [['', 'Pastors and workers'], ['pastor', 'Pastors'], ['worker', 'Workers']])}<button>Show</button></form>
+<p style="font:14px Arial">${c.n} found${term || from || status || who ? ` &nbsp; <a href=/admin/subscribers>Clear</a>` : ''} &nbsp; <a href=/admin/export.csv>Download everyone (CSV)</a></p>
+${rows.map(r => `<div style="background:#fff;border:1px solid #e3e0d8;border-radius:8px;padding:10px 12px;margin:8px 0;font:14px Arial;word-break:break-word"><b>${esc(r.name || '(no name)')}</b><br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a><br><span style="color:#556">${esc(cameFrom(r))} · ${esc(STATUS_WORD[r.status] || r.status)}${r.country ? ' · ' + esc(r.country) : ''}${r.role ? ' · ' + esc(r.role) : ''}<br>${esc(when(r.created_at))}</span></div>`).join('') || '<p>No one matches.</p>'}
 ${pages > 1 ? `<p style="font:14px Arial">${pg > 1 ? `<a href="${esc(link({ p: pg - 1 }))}">Newer</a> &nbsp; ` : ''}Page ${pg} of ${pages}${pg < pages ? ` &nbsp; <a href="${esc(link({ p: pg + 1 }))}">Older</a>` : ''}</p>` : ''}`, 'Subscribers'));
 });
 app.get('/admin/export.:f', admin, async (req, res) => {
-  const { rows } = await q('SELECT name,email,country,status,created_at,confirmed_at,source,utm_source,utm_medium FROM subscribers ORDER BY id');
+  const { rows } = await q('SELECT name,email,country,status,created_at,confirmed_at,source,utm_source,utm_medium,role FROM subscribers ORDER BY id');
   if (req.params.f === 'xml') return res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<leads count="${rows.length}">\n${rows.map(r => `  <lead><name>${esc(r.name)}</name><email>${esc(r.email)}</email><country>${esc(r.country)}</country><status>${r.status}</status><from>${esc(cameFrom(r))}</from><date>${r.created_at.toISOString()}</date></lead>`).join('\n')}\n</leads>`);
-  res.type('text/csv').attachment('leads.csv').send('Name,Email,Country,Status,Came from,Signup\n' + rows.map(r => [r.name, r.email, r.country, r.status, cameFrom(r), r.created_at.toISOString()].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'));
+  res.type('text/csv').attachment('leads.csv').send('Name,Email,Country,Status,Came from,Signup,Describes them\n' + rows.map(r => [r.name, r.email, r.country, r.status, cameFrom(r), r.created_at.toISOString(), r.role].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'));
 });
 
 // ---- Click tracking, purchases, data rights, health, tags, sunset ----

@@ -26,9 +26,11 @@ test('with a key it asks Claude in Kevin\'s style and cleans the reply', async (
   } finally { globalThis.fetch = orig; delete process.env.ANTHROPIC_API_KEY; }
 });
 test('filters are tidied and described in plain words', () => {
-  assert.deepEqual(readFilters({ country: ' Ghana ', tag: 'Customer', source: 'evil' }), { country: 'Ghana', tag: 'customer', xtag: '', source: '' });
-  assert.equal(describe(readFilters({})), 'everyone subscribed');
-  assert.equal(describe(readFilters({ country: 'Kenya', xtag: 'customer', source: 'import' })), 'country Kenya, not tagged customer, Imported leads');
+  assert.deepEqual(readFilters({ country: ' Ghana ', tag: 'Customer', source: 'evil' }), { country: 'Ghana', tag: 'customer', xtag: '', source: '', who: 'pastor' });
+  assert.equal(describe(readFilters({})), 'Pastors');
+  assert.equal(describe({}), 'everyone subscribed');
+  assert.equal(describe(readFilters({ who: 'worker' })), 'workers');
+  assert.equal(describe(readFilters({ country: 'Kenya', xtag: 'customer', source: 'import' })), 'Pastors, country Kenya, not tagged customer, Imported leads');
 });
 test('links in a newsletter carry its number; our own links are left alone', () => {
   const h = track('<a href="https://kevinashwe.com/a?x=1&amp;y=2">a</a> <a href="https://join.example.com/u/t">u</a>', 'tok', 7);

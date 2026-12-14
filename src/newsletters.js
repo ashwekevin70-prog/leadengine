@@ -17,12 +17,15 @@ iframe{width:100%;height:460px;border:1px solid #ddd;border-radius:6px;backgroun
 const SOURCES = { '': 'Any', landing: 'Landing page signups', leadform: 'Meta lead forms', import: 'Imported leads' };
 
 // Who a newsletter goes to: confirmed subscribers matching the filters, minus anyone who already got (or is waiting for) this newsletter.
+// who: Pastors (and everyone with no answer, as before the question) or workers; from a fixed list, so safe to put in the SQL.
+const WHO = { pastor: ` AND coalesce(s.audience,'pastor')<>'worker'`, worker: ` AND s.audience='worker'`, all: '' };
+export const audienceSql = f => AUDIENCE + (WHO[f.who] ?? WHO.pastor);
 export const AUDIENCE = `s.status='subscribed' AND ($2='' OR lower(s.country)=lower($2)) AND ($3='' OR $3=ANY(s.tags)) AND ($4='' OR s.source=$4) AND ($5='' OR NOT ($5=ANY(s.tags)))
   AND NOT EXISTS (SELECT 1 FROM email_queue e WHERE e.subscriber_id=s.id AND e.newsletter_id=$1 AND e.status IN ('queued','sending','sent','held'))`;
 export const readFilters = b => ({ country: String(b.country || '').trim().slice(0, 80), tag: String(b.tag || '').trim().toLowerCase().slice(0, 80),
-  xtag: String(b.xtag || '').trim().toLowerCase().slice(0, 80), source: Object.hasOwn(SOURCES, b.source || '') ? b.source || '' : '' });
+  xtag: String(b.xtag || '').trim().toLowerCase().slice(0, 80), source: Object.hasOwn(SOURCES, b.source || '') ? b.source || '' : '', who: Object.hasOwn(WHO, b.who) ? b.who : 'pastor' });
 const params = (id, f) => [id, f.country, f.tag, f.source, f.xtag];
-export const describe = f => [f.country && `country ${f.country}`, f.tag && `tag ${f.tag}`, f.xtag && `not tagged ${f.xtag}`, f.source && SOURCES[f.source]].filter(Boolean).join(', ') || 'everyone subscribed';
+export const describe = f => [f.who === 'worker' ? 'workers' : f.who === 'all' ? 'Pastors and workers' : f.who === 'pastor' ? 'Pastors' : 'everyone subscribed', f.country && `country ${f.country}`, f.tag && `tag ${f.tag}`, f.xtag && `not tagged ${f.xtag}`, f.source && SOURCES[f.source]].filter(Boolean).join(', ');
 const preview = body => `<iframe sandbox srcdoc="${esc(`<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:600px;padding:8px">${merge(toHtml(body || ''), FAKE)}</div>`)}"></iframe>`;
 
 export async function stats(id) {
@@ -65,7 +68,8 @@ export function makeNewsletterRouter({ page, NAV }) {
   const back = (res, id, m) => res.redirect(`/admin/newsletters${id ? '/' + id : ''}${m ? '?m=' + encodeURIComponent(m) : ''}`);
   const load = async id => (await q('SELECT * FROM newsletters WHERE id=$1', [+id || 0])).rows[0];
   const save = (id, b) => q(`UPDATE newsletters SET subject=$2, body=$3, filters=$4, subject_b=$5, preheader=$6, purpose=$7, updated_at=now() WHERE id=$1 AND status='draft'`, [id, String(b.subject || '').slice(0, 200), String(b.body || ''), JSON.stringify(readFilters(b)), String(b.subject_b || '').trim().slice(0, 200), String(b.preheader || '').trim().slice(0, 200), purposeOf(b.purpose)]);
-  const filterFields = (f = {}) => `<div class=row><div><label>Country (optional)</label><input name=country value="${esc(f.country)}" placeholder="e.g. Nigeria"></div>
+  const filterFields = (f = {}) => `<label>Who gets it</label><select name=who style="width:100%;padding:12px;margin:6px 0 12px">${[['pastor', 'Pastors (and everyone who signed up before the question)'], ['worker', 'Workers (Church workers, leaders and others)'], ['all', 'Pastors and workers']].map(([k, v]) => `<option value=${k} ${(f.who || 'pastor') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+<div class=row><div><label>Country (optional)</label><input name=country value="${esc(f.country)}" placeholder="e.g. Nigeria"></div>
 <div><label>Only people with tag</label><input name=tag value="${esc(f.tag)}" placeholder="e.g. bought-church-structure-bundle"></div></div>
 <div class=row><div><label>Skip people with tag</label><input name=xtag value="${esc(f.xtag)}" placeholder="optional"></div>
 <div><label>Where they came from</label><select name=source style="width:100%;padding:12px;margin:6px 0 12px">${Object.entries(SOURCES).map(([k, v]) => `<option value="${k}" ${f.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>`;
@@ -118,6 +122,7 @@ ${rows.length ? `<table class=t><tr><th>Subject</th><th>Status</th><th>Sent</th>
       const helper = `<form method=post action=/admin/newsletters/${n.id}/write class=card onsubmit="return !document.getElementById('body').value.trim() || confirm('Replace the current subject and text with a new draft?')">
 <b>Writing helper</b><p class=mini>${aiConfigured() ? 'Give it a topic. It drafts the email in your voice (plain, short sentences, no dashes). Always read and edit before sending.' : 'Without ANTHROPIC_API_KEY in .env it gives you a simple outline to fill in. Add the key for full drafts in your voice.'}</p>
 <label>What is this email's job?</label><select name=purpose style="width:100%;padding:12px;margin:6px 0 12px">${Object.entries(PURPOSES).map(([k, v]) => `<option value=${k} ${n.purpose === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
+<label>Written for</label><select name=for style="width:100%;padding:12px;margin:6px 0 12px">${[['pastor', 'Pastors'], ['worker', 'Church workers and leaders']].map(([k, v]) => `<option value=${k} ${(f.who === 'worker' ? 'worker' : 'pastor') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
 <label>Topic (type your own or pick a suggestion)</label><input name=topic required maxlength=300 list=ideas placeholder="e.g. How to train ushers who welcome visitors well"><datalist id=ideas>${TOPIC_IDEAS.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
 <label>Points, a story or scriptures to include (optional)</label><textarea name=notes rows=3 style="width:100%" maxlength=3000></textarea>
 <label>Link to include (optional, e.g. an article on your website or the resource you are inviting them to)</label><input name=link type=url placeholder="https://">
@@ -177,7 +182,10 @@ ${s.waiting ? `<form method=post action=/admin/newsletters/${n.id}/cancel onsubm
   post('/:id/write', async (req, res) => {
     const n = await load(req.params.id); if (!n || n.status !== 'draft') return back(res, n?.id);
     if (!String(req.body.topic || '').trim()) return back(res, n.id, 'Please give the helper a topic.');
-    let d; try { d = await writeNewsletter({ ...req.body, purpose: purposeOf(req.body.purpose), results: await pastResults().catch(() => '') }); } catch (e) { return back(res, n.id, 'The helper could not write a draft right now: ' + e.message); }
+    const worker = req.body.for === 'worker';
+    if ((n.filters?.who === 'worker') !== worker) await q(`UPDATE newsletters SET filters = coalesce(filters,'{}'::jsonb) || jsonb_build_object('who',$2::text) WHERE id=$1`, [n.id, worker ? 'worker' : 'pastor']);
+    const notes = worker ? `READERS: Church workers and leaders (ushers, choir, media, department heads, house fellowship leaders), NOT Pastors. Write to one worker. Help them serve their Pastor and their Church well. Do not tell them to change the Church structure; that is their Pastor's call.\n\n${req.body.notes || ''}` : req.body.notes;
+    let d; try { d = await writeNewsletter({ ...req.body, notes, purpose: purposeOf(req.body.purpose), results: await pastResults().catch(() => '') }); } catch (e) { return back(res, n.id, 'The helper could not write a draft right now: ' + e.message); }
     await storeDraft(n.id, d, purposeOf(req.body.purpose));
     back(res, n.id, d.ai ? 'Draft written. Read it carefully, change anything that does not sound like you, then send a test.' : 'Outline added. Replace the parts in [brackets] with your own words.');
   });
@@ -196,7 +204,7 @@ ${s.waiting ? `<form method=post action=/admin/newsletters/${n.id}/cancel onsubm
     const n = await load(req.params.id); if (!n) return back(res);
     if (n.status === 'draft') { await save(n.id, req.body); if (!String(req.body.subject || '').trim() || !String(req.body.body || '').trim()) return back(res, n.id, 'Saved. Add a subject and text before sending.'); }
     const f = readFilters(req.body), lim = parseInt(req.body.limit) > 0 ? parseInt(req.body.limit) : null;
-    const { rows: [c] } = await q(`SELECT count(*) n FROM subscribers s WHERE ${AUDIENCE}`, params(n.id, f));
+    const { rows: [c] } = await q(`SELECT count(*) n FROM subscribers s WHERE ${audienceSql(f)}`, params(n.id, f));
     const count = lim ? Math.min(lim, +c.n) : +c.n;
     const subjB = n.status === 'draft' ? String(req.body.subject_b || '').trim() : '', split = subjB ? abSplit(count) : null;
     const abBox = split ? `<p><label style="font-weight:normal"><input type=checkbox name=ab value=1 checked style="width:auto;margin-right:6px">Test both subjects first: ${split.arm} people get each, and after 4 hours the subject more people clicked goes to the other ${split.rest}.</label></p>`
@@ -216,12 +224,12 @@ ${n.status === 'draft' ? `<p class=mini>Tip: did you send yourself a test first?
     const f = readFilters(req.body), lim = parseInt(req.body.limit) > 0 ? parseInt(req.body.limit) : 1000000;
     const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(req.body.send_at || '') ? req.body.send_at : null;
     // With a subject test: the first slice gets A, the next slice gets B, the rest is held and gets the winner after 4 hours.
-    const { rows: [c] } = await q(`SELECT count(*) n FROM subscribers s WHERE ${AUDIENCE}`, params(n.id, f));
+    const { rows: [c] } = await q(`SELECT count(*) n FROM subscribers s WHERE ${audienceSql(f)}`, params(n.id, f));
     const split = req.body.ab && n.status === 'draft' && n.subject_b && n.subject_b !== n.subject ? abSplit(Math.min(lim, +c.n)) : null, arm = split ? split.arm : 0, HOURS = 4;
     const r = await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,newsletter_id,preheader,status)
       SELECT id,'broadcast',CASE WHEN rn > $11 AND rn <= 2 * $11 THEN $12::text ELSE $6::text END,$7::text,
         CASE WHEN $11 > 0 AND rn > 2 * $11 THEN start + make_interval(hours => $14) ELSE start END,$1,nullif($13::text,''),CASE WHEN $11 > 0 AND rn > 2 * $11 THEN 'held' ELSE 'queued' END
-      FROM (SELECT y.id, row_number() OVER (ORDER BY random()) rn, GREATEST(now(), COALESCE($9::timestamp AT TIME ZONE y.zone, now())) start FROM (SELECT s.id, coalesce(nullif(s.tz,''), $15::jsonb->>lower(trim(s.country)), $10::text) zone FROM subscribers s WHERE ${AUDIENCE} ORDER BY s.id LIMIT $8) y) x`,
+      FROM (SELECT y.id, row_number() OVER (ORDER BY random()) rn, GREATEST(now(), COALESCE($9::timestamp AT TIME ZONE y.zone, now())) start FROM (SELECT s.id, coalesce(nullif(s.tz,''), $15::jsonb->>lower(trim(s.country)), $10::text) zone FROM subscribers s WHERE ${audienceSql(f)} ORDER BY s.id LIMIT $8) y) x`,
       [...params(n.id, f), n.subject, n.body, lim, at, E.TIMEZONE || 'Africa/Lagos', arm, n.subject_b || '', n.preheader || '', HOURS, JSON.stringify(BY_NAME)]);
     if (r.rowCount && split) await q(`UPDATE newsletters SET ab=jsonb_build_object('a',$2::text,'b',$3::text,'arm',$4::int,'decide_at',(SELECT max(scheduled_at) FROM email_queue WHERE newsletter_id=$1 AND status='held')) WHERE id=$1`, [n.id, n.subject, n.subject_b, arm]);
     if (r.rowCount) await q(`UPDATE newsletters SET status='sent', filters=$2, first_send_at=coalesce(first_send_at, now()) WHERE id=$1`, [n.id, JSON.stringify(f)]);

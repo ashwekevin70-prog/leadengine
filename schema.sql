@@ -143,3 +143,7 @@ CREATE TABLE IF NOT EXISTS assessments(
  answers JSONB NOT NULL DEFAULT '{}', scores JSONB NOT NULL DEFAULT '{}', flags JSONB NOT NULL DEFAULT '[]',
  notes TEXT NOT NULL DEFAULT '', ip TEXT, updated_at TIMESTAMPTZ DEFAULT now());
 CREATE INDEX IF NOT EXISTS assessments_created ON assessments(created_at DESC);
+-- Who filled the form (src/roles.js): the answer, and pastor or worker. Each follow-up is for Pastors or for workers.
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS role TEXT;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS audience TEXT;
+ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS audience TEXT NOT NULL DEFAULT 'pastor';

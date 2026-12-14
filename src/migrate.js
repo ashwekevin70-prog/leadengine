@@ -30,4 +30,9 @@ const ll = await fixLetterLines(pool); if (ll) console.log(`Letter wording: ${ll
     console.log('Headline test started: the original page and 2 new headlines.'); } }
 { const { switchToNaira } = await import('./ads/naira-switch.js'); const ns = await switchToNaira(pool); if (ns) console.log(`Ads now in naira at ₦1,340 to $1: settings, ${ns.metrics} result rows, ${ns.entities} budgets, ${ns.campaigns} campaigns and ${ns.proposals} waiting suggestions converted.`); }
 const { seedStore } = await import('./store.js'); const ss = await seedStore(pool); if (ss) console.log(`Added ${ss} store products as drafts (add prices in Admin > Store).`);
+// Workers' own follow-ups (src/roles.js), added once. Kevin can change them in Admin > Sequence > Follow-ups for workers.
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('worker-series-2026-12') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) { const { WORKER_STEPS } = await import('./roles.js');
+    for (const w of WORKER_STEPS) await pool.query(`INSERT INTO sequence_steps(day_offset,subject,body,preheader,audience) VALUES($1,$2,$3,$4,'worker')`, [w.day, w.subject, w.body, w.preheader]);
+    console.log(`Workers' follow-ups: ${WORKER_STEPS.length} emails added.`); } }
 console.log('Database ready'); await pool.end();

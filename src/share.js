@@ -63,8 +63,10 @@ export async function rewardSharer(q, friendId) {
 // the welcome email and early follow-ups never show it, even if {{SHARE_BOX}} was typed into them.
 export const SETTLED_DAYS = 14;
 const TAG_RE = /(?:<br\s*\/?>\s*)*{{\s*SHARE_BOX\s*}}/gi;
-export function placeShareBox(html, { kind, day, confirmedAt, now = Date.now() }) {
+// Workers' follow-ups exist to pass the book on to their Pastor, so a box typed into them shows from the first day.
+export function placeShareBox(html, { kind, day, confirmedAt, now = Date.now(), worker = false }) {
   if (!['welcome', 'drip', 'broadcast'].includes(kind)) return html;
+  if (worker && kind === 'drip' && /{{\s*SHARE_BOX\s*}}/i.test(html)) return html;
   const age = confirmedAt ? (now - new Date(confirmedAt).getTime()) / 864e5 : 0;
   const settled = kind === 'drip' ? (day ?? age) >= SETTLED_DAYS : kind === 'broadcast' ? age >= SETTLED_DAYS : false;
   if (!settled) return html.replace(TAG_RE, '');
