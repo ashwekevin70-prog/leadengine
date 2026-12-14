@@ -95,7 +95,7 @@ var T={'gmial.com':'gmail.com','gmai.com':'gmail.com','gamil.com':'gmail.com','g
 function say(i,m,fix){var h=document.getElementById(i.id+'-h');if(!h)return;h.textContent='';i.removeAttribute('aria-invalid');if(!m)return;
  if(fix){h.textContent='Did you mean ';var b=document.createElement('button');b.type='button';b.textContent=fix;b.onclick=function(){i.value=fix;say(i);i.focus()};h.appendChild(b);h.appendChild(document.createTextNode('?'));}
  else{h.textContent=m;i.setAttribute('aria-invalid','true');}}
-function check(i){var v=i.value.trim();if(i.id==='name')return v?'':'Please enter your first name.';
+function check(i){var v=i.value.trim();if(i.id==='name')return v?'':'Please enter your name.';
  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(v))return 'Please enter a full email address, for example name@gmail.com.';return '';}
 ['name','email'].forEach(function(id){var i=document.getElementById(id);if(!i)return;
  i.addEventListener('blur',function(){if(!i.value.trim()&&!i.dataset.t)return;var m=check(i);var d=(i.value.trim().toLowerCase().split('@')[1]||'');
@@ -135,7 +135,7 @@ export function renderLanding(v) {
 <h2>Get your free copy</h2><p class=lead>It arrives in your email in a minute.</p>
 ${C.bonus ? `<p class=bonus>${esc(C.bonus)}</p>` : ''}
 ${v.error ? `<div class=err role=alert>${esc(v.error)}</div>` : ''}
-<div class=f><label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h value="${esc(val.name || '')}"><span class=hint id=name-h aria-live=polite></span></div>
+<div class=f><label for=name>Name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h value="${esc(val.name || '')}"><span class=hint id=name-h aria-live=polite></span></div>
 <div class=f><label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 aria-describedby=email-h value="${esc(val.email || '')}"><span class=hint id=email-h aria-live=polite></span></div>
 ${countryField}
 <fieldset class="role${needRole ? ' need' : ''}" id=role><legend>Which best describes you?</legend><p class=rnote id=role-note role=alert ${needRole ? '' : 'hidden'}>Please tap the choice that describes you, for example Senior/Resident Pastor. Then press the button again.</p>${ROLES.map(r => `<label class=chip><input type=radio name=role value="${esc(r)}" required ${val.role === r ? 'checked' : ''}><span>${esc(r)}</span></label>`).join('')}</fieldset>

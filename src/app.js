@@ -117,7 +117,7 @@ app.get('/', (req, res) => landing(req, res));
 // Plain-language privacy policy. It describes what this system really does; have it checked by a lawyer for your countries.
 export const privacyHtml = (e = E) => `<h2>Privacy policy</h2>
 <p>This policy explains how ${esc(e.BRAND)} (${esc(e.ADDRESS)}) uses your information. Questions: ${esc(e.REPLY_TO)}.</p>
-<h3>What we collect</h3><p>Your first name, email address and country. When you sign up on our website we also note the time, your internet address and browser, and which advert or link brought you. When you sign up through a form on Facebook or Instagram, Meta passes us your name, email and country, the time, and which advert you saw. We also note when you confirm your email, download a resource, click a link in our emails, or buy from us.</p>
+<h3>What we collect</h3><p>Your name, email address and country. When you sign up on our website we also note the time, your internet address and browser, and which advert or link brought you. When you sign up through a form on Facebook or Instagram, Meta passes us your name, email and country, the time, and which advert you saw. We also note when you confirm your email, download a resource, click a link in our emails, or buy from us.</p>
 <h3>Why</h3><p>To send the free resource you asked for, and, only after you confirm your email, our emails about Church structure and systems. We use the advert information to see which adverts bring people who find our resources useful, so we spend less on adverts that do not.</p>
 <h3>Your consent</h3><p>Nobody receives our emails until they confirm their address by clicking the link we send. You can unsubscribe in one click from any email, at any time.</p>
 <h3>Who we share it with</h3><p>We never sell your data. We use Amazon Web Services to send email and store files. If an advert from Meta (Facebook, Instagram) or Google brought you, we tell that company, in scrambled (hashed) form or by its own reference number, that you signed up, confirmed, downloaded or bought, so it can measure the advert. We do not do this for people in the European Economic Area, the United Kingdom or Switzerland. Payments are handled by our payment provider; we never see your card details.</p>
@@ -145,7 +145,7 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   const fail = async (m, status = 400, extra = {}) => landing(req, res, { lp: await variantById(b.lpf || b.lpv, !!b.lpf), values: values(), error: m, status, ...extra });
   if (b.website) return res.send(thanks(email || 'your address')); // honeypot: bots see the normal page and nothing happens
   const hits = limited.hit(ip, email), fill = fillSeconds(b.ft, E.CLICK_SECRET);
-  if (!name) return fail('Please enter your first name.');
+  if (!name) return fail('Please enter your name.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please enter a valid email address, for example name@gmail.com.');
   if (!country) return fail('Please enter your country.');
   if (!role) return fail('Please tap the choice that describes you, under "Which best describes you?".');

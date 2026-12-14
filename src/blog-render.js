@@ -152,7 +152,7 @@ export function renderPost(v) {
     : `<div class=f><label for=country>Country</label><input id=country name=country required autocomplete=country-name></div>`;
   const sub = `<section class=getbox id=get><form id=signup method=post action=/subscribe novalidate><h2>Get the free manual</h2>
 <p class=lead>${esc(f.pitch || 'Find out where your Church structure is weak, sign by sign, and what to do about it.')}</p>
-<div class=f><label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h><span class=hint id=name-h aria-live=polite></span></div>
+<div class=f><label for=name>Name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h><span class=hint id=name-h aria-live=polite></span></div>
 <div class=f><label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 aria-describedby=email-h><span class=hint id=email-h aria-live=polite></span></div>
 ${country}<input type=hidden name=tz id=tz><input class=hp name=website tabindex=-1 autocomplete=off aria-hidden=true>${f.tracking || ''}
 ${f.eu ? `<div class=consent><input type=checkbox id=consent name=consent value=1 required><label for=consent style="font:inherit;margin:0">${esc(f.consent || '')}</label></div>` : ''}
