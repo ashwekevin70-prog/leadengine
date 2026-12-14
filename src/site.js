@@ -23,7 +23,7 @@ const FONTS = `@font-face{font-family:Spectral;font-style:normal;font-weight:500
 // Design: ink and antique gold on white and cool stone. Spectral (a book face) for headings, the phone's own sans for reading.
 // The portrait on Home and About sits in a plain frame with a gold offset line. The Church page keeps a small gold arch mark.
 const CSS = `${FONTS}
-:root{--ink:#0f1e33;--royal:#1f3e6e;--gold:#b8912a;--gold-lt:#e2c46a;--stone:#eceef1;--line:#d6dbe2;--text:#1c2633;--muted:#55606e;--serif:Spectral,Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+:root{--ink:#0f1e33;--royal:#1f3e6e;--gold:#b8912a;--gold-lt:#e2c46a;--gold-ink:#7d5e0e;--stone:#eceef1;--line:#d6dbe2;--text:#1c2633;--muted:#55606e;--serif:Spectral,Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:var(--text);font:17px/1.65 var(--sans)}
 a{color:var(--royal);text-decoration-thickness:1px;text-underline-offset:3px}
@@ -156,7 +156,7 @@ figure{margin:0}figcaption{font-size:14px;color:var(--muted);margin-top:28px}
 .family li:before{content:"";position:absolute;left:0;top:37px;width:18px;border-top:1.5px solid var(--gold)}
 .family h3{margin:0 0 6px}.family p{color:var(--muted);margin:0 0 10px}
 @media (min-width:900px){.family li{display:grid;grid-template-columns:290px 1fr 190px;gap:36px;align-items:baseline}.family .go{justify-self:end}.family p{margin:0}.family li:before{top:36px}}
-.kicker{font:italic 400 19px var(--serif);color:var(--gold);margin:0 0 10px}
+.kicker{font:italic 400 19px var(--serif);color:var(--gold-ink);margin:0 0 10px}
 .on-ink .kicker{color:var(--gold-lt)}
 /* the School band */
 .school{padding:80px 0}
@@ -199,10 +199,10 @@ form.contact .btn{margin-top:18px;width:100%}
 @media (min-width:900px){.foot .w{grid-template-columns:1.4fr 1fr 1fr}}
 .foot .where{font-size:14px;opacity:.75;margin-top:-4px}
 .foot .mark{color:#fff;font-size:28px;display:inline-block;margin-bottom:12px}
-.foot h3{font:600 14px var(--sans);color:#fff;margin-bottom:12px}
+.foot h2{font:600 14px var(--sans);color:#fff;margin:0 0 12px;letter-spacing:0}
 .foot ul{list-style:none;margin:0;padding:0}.foot li{margin-bottom:8px}
 .foot a{color:#e3e8ef;text-decoration:none}.foot a:hover{color:var(--gold-lt);text-decoration:underline}
-.foot .fine{grid-column:1/-1;border-top:1px solid #24384f;padding-top:20px;font-size:13px;color:#8796a8}`;
+.foot .fine{grid-column:1/-1;border-top:1px solid #24384f;padding-top:20px;font-size:13px;color:#8796a8}.foot .fine a{color:#e3e8ef;text-decoration:underline}`;
 
 const pic = (name, alt, { w, h, eager = false } = {}) => `<picture><source srcset="/site/${name}.webp" type="image/webp"><img src="/site/${name}.jpg" alt="${esc(alt)}" width="${w}" height="${h}"${eager ? ' fetchpriority=high' : ' loading=lazy'} decoding=async></picture>`;
 const arch = (name, alt, w, h) => `<div class=arch><div class=frame>${pic(name, alt, { w, h, eager: true })}</div></div>`;
@@ -244,8 +244,8 @@ export const SITE_CSS = () => CSS;
 export const siteHeader = path => `<header class=top><div class=w><a class=mark href="/">Kevin Ashwe Ministries</a><nav class="nav full" aria-label=Main>${navList(path)}</nav>
 <details class=menu><summary>Menu</summary><nav class=nav aria-label=Main>${navList(path)}</nav></details></div></header>`;
 export const siteFooter = () => `<footer class=foot><div class=w><div><a class=mark href="/">Kevin Ashwe Ministries</a><p>Raising Pastors, Church leaders and workers who build Churches that work, grow, and last.</p><p class=where>The School of the Local Church and Gracedale Church<br>Wuse, Abuja, Nigeria</p></div>
-<div><h3>Our ministries</h3><ul><li><a href="/training">The School of the Local Church</a></li><li><a href="/academy">Church Workers Academy</a></li><li><a href="${esc(C.materials)}">Books and Publications</a></li><li><a href="/consulting">Church Structure Consulting</a></li><li><a href="/church">Gracedale Church</a></li></ul><h3 style="margin-top:26px">More</h3><ul><li><a href="/about">About Kevin Ashwe</a></li><li><a href="/blog">Blog</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
-<div><h3>Contact</h3><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${tel(p)}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
+<div><h2>Our ministries</h2><ul><li><a href="/training">The School of the Local Church</a></li><li><a href="/academy">Church Workers Academy</a></li><li><a href="${esc(C.materials)}">Books and Publications</a></li><li><a href="/consulting">Church Structure Consulting</a></li><li><a href="/church">Gracedale Church</a></li></ul><h3 style="margin-top:26px">More</h3><ul><li><a href="/about">About Kevin Ashwe</a></li><li><a href="/blog">Blog</a></li><li><a href="${esc(freeBook())}">Free book</a></li></ul></div>
+<div><h2>Contact</h2><ul><li><a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li>${C.phones.map(p => `<li><a href="tel:${tel(p)}">${esc(p)}</a></li>`).join('')}<li><a href="https://wa.me/${C.whatsapp}">WhatsApp</a></li>${C.social.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul></div>
 <p class=fine>&copy; ${new Date().getFullYear()} Kevin Ashwe Ministries. All rights reserved. <a href="${esc(freeBook())}/privacy">Privacy</a></p></div></footer>`;
 
 // ---------- pages ----------

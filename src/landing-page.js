@@ -58,7 +58,7 @@ blockquote p{margin:0 0 12px}blockquote footer{font:600 13.5px Arial,sans-serif;
 .faq summary:focus-visible{outline:3px solid #ffcf33;outline-offset:2px;border-radius:12px}
 .faq details p{margin:0;padding:0 16px 16px;color:#2a3f57}
 .close{text-align:center}.close p{font-size:18px;margin:0 0 16px;font-family:Georgia,"Times New Roman",serif;color:#14283f}
-.foot{margin-top:32px;font-size:13px;color:#66727f;text-align:center}.foot a{color:#66727f;display:inline-block;padding:12px 4px}
+.foot{margin-top:32px;font-size:13px;color:#5a6672;text-align:center}.foot a{color:#5a6672;display:inline-block;padding:12px 4px}
 .mail{display:grid;gap:12px;margin:16px 0}
 .tips{padding-left:20px;margin:12px 0}.tips li{margin-bottom:8px}
 @media (min-width:820px){
