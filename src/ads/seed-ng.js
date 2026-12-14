@@ -4,7 +4,7 @@ import { READY_ADS, pictureUrl } from './ready-ads.js';
 import { checkCopy } from './rules.js';
 export const NG_PLAN = {
   adsets: [{ name: 'Nigeria', countries: ['Nigeria'], daily_budget: 7000, age_min: 24, age_max: 65, interests: ['Pastor', 'Church', 'Christian ministry', 'Bible study', 'Sermon'] }],
-  advantage_audience: true, destination: 'page',
+  advantage_audience: true, advantage_placements: true, destination: 'page',
   rationale: 'One ad set for Nigeria with ₦7,000 a day, so all four ads compete for the same people and Meta can learn quickly. Your Prayer and Moses words both run with the black picture; Prayer also runs with the checklist picture and Moses with the yellow one.',
   tests: 'Which words (Prayer or Moses) and which picture (black, checklist or yellow) bring confirmed signups at the lowest cost.',
   risks: 'At ₦7,000 a day a clear winner takes about two weeks. Do not edit the ads while they learn.',
@@ -37,4 +37,10 @@ export async function budget7000(pool) {
     p.rationale = NG_PLAN.rationale; p.risks = NG_PLAN.risks; (p.adsets || []).forEach(a => { if (+a.daily_budget === 5000) a.daily_budget = 7000; });
     await pool.query(`UPDATE ad_campaigns SET plan=$2, daily_budget=$3 WHERE id=$1`, [c.id, JSON.stringify(p), (p.adsets || []).reduce((s, a) => s + (+a.daily_budget || 0), 0)]); n++; }
   return n;
+}
+
+// Kevin's choice (Dec 14, 2026): Advantage+ audience and Advantage+ placements for the Nigeria campaign, while it is a draft.
+export async function advantagePlus(pool) {
+  const f = await pool.query(`INSERT INTO app_flags(name) VALUES('ng-advantage-plus') ON CONFLICT DO NOTHING`); if (!f.rowCount) return 0;
+  return (await pool.query(`UPDATE ad_campaigns SET plan = plan || '{"advantage_audience": true, "advantage_placements": true}'::jsonb WHERE ext_id IS NULL AND name LIKE 'Nigeria: Prayer and Moses%'`)).rowCount;
 }

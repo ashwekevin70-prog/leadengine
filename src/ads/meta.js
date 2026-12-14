@@ -146,8 +146,9 @@ export async function launch({ campaign, creatives, siteUrl, image }) {
     // With Advantage+ audience Meta only accepts a minimum age of 18 to 25 and fixes the maximum at 65.
     // Our real age range is then sent as a suggestion (age_range), and interests become suggestions too.
     const ages = adv ? { age_min: Math.min(25, lo), age_range: [lo, hi] } : { age_min: lo, age_max: hi };
+    // Advantage+ placements (plan.advantage_placements): no placement list, so Meta shows the ads wherever results are cheapest.
     const targeting = { geo_locations: { countries: geo, location_types: ['home', 'recent'] }, ...ages,
-      publisher_platforms: a.placements || ['facebook', 'instagram'], targeting_automation: { advantage_audience: adv ? 1 : 0 },
+      ...(plan.advantage_placements ? {} : { publisher_platforms: a.placements || ['facebook', 'instagram'] }), targeting_automation: { advantage_audience: adv ? 1 : 0 },
       ...(interests.length ? { flexible_spec: [{ interests }] } : {}), ...(a.audience_ids?.length ? { custom_audiences: a.audience_ids.map(id => ({ id })) } : {}) };
     // Instant form: people sign up inside Facebook or Instagram. QUALITY_LEAD ("conversion leads") once Meta has enough lead-stage events from us.
     const goalFields = form ? { optimization_goal: plan.quality_lead ? 'QUALITY_LEAD' : 'LEAD_GENERATION', destination_type: 'ON_AD', promoted_object: { page_id: E_.META_PAGE_ID } } : goal === 'awareness' ? { optimization_goal: 'REACH' } : { optimization_goal: 'OFFSITE_CONVERSIONS', destination_type: 'WEBSITE', promoted_object: { pixel_id: E_.META_PIXEL_ID, custom_event_type: goal === 'sales' ? 'PURCHASE' : 'LEAD' } };

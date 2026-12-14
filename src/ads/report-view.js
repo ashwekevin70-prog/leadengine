@@ -14,7 +14,7 @@ export async function gather() {
   const camps = (await q(`SELECT * FROM ad_campaigns ORDER BY id DESC LIMIT 20`)).rows, crs = (await q(`SELECT * FROM ad_creatives WHERE campaign_id = ANY($1) ORDER BY id`, [camps.map(c => c.id)])).rows;
   const spend = (await q(`SELECT campaign_ext, sum(spend) spend, sum(impressions) imp, sum(clicks) clicks, sum(platform_leads) leads FROM ad_metrics WHERE dim='ad' AND day > current_date - 14 GROUP BY 1`).catch(() => ({ rows: [] }))).rows;
   const campaigns = camps.map(c => ({ id: c.id, name: c.name, platform: c.platform, goal: c.goal, status: c.status, on_meta: !!c.ext_id, countries: c.countries, daily_budget: +c.daily_budget, created: c.created_at,
-    destination: c.plan?.destination, advantage_audience: c.plan?.advantage_audience,
+    destination: c.plan?.destination, advantage_audience: c.plan?.advantage_audience, advantage_placements: !!c.plan?.advantage_placements,
     adsets: (c.plan?.adsets || []).map(a => ({ name: a.name, countries: a.countries, daily_budget: a.daily_budget, age_min: a.age_min, age_max: a.age_max, interests: a.interests, audiences: (a.audience_ids || []).length })),
     last_14_days: spend.find(s => s.campaign_ext === c.ext_id) || null,
     ads: crs.filter(x => x.campaign_id === c.id).map(x => ({ id: x.id, angle: x.angle, status: x.status, on_meta: !!x.ext_id, headline: x.headline, description: x.description, button: x.cta,
@@ -26,7 +26,12 @@ export async function gather() {
     FROM subscribers WHERE coalesce(source,'') <> 'import'`)).rows[0];
   const updates = (await q(`SELECT name, at FROM app_flags ORDER BY at DESC LIMIT 8`)).rows;
   const email = await emailHealth();
-  return { at: new Date().toISOString(), settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email };
+  // Launch readiness: yes/no only, never the values.
+  const has = k => !!String(process.env[k] || '').trim();
+  const meta_setup = Object.fromEntries(['META_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID', 'META_PAGE_ID', 'META_PIXEL_ID', 'META_IG_USER_ID', 'META_PAGE_TOKEN', 'ANTHROPIC_API_KEY'].map(k => [k, has(k)]));
+  meta_setup.META_TEST_EVENT_CODE_on = has('META_TEST_EVENT_CODE');
+  meta_setup.synced = (await q(`SELECT count(*)::int n, max(updated_at) last FROM ad_entities WHERE platform='meta'`)).rows[0];
+  return { at: new Date().toISOString(), settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, meta_setup };
 }
 // Email delivery, counts only. Error texts have email addresses removed.
 const noMail = t => String(t || '').replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]').slice(0, 160);

@@ -75,6 +75,14 @@ test('meta: an ad with a tall picture gets feed and Stories/Reels pictures; fall
   assert.equal(spec.bodies[0].text, 'T'); assert.equal(spec.call_to_action_types[0], 'DOWNLOAD'); assert.ok(!ok.crs[0].object_story_spec.includes('link_data'));
   const no = await run(true); assert.equal(no.crs.length, 2); assert.equal(JSON.parse(no.crs[1].object_story_spec).link_data.image_hash, 'HF'); assert.equal(no.made.ads[1].length, 1);
 });
+test('meta: Advantage+ placements sends no placement list; Advantage+ audience keeps age 24 as the minimum', async () => {
+  calls.length = 0; let n = 0;
+  globalThis.fetch = fakeFetch([[/adimages/, { images: { f: { hash: 'H' } } }], [/graph/, () => ({ id: 'ID' + ++n })]]);
+  await meta.launch({ campaign: { name: 'C', plan: { advantage_audience: true, advantage_placements: true, adsets: [{ name: 'NG', countries: ['Nigeria'], daily_budget: 5, age_min: 24, age_max: 65 }] } },
+    creatives: [{ id: 1, headline: 'H', primary_text: 'T', cta: 'DOWNLOAD' }], siteUrl: 'https://join.example.com', image: async () => Buffer.from('x') });
+  const t = JSON.parse(calls.find(c => c.url.endsWith('/adsets')).body.targeting);
+  assert.equal(t.publisher_platforms, undefined); assert.equal(t.targeting_automation.advantage_audience, 1); assert.equal(t.age_min, 24); assert.deepEqual(t.age_range, [24, 65]);
+});
 test('google: oauth, entities, metrics, budget and conversion upload', async () => {
   calls.length = 0;
   globalThis.fetch = fakeFetch([[/oauth2/, { access_token: 'AT', expires_in: 3600 }], [/googleAds:search/, (u, o) => { const q = JSON.parse(o.body).query;

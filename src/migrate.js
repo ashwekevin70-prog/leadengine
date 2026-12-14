@@ -65,4 +65,5 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
 { const { budget7000 } = await import('./ads/seed-ng.js'); if (await budget7000(pool)) console.log('Nigeria campaign: ₦7,000 a day.'); }
 { const { fixSettingsAndDrafts } = await import('./ads/settings-fix.js'); const d = await fixSettingsAndDrafts(pool); if (d) console.log('Ads settings fixed: ' + d.join('; ') + '.'); }
 { const { fixSettingsAgain } = await import('./ads/settings-fix.js'); const d = await fixSettingsAgain(pool); if (d?.length) console.log('Ads settings fixed again: ' + d.join('; ') + '.'); }
+{ const { advantagePlus } = await import('./ads/seed-ng.js'); if (await advantagePlus(pool)) console.log('Nigeria campaign: Advantage+ audience and placements on.'); }
 console.log('Database ready'); await pool.end();
