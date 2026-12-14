@@ -64,6 +64,11 @@ export async function metrics(since, until) {
   return [...plain.map(r => row('ad', r, '')), ...split.map(r => row('placement', r, r.publisher_platform || '')),
     ...geo.map(r => arow('country', r, r.country || '')), ...demo.map(r => arow('age_gender', r, `${r.age || '?'}|${r.gender || '?'}`))];
 }
+// What the whole ad account spent on one day (YYYY-MM-DD, in the ad account's own time zone), read live from Meta.
+export async function daySpend(day) {
+  const j = await call('GET', `${act()}/insights`, { level: 'account', time_range: { since: day, until: day }, fields: 'spend,account_currency' });
+  const r = j.data?.[0]; return { spend: +(r?.spend || 0), currency: r?.account_currency || (await accountInfo()).currency };
+}
 export async function setStatus(e, status) { await call('POST', e.ext_id, { status }); }
 export async function setBudget(e, amount) { await accountInfo(); await call('POST', e.ext_id, { daily_budget: Math.round(amount * FACTOR) }); }
 // Cost cap: Meta tries to keep the average cost per result near this amount (it may spend less of the budget to do so).
