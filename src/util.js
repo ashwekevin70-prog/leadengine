@@ -22,6 +22,9 @@ const TITLES = {
   brother: 'Brother', bro: 'Brother', sister: 'Sister', sis: 'Sister',
   mr: '', mrs: 'Mrs', ms: '', miss: '', mister: '', madam: '', sir: '', };
 const cap1 = w => (w === w.toLowerCase() || w === w.toUpperCase()) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
+// The person's own first name without any title ("Pst. Dan Okoro" gives "Dan"), for matching, not greeting. Empty if only a title.
+export const givenName = n => { const words = String(n || '').replace(/[(),]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const w = words.find(x => !Object.hasOwn(TITLES, x.toLowerCase().replace(/\.+$/, ''))); return w ? cap1(w) : ''; };
 export const firstName = n => {
   const words = String(n || '').replace(/[(),]/g, ' ').trim().split(/\s+/).filter(Boolean), titles = [];
   let i = 0;

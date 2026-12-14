@@ -1,5 +1,6 @@
 // Meta Marketing API: Facebook + Instagram. No database in here, only calls to Meta.
 import { sha, isoFromName, nameFromIso, num, round2 } from './util.js';
+import { givenName } from '../util.js';
 const E = () => process.env, V = () => E().META_API_VERSION || 'v23.0';
 const act = () => 'act_' + String(E().META_AD_ACCOUNT_ID || '').replace(/^act_/, '');
 export const configured = () => !!(E().META_ACCESS_TOKEN && E().META_AD_ACCOUNT_ID);
@@ -70,11 +71,12 @@ export async function setBid(e, amount) { await accountInfo(); await call('POST'
 
 // Conversions API: tells Meta about each CONFIRMED subscriber so it can find more people like them.
 export async function sendLead(s, siteUrl) {
-  const E_ = E(), ua = s.user_agent, ip = s.consent_ip, first = String(s.name || '').trim().split(/\s+/)[0], iso = isoFromName(s.country);
+  const E_ = E(), ua = s.user_agent, ip = s.consent_ip, first = givenName(s.name).toLowerCase(), iso = isoFromName(s.country);
   const user = { em: [sha(s.email)], ...(first ? { fn: [sha(first)] } : {}), ...(iso ? { country: [sha(iso)] } : {}), ...(ip ? { client_ip_address: ip } : {}), ...(ua ? { client_user_agent: ua } : {}), ...(s.fbc ? { fbc: s.fbc } : {}), ...(s.fbp ? { fbp: s.fbp } : {}), external_id: [sha(s.id)] };
-  const src = String(s.landing_url || '').startsWith(siteUrl) ? s.landing_url : siteUrl;
+  // Meta limits what our site may share ("core setup"): no web address details after the domain and no custom details, so the page address is sent without them.
+  const src = (String(s.landing_url || '').startsWith(siteUrl) ? s.landing_url : siteUrl).split(/[?#]/)[0];
   await call('POST', `${E_.META_PIXEL_ID}/events`, {
-    data: [{ event_name: 'Lead', event_time: Math.floor(new Date(s.confirmed_at || Date.now()).getTime() / 1000), event_id: 'lead-' + s.id, action_source: 'website', event_source_url: src, user_data: user, custom_data: { content_name: E_.LEAD_MAGNET_NAME || 'Lead magnet' } }],
+    data: [{ event_name: 'Lead', event_time: Math.floor(new Date(s.confirmed_at || Date.now()).getTime() / 1000), event_id: 'lead-' + s.id, action_source: 'website', event_source_url: src, user_data: user }],
     ...(E_.META_TEST_EVENT_CODE ? { test_event_code: E_.META_TEST_EVENT_CODE } : {}),
   });
 }
@@ -151,7 +153,7 @@ export async function addAds({ campaign, adsetIds, creatives, siteUrl, image }) 
 // Tells Meta about a sale so it can match it to the ad that was clicked (needs value and currency).
 export async function sendPurchase(s, p, siteUrl) {
   if (!(p.amount > 0) || !p.currency) return false;
-  const first = String(s.name || '').trim().split(/\s+/)[0], iso = isoFromName(s.country);
+  const first = givenName(s.name).toLowerCase(), iso = isoFromName(s.country);
   const user = { em: [sha(s.email)], ...(first ? { fn: [sha(first)] } : {}), ...(iso ? { country: [sha(iso)] } : {}), ...(s.fbc ? { fbc: s.fbc } : {}), ...(s.fbp ? { fbp: s.fbp } : {}), external_id: [sha(s.id)] };
   await call('POST', `${E().META_PIXEL_ID}/events`, { data: [{ event_name: 'Purchase', event_time: Math.floor(Date.now() / 1000), event_id: p.event_id || `purchase-${s.id}-${Date.now()}`, action_source: 'website', event_source_url: process.env.SALES_URL || siteUrl, user_data: user, custom_data: { value: p.amount, currency: String(p.currency).toUpperCase(), content_name: p.product || 'purchase' } }], ...(E().META_TEST_EVENT_CODE ? { test_event_code: E().META_TEST_EVENT_CODE } : {}) });
   return true;

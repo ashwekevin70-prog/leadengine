@@ -73,3 +73,11 @@ test('the Pass it on box: workers are asked to send it to their Pastor', () => {
   assert.match(shareBox({ ...s, audience: 'worker' }), /Send this to your Pastor/);
   assert.match(shareBox(s), /Know a Pastor who needs this\?/);
 });
+
+import { givenName } from '../src/util.js';
+test('given name for Meta matching has no title', () => {
+  assert.equal(givenName('Pst. Dan Okoro'), 'Dan');
+  assert.equal(givenName('Rev Dr John'), 'John');
+  assert.equal(givenName('Pastor'), '');
+  assert.equal(givenName('ada obi'), 'Ada');
+});
