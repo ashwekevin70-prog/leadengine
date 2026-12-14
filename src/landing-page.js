@@ -120,7 +120,7 @@ export function renderLanding(v) {
 <h2>Get your free copy</h2><p class=lead>It arrives in your email in a minute.</p>
 ${C.bonus ? `<p class=bonus>${esc(C.bonus)}</p>` : ''}
 ${v.error ? `<div class=err role=alert>${esc(v.error)}</div>` : ''}
-<div class=f><label for=name>First name</label><input id=name name=name type=text required autocomplete=given-name maxlength=80 aria-describedby=name-h value="${esc(val.name || '')}"><span class=hint id=name-h aria-live=polite></span></div>
+<div class=f><label for=name>Your title and first name</label><input id=name name=name type=text required autocomplete=name placeholder="For example: Pst. John" maxlength=80 aria-describedby=name-h value="${esc(val.name || '')}"><span class=hint id=name-h aria-live=polite></span></div>
 <div class=f><label for=email>Email address</label><input id=email name=email type=email required autocomplete=email inputmode=email autocapitalize=off spellcheck=false maxlength=120 aria-describedby=email-h value="${esc(val.email || '')}"><span class=hint id=email-h aria-live=polite></span></div>
 ${countryField}
 <input type=hidden name=tz id=tz><input type=hidden name=ft value="${esc(v.formTime || '')}">

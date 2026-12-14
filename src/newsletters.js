@@ -129,7 +129,7 @@ ${rows.length ? `<table class=t><tr><th>Subject</th><th>Status</th><th>Sent</th>
 <label>Subject</label><input name=subject value="${esc(n.subject)}" maxlength=200 required><input type=hidden name=purpose value="${esc(n.purpose || 'teach')}">
 <label>Second subject to test (optional)</label><input name=subject_b value="${esc(n.subject_b || '')}" maxlength=200 placeholder="When set, you can test both on a slice of the list before everyone gets the winner">
 <label>Preview text (the line inboxes show after the subject)</label><input name=preheader value="${esc(n.preheader || '')}" maxlength=200 placeholder="40 to 90 characters that add a reason to open">
-<label>Text (plain text is best. Links become clickable by themselves. Merge tags: {{FirstName}} {{Name}} {{Country}})</label><textarea id=body name=body rows=16 style="width:100%" required>${esc(n.body)}</textarea>
+<label>Text (plain text is best. Links become clickable by themselves. Merge tags: {{FirstName}} (their title and first name, like Pastor Dan) {{Name}} {{Country}})</label><textarea id=body name=body rows=16 style="width:100%" required>${esc(n.body)}</textarea>
 <b>Who gets it</b> <span class=mini>(leave empty for everyone subscribed)</span>${filterFields(f)}
 <button>Save draft</button>
 ${aiConfigured() ? `<button formaction=/admin/newsletters/${n.id}/rewrite class=b2 style="margin-top:8px" onclick="return confirm('Rewrite your text in your style? Your points stay, the wording changes.')">Rewrite my text in my style</button>` : ''}

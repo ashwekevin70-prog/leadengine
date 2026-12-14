@@ -14,3 +14,13 @@ test('every ready-made email text is known, so unedited emails can be found', ()
   assert.ok(k.size > 50);
   assert.ok([...k].every(t => capitals(t) === t));
 });
+
+import { firstName, merge } from '../src/util.js';
+test('greeting uses the title they typed, written out', () => {
+  const cases = { 'Pst Dan Okoro': 'Pastor Dan', 'pst. dan': 'Pastor Dan', 'PST DAN': 'Pastor Dan', 'Rev Dr John Eze': 'Rev. Dr. John', 'Bishop': 'Bishop',
+    'Mrs Grace Obi': 'Grace', 'Pastor (Mrs) Grace Okon': 'Pastor Grace', 'prophet elijah': 'Prophet Elijah', 'Apst. Paul': 'Apostle Paul',
+    'Dan Okoro': 'Dan', '': '', 'Mr': '', 'Evang. Ruth': 'Evangelist Ruth', 'Bro Sam': 'Brother Sam' };
+  for (const [n, want] of Object.entries(cases)) assert.equal(firstName(n), want, n);
+  assert.equal(merge('Beloved {{FirstName}},', { name: 'Pst Dan Okoro' }, true), 'Beloved Pastor Dan,');
+  assert.equal(merge('Beloved {{FirstName}},', { name: 'Mr' }, true), 'Dearly Beloved,');
+});

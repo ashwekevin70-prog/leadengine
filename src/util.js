@@ -7,8 +7,32 @@ export const tidyName = n => {
   n = String(n || '').trim().replace(/\s+/g, ' ');
   return n && (n === n.toUpperCase() || n === n.toLowerCase()) ? n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : n;
 };
-// The first word of the name, titles kept ("Pst Dan" gives "Pst"). Empty when there is no name.
-export const firstName = n => String(n || '').trim().split(' ')[0] || '';
+// How we greet someone: their title (written out in full) and first name. "Pst Dan Okoro" gives "Pastor Dan",
+// "Rev Dr John Eze" gives "Rev. Dr. John", "bishop mike" gives "Bishop Mike", "Mrs Grace Obi" gives "Grace".
+// Empty when there is no name.
+const TITLES = {
+  pastor: 'Pastor', pst: 'Pastor', ps: 'Pastor', pstr: 'Pastor', past: 'Pastor', pr: 'Pastor',
+  bishop: 'Bishop', bp: 'Bishop', bish: 'Bishop', bshp: 'Bishop', archbishop: 'Archbishop', abp: 'Archbishop',
+  apostle: 'Apostle', apst: 'Apostle', apos: 'Apostle', apost: 'Apostle',
+  prophet: 'Prophet', proph: 'Prophet', prophetess: 'Prophetess',
+  evangelist: 'Evangelist', evang: 'Evangelist', evan: 'Evangelist', evg: 'Evangelist',
+  reverend: 'Reverend', rev: 'Rev.', revd: 'Rev.', rt: 'Rt.', venerable: 'Venerable', ven: 'Ven.',
+  elder: 'Elder', deacon: 'Deacon', dcn: 'Deacon', deaconess: 'Deaconess', dcns: 'Deaconess', minister: 'Minister',
+  dr: 'Dr.', doctor: 'Dr.', prof: 'Prof.', professor: 'Prof.', engr: 'Engr.', barr: 'Barr.', hon: 'Hon.', chief: 'Chief',
+  brother: 'Brother', bro: 'Brother', sister: 'Sister', sis: 'Sister',
+  mr: '', mrs: '', ms: '', miss: '', mister: '', madam: '', sir: '', };
+const cap1 = w => (w === w.toLowerCase() || w === w.toUpperCase()) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
+export const firstName = n => {
+  const words = String(n || '').replace(/[(),]/g, ' ').trim().split(/\s+/).filter(Boolean), titles = [];
+  let i = 0;
+  for (; i < words.length; i++) {
+    const k = words[i].toLowerCase().replace(/\.+$/, '');
+    if (!Object.hasOwn(TITLES, k)) break;
+    if (TITLES[k] && !titles.includes(TITLES[k]) && titles.length < 3) titles.push(TITLES[k]);
+  }
+  const first = words[i] ? cap1(words[i]) : '';
+  return [...titles, first].filter(Boolean).join(' ');
+};
 // No name: "Beloved {{FirstName}}," becomes "Dearly Beloved,", and any other {{FirstName}} becomes "Beloved".
 // raw = true for plain text (subject lines, preview text): names are inserted as typed, not HTML-escaped.
 export const merge = (t, s, raw = false) => { const f = firstName(s.name), e = raw ? x => String(x ?? '') : esc;

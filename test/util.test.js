@@ -5,8 +5,8 @@ test('tidyName fixes shouting and lowercase', () => {
   assert.equal(tidyName('SAMUEL OKORO'), 'Samuel Okoro'); assert.equal(tidyName('mary adeyemi'), 'Mary Adeyemi');
   assert.equal(tidyName('Kevin Ashwe'), 'Kevin Ashwe'); assert.equal(tidyName(''), '');
 });
-test('greeting: Beloved with the first word (titles kept), Dearly Beloved with no name', () => {
-  assert.equal(merge('Beloved {{FirstName}},', { name: 'Pst Dan Grc' }), 'Beloved Pst,');
+test('greeting: Beloved with their title and first name, Dearly Beloved with no name', () => {
+  assert.equal(merge('Beloved {{FirstName}},', { name: 'Pst Dan Grc' }), 'Beloved Pastor Dan,');
   assert.equal(merge('Beloved {{FirstName}},', { name: 'Ada Obi' }), 'Beloved Ada,');
   assert.equal(merge('<p>Beloved {{ FirstName }},</p>', { name: '' }), '<p>Dearly Beloved,</p>');
   assert.equal(merge('Thank you, {{FirstName}}.', { name: '  ' }), 'Thank you, Beloved.');
