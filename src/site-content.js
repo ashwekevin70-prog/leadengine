@@ -22,7 +22,7 @@ export const SITE_CONTENT = {
     description: 'Kevin Ashwe is a pastor, trainer and author in Abuja, Nigeria. He helps pastors build Churches with clear structure, faithful workers and healthy systems.',
     eyebrow: 'Pastor, trainer and author',
     h1: 'Helping Pastors Build Churches That Work, Grow, and Last',
-    lead: "I help pastors develop faithful leaders, establish effective Church systems, and build local Churches that function with order, grow in strength, and remain effective beyond the pastor's personal involvement in every operation.",
+    lead: "We help pastors develop faithful leaders, establish effective Church systems, and build local Churches that function with order, grow in strength, and remain effective beyond the pastor's personal involvement in every operation.",
     record: 'Since 2009, I have trained Church workers, written more than 60 books and manuals, and built a community of 6,000 pastors. Today our materials are used on four continents.',
     familyTitle: 'Our ministries',
     familyLead: 'Kevin Ashwe Ministries serves the local Church and the body of Christ through five arms:',
