@@ -25,7 +25,23 @@ export async function gather() {
     count(*) FILTER (WHERE confirmed_at > now() - interval '7 days') confirmed_week, count(*) FILTER (WHERE created_at > now() - interval '7 days' AND source ILIKE '%meta%') from_meta_week
     FROM subscribers WHERE coalesce(source,'') <> 'import'`)).rows[0];
   const updates = (await q(`SELECT name, at FROM app_flags ORDER BY at DESC LIMIT 8`)).rows;
-  return { at: new Date().toISOString(), settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates };
+  const email = await emailHealth();
+  return { at: new Date().toISOString(), settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email };
+}
+// Email delivery, counts only. Error texts have email addresses removed.
+const noMail = t => String(t || '').replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]').slice(0, 160);
+async function emailHealth() {
+  const queue = (await q(`SELECT coalesce(kind,'other') kind, status, count(*)::int n FROM email_queue WHERE coalesce(sent_at, scheduled_at) > now() - interval '7 days' GROUP BY 1,2 ORDER BY 1,2`)).rows;
+  const errors = (await q(`SELECT coalesce(kind,'other') kind, error, count(*)::int n, max(coalesce(sent_at, scheduled_at)) last FROM email_queue
+    WHERE error IS NOT NULL AND error <> '' AND coalesce(sent_at, scheduled_at) > now() - interval '7 days' GROUP BY 1,2 ORDER BY 3 DESC LIMIT 8`)).rows.map(r => ({ ...r, error: noMail(r.error) }));
+  const confirm = (await q(`SELECT count(*) FILTER (WHERE status='sent')::int sent, count(*) FILTER (WHERE status='failed')::int failed,
+    count(*) FILTER (WHERE status NOT IN ('sent','failed','skipped'))::int waiting, min(scheduled_at) FILTER (WHERE status NOT IN ('sent','failed','skipped')) oldest_waiting,
+    max(sent_at) last_sent FROM email_queue WHERE kind='confirm' AND scheduled_at > now() - interval '7 days'`)).rows[0];
+  const people = (await q(`SELECT to_char(created_at AT TIME ZONE 'Africa/Lagos', 'YYYY-MM-DD') signup_day, coalesce(source,'') source, status, count(*)::int n, count(confirmed_at)::int confirmed
+    FROM subscribers WHERE created_at > now() - interval '7 days' AND coalesce(source,'') <> 'import' GROUP BY 1,2,3 ORDER BY 1 DESC, 2, 3`)).rows;
+  const stopped = (await q(`SELECT coalesce(suppressed_reason,'') reason, count(*)::int n FROM subscribers WHERE status='suppressed' AND suppressed_at > now() - interval '30 days' GROUP BY 1`)).rows;
+  const last = (await q(`SELECT max(sent_at) last_sent_any FROM email_queue WHERE status='sent'`)).rows[0];
+  return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, ...last };
 }
 const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export function html(d) {
@@ -38,6 +54,8 @@ export function html(d) {
 ${d.campaigns.map(c => `<h2>${e(c.name)}</h2><table>${row('Status', c.status + (c.on_meta ? ' (on Meta)' : ' (not on Meta yet)'))}${row('Goal', `${c.goal}, ${c.destination === 'form' ? 'instant form' : 'signup page'}`)}${row('Daily budget', '₦' + c.daily_budget)}
 ${c.adsets.map(a => row('Ad set ' + a.name, `${(a.countries || []).join(', ')}, age ${a.age_min} to ${a.age_max}, ₦${a.daily_budget} a day`)).join('')}${c.last_14_days ? row('Last 14 days', `₦${Math.round(c.last_14_days.spend)} spent, ${c.last_14_days.imp} views, ${c.last_14_days.clicks} clicks`) : ''}</table>
 ${c.ads.map(x => `<div class=ad><b>${e(x.angle)}</b> <small>(${e(x.status)})</small><br>${e(x.headline)}<br><small>Picture: ${e(x.picture)}${x.tall_picture ? ', tall: ' + e(x.tall_picture) : ''}. Text: ${x.text_length} letters.</small>${x.checks.map(f => `<br><small>${e(f)}</small>`).join('')}</div>`).join('')}`).join('')}
+<h2>Email delivery (last 7 days)</h2><table>${row('Sender', d.email.provider)}${row('Confirmation emails sent', d.email.confirm.sent)}${row('Confirmation emails failed', d.email.confirm.failed)}${row('Confirmation emails still waiting', d.email.confirm.waiting)}${row('Last email of any kind sent', d.email.last_sent_any || 'never')}</table>
+${d.email.errors_7_days.length ? `<table>${d.email.errors_7_days.map(r => row(`${r.kind} (${r.n})`, r.error)).join('')}</table>` : '<p><small>No errors.</small></p>'}
 <h2>Recent agent actions</h2><table>${d.recent_actions.map(a => row(new Date(a.created_at).toISOString().slice(0, 16).replace('T', ' '), `${a.kind} ${a.target_name || ''}: ${a.status}`)).join('')}</table>`;
 }
 export function mount(app) {
