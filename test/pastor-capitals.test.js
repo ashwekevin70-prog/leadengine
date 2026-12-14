@@ -66,3 +66,10 @@ test('Church Worker letters: greeting, sign-off, no dashes, Pastor and Church wi
     assert.ok(l.subject.length <= 70 && l.preheader.length <= 120);
   }
 });
+
+import { shareBox } from '../src/share.js';
+test('the Pass it on box: workers are asked to send it to their Pastor', () => {
+  const s = { id: 5, token: '00000000-0000-0000-0000-000000000000', name: 'Sam' };
+  assert.match(shareBox({ ...s, audience: 'worker' }), /Send this to your Pastor/);
+  assert.match(shareBox(s), /Know a Pastor who needs this\?/);
+});
