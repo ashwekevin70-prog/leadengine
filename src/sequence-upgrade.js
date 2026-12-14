@@ -226,7 +226,7 @@ export async function fixMonthTwoPs(pool) {
 }
 
 // "Pass it on" box ({{SHARE_BOX}}) at the end of three follow-ups spread over the two months, and the welcome email
-// (app.js). Also links people who already joined through a share to the pastor who shared. Runs once ever.
+// (app.js). Also links people who already joined through a share to the Pastor who shared. Runs once ever.
 import { REF_SQL } from './share.js';
 export const SHARE_LETTERS = ['Pastor, who is pastoring you?', 'Build a praying team', 'What comes next from me'];
 export async function addShareBox(pool) {

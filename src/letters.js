@@ -4,9 +4,9 @@ import { gamma } from './ads/rules.js';
 
 // Each newsletter has one job. The helper writes differently for each.
 export const PURPOSES = {
-  teach: { label: 'Teach one idea', play: 'A value email. Name one problem pastors face, show what it reveals and what it costs, then give two to four steps a Church can take this week. No selling. The reader who never clicks should still be better off.' },
-  story: { label: 'Tell a story', play: 'Open in the middle of a real scene: a Sunday morning, a workers meeting, a pastor on the phone. Let the story carry the lesson. Draw one lesson out of it in plain words, then give one or two practical steps.' },
-  question: { label: 'Answer a reader question', play: 'Start with the question as a pastor might ask it (never with a real name). Answer it plainly and fully. Show the root cause, not just the symptom. End by inviting other questions.' },
+  teach: { label: 'Teach one idea', play: 'A value email. Name one problem Pastors face, show what it reveals and what it costs, then give two to four steps a Church can take this week. No selling. The reader who never clicks should still be better off.' },
+  story: { label: 'Tell a story', play: 'Open in the middle of a real scene: a Sunday morning, a workers meeting, a Pastor on the phone. Let the story carry the lesson. Draw one lesson out of it in plain words, then give one or two practical steps.' },
+  question: { label: 'Answer a reader question', play: 'Start with the question as a Pastor might ask it (never with a real name). Answer it plainly and fully. Show the root cause, not just the symptom. End by inviting other questions.' },
   resource: { label: 'Send readers to an article or resource', play: 'The job is the click. Give real value first, then open a question the link answers. Say plainly what they get when they click and how long it takes. Put the link on its own line, and repeat it once in a P.S.' },
   offer: { label: 'Invite readers to a paid resource', play: 'An honest, gentle invitation. The problem, what it costs to leave it, what the resource contains (be specific: chapters, templates, checklists), who it is for and who it is not for. One link, on its own line, repeated in a P.S. No fake urgency. Mention a deadline only if the notes give a real one.' },
   reengage: { label: 'Wake up quiet readers', play: 'Short: 120 to 200 words. Honest and personal. Remind them what they signed up for, give one quick win they can use today, and ask them to reply with one word so Kevin knows they still want the emails.' },
@@ -26,7 +26,7 @@ Preview text
 Opening
 - The first line must earn the second. Start with the reader's situation, a scene, or a sharp true statement. Never start with "I hope this finds you well" or with news about Kevin.
 Body
-- One email, one idea, one action. Write to one pastor ("you"), not to "pastors".
+- One email, one idea, one action. Write to one Pastor ("you"), not to "pastors".
 - Paragraphs of one to three short lines, so it reads easily on a phone.
 - Specific beats general: name the department, the meeting, the day of the week.
 Call to action

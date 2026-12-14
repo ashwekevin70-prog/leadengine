@@ -1,7 +1,7 @@
 // The two-month letters, rewritten for depth (Kevin Ashwe, December 2026). Same days, same testimonies, same rules as
-// sequence-v4.js; each letter now teaches one sharp idea with a tool the pastor can use that week.
+// sequence-v4.js; each letter now teaches one sharp idea with a tool the Pastor can use that week.
 // Swapped in once by upgradeLetters (sequence-upgrade.js), only for letters still word for word as first sent.
-// Day 1 now delivers the online scorecard ({{SCORECARD_LINK}}) and a link for the pastor's leaders ({{TEAM_SCORECARD_LINK}}).
+// Day 1 now delivers the online scorecard ({{SCORECARD_LINK}}) and a link for the Pastor's leaders ({{TEAM_SCORECARD_LINK}}).
 const SIG = 'Blessings,\nKevin Ashwe\nThe School of the Local Church';
 const BUNDLE = 'https://kevinashwe.selar.com/016120o510';
 const TAG = 'bought-church-structure-bundle';
@@ -23,11 +23,11 @@ Three rules for an honest score:
 
 3. Look at your highest root, not only your total. That root is where you start.
 
-Then do what most pastors never do. Send the scorecard to two or three leaders you trust and let them score the Church on their own:
+Then do what most Pastors never do. Send the scorecard to two or three leaders you trust and let them score the Church on their own:
 
 {{TEAM_SCORECARD_LINK}}
 
-How you will see their results: each time a leader finishes, I send you an email, and their answers appear on your scorecard page (the first button above), next to yours, with the signs where you see things most differently. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the pastor is the last person to see what everyone else already sees.
+How you will see their results: each time a leader finishes, I send you an email, and their answers appear on your scorecard page (the first button above), next to yours, with the signs where you see things most differently. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the Pastor is the last person to see what everyone else already sees.
 
 The same page shows your way forward: where to start and your first three steps.
 
@@ -44,7 +44,7 @@ Apostle Goma Raphael leads Glory Domain International in Accra, Ghana. He gave h
 
 "Imagine some of them apologising to me after reading the book, pointing out their wrongs. Every one of them has become easier to lead and be trained."
 
-Here is what most pastors miss. A worker who comes late, skips rehearsal or disappears for a month is rarely rebellious. Nobody ever told them, clearly and in writing, what was expected.
+Here is what most Pastors miss. A worker who comes late, skips rehearsal or disappears for a month is rarely rebellious. Nobody ever told them, clearly and in writing, what was expected.
 
 You cannot correct someone for breaking a rule they never knew.
 
@@ -53,7 +53,7 @@ So before you correct anyone this year, give every worker a one-page worker cove
 1. I will be at my post 30 minutes before service.
 2. I will attend the monthly workers' meeting.
 3. If I cannot serve, I will tell my head of department 48 hours ahead.
-4. I will serve with the same attitude whether the pastor is watching or not.
+4. I will serve with the same attitude whether the Pastor is watching or not.
 5. I will submit to correction from my head of department.
 
 Read it together. Let each worker sign it. Renew it every January.
@@ -118,7 +118,7 @@ If two of the four are empty, you are not lazy and you are not backsliding. You 
 
 Jesus gave His disciples rest while the crowd was still coming.
 
-Pst Felix Idubor wrote to me: "If I had known all these teachings, I wouldn't have made the many mistakes I made." Many of those mistakes are made by tired pastors.
+Pst Felix Idubor wrote to me: "If I had known all these teachings, I wouldn't have made the many mistakes I made." Many of those mistakes are made by tired Pastors.
 
 {{SIG}}
 
@@ -143,7 +143,7 @@ Ask a trusted believer from another Church, someone your members do not know, to
 
 Then take them to lunch and listen. Do not explain or defend. Just write.
 
-Most pastors who do this discover the same thing: the problem was never the preaching. It was moments 2, 3 and 9, and every one of them depends on a team that knows its job.
+Most Pastors who do this discover the same thing: the problem was never the preaching. It was moments 2, 3 and 9, and every one of them depends on a team that knows its job.
 
 Fix the lowest score first. Then invite another secret visitor in three months.
 
@@ -184,10 +184,10 @@ Pastor Demola Atanda wrote that clear, simple teaching "has helped me in having 
 
 P.S. Before you preach, write down the one sentence you want your Church to remember. If you cannot write it, the people will not remember it.`),
 
-e(13, 'What pastors in five countries told me', 'Different countries. Same problems. Same tools.', `
-For two weeks I have shown you what is broken and why. Today, the honest question: why do so many pastors who know this still do not fix it?
+e(13, 'What Pastors in five countries told me', 'Different countries. Same problems. Same tools.', `
+For two weeks I have shown you what is broken and why. Today, the honest question: why do so many Pastors who know this still do not fix it?
 
-Not because they do not care. Because building it from nothing is a huge amount of work. Job descriptions for every role. Procedures for every department. Forms, checklists, a finance manual, a follow-up system. Most pastors start, get busy, and the papers stay half written.
+Not because they do not care. Because building it from nothing is a huge amount of work. Job descriptions for every role. Procedures for every department. Forms, checklists, a finance manual, a follow-up system. Most Pastors start, get busy, and the papers stay half written.
 
 That is why I wrote it all for you.
 
@@ -213,7 +213,7 @@ If the materials do not add value to your ministry after you apply them, you can
 
 {{SIG}}
 
-P.S. Tomorrow I will answer the questions pastors ask me most about the bundle.`, { skip_tag: TAG, buyer_body: `Beloved {{FirstName}},
+P.S. Tomorrow I will answer the questions Pastors ask me most about the bundle.`, { skip_tag: TAG, buyer_body: `Beloved {{FirstName}},
 
 For two weeks I have shown you what is broken and why. You already have the bundle that fixes it. So here is the honest question: is it working in your Church yet, or is it sitting in a folder?
 
@@ -234,7 +234,7 @@ ${SIG}` }),
 e(20, 'Raise more preachers in your Church', 'Never let anyone preach on Sunday whom you have not heard twice in a smaller room.', `
 If you fell sick this Sunday, who would preach?
 
-In many Churches the honest answer is "nobody I trust." So the pastor preaches sick, tired and travelling, and the Church can only grow as far as one voice can carry it.
+In many Churches the honest answer is "nobody I trust." So the Pastor preaches sick, tired and travelling, and the Church can only grow as far as one voice can carry it.
 
 Paul built differently. He told Timothy to commit the word to faithful men who could teach others also. That is a pipeline, not a hope.
 
@@ -324,7 +324,7 @@ Here is how to build groups that last and multiply:
 
 4. Use one simple pattern: welcome, prayer, three questions on Sunday's message, and care for one another.
 
-5. Ask for a weekly report in four lines: who came, who was absent, who needs care, any prayer request for the pastor.
+5. Ask for a weekly report in four lines: who came, who was absent, who needs care, any prayer request for the Pastor.
 
 That report changes everything. When someone is sick or absent, you know by Monday. You are no longer the only one carrying the whole Church.
 
@@ -335,7 +335,7 @@ That report changes everything. When someone is sick or absent, you know by Mond
 P.S. If you are starting house fellowships for the first time and have questions, just reply and ask. I read every message.`),
 
 e(28, 'Is Church attendance optional?', 'Track names, not numbers.', `
-Many pastors tell me members come only when they feel like it.
+Many Pastors tell me members come only when they feel like it.
 
 Pst Ebenezer Amofa from Ghana faced this. He taught his Church a series called "Is Church Attendance Compulsory?" and wrote to me:
 
@@ -351,7 +351,7 @@ So set up the three week rule:
 
 1. Each house fellowship leader or department head keeps a simple attendance list of their people.
 2. Any member absent two Sundays in a row gets a call. "We missed you. Is everything well?"
-3. Any member absent three Sundays is reported to the pastor.
+3. Any member absent three Sundays is reported to the Pastor.
 
 Most people do not leave a Church in one day. They drift for weeks, waiting to see if anyone notices. When nobody calls, they conclude they were never needed.
 
@@ -361,8 +361,8 @@ Most people do not leave a Church in one day. They drift for weeks, waiting to s
 
 P.S. I have a full teaching material on this called "Is Church Attendance Compulsory?". If you would like to know more about it, just reply and ask.`),
 
-e(30, 'Build a praying team', 'A pastor who prays alone carries a weight God never gave to one man.', `
-Many pastors pray alone for their Church. It is a weight God never gave to one man. Moses needed Aaron and Hur to hold up his hands.
+e(30, 'Build a praying team', 'A Pastor who prays alone carries a weight God never gave to one man.', `
+Many Pastors pray alone for their Church. It is a weight God never gave to one man. Moses needed Aaron and Hur to hold up his hands.
 
 But a praying team that is just "everyone who comes to prayer meeting" fades within months. It needs structure like any other department.
 
@@ -370,7 +370,7 @@ But a praying team that is just "everyone who comes to prayer meeting" fades wit
 
 2. Give each one a watch. Assign each intercessor one day of the week, so the Church is covered every day, not only on prayer night.
 
-3. Give them a written list each month: the Church's programmes, the sick, new converts, workers, the pastor's family and the nation. Vague prayer fades. Specific prayer endures.
+3. Give them a written list each month: the Church's programmes, the sick, new converts, workers, the Pastor's family and the nation. Vague prayer fades. Specific prayer endures.
 
 4. Cover every service. Two intercessors pray during each Sunday service, for the preaching and for the visitors.
 
@@ -389,7 +389,7 @@ P.S. Write down the names of the Aaron and Hur in your Church. Then call them th
 e(32, 'One-to-one mentoring that multiplies', 'I do, you watch. We do. You do, I watch. You do.', `
 Jesus preached to crowds, but He built twelve, and most of all three.
 
-Most pastors mentor by talking. Jesus mentored by taking people with Him. That is the difference between information and transformation.
+Most Pastors mentor by talking. Jesus mentored by taking people with Him. That is the difference between information and transformation.
 
 Use the four step pattern Jesus used with His disciples:
 
@@ -422,13 +422,13 @@ P.S. Write down the names of the two or three people you will start mentoring th
 e(34, 'When criticism comes', 'Separate the message from the messenger.', `
 Every leader is criticised. Moses was. David was. Paul was. Jesus was.
 
-Most pastors make one of two mistakes. Some defend themselves at once and lose the lesson. Others take every word to heart and lose their peace. Both happen for the same reason: they mix up the message and the messenger.
+Most Pastors make one of two mistakes. Some defend themselves at once and lose the lesson. Others take every word to heart and lose their peace. Both happen for the same reason: they mix up the message and the messenger.
 
 So use three filters, in this order:
 
 1. Is it true? Even partly? Ask God and one honest friend. Even unfair criticism often holds a grain worth keeping.
 
-2. Is it mine to fix? Some complaints belong to a department head, not the pastor. Send them there.
+2. Is it mine to fix? Some complaints belong to a department head, not the Pastor. Send them there.
 
 3. What does the messenger need? Sometimes the criticism is really a cry: "I feel unseen." Meet the need and the criticism often disappears.
 
@@ -438,26 +438,26 @@ The 24 hour rule. Never reply to criticism on the day you receive it. Pray first
 
 The private room rule. Never settle in public what should be discussed privately. Invite the person to talk face to face, and thank them for coming.
 
-When you are wrong, say so simply. Nothing builds trust faster than a pastor who can say, "You are right. I will change that."
+When you are wrong, say so simply. Nothing builds trust faster than a Pastor who can say, "You are right. I will change that."
 
 "A soft answer turneth away wrath: but grievous words stir up anger." (Proverbs 15:1, KJV)
 
-A Church where honest concerns are welcomed stays healthy. A Church where they are punished stops telling the pastor the truth.
+A Church where honest concerns are welcomed stays healthy. A Church where they are punished stops telling the Pastor the truth.
 
 {{SIG}}
 
 P.S. Not every criticism deserves an answer. But every criticism deserves a prayer before you decide what to do with it.`),
 
 e(36, 'Your family is your first congregation', 'Your family should never pay for your structure.', `
-Ask a pastor's child what Church cost them, and many will answer in one word: "Daddy." Or "Mummy."
+Ask a Pastor's child what Church cost them, and many will answer in one word: "Daddy." Or "Mummy."
 
-Here is a hard truth. When the structure of a Church is weak, the pastor's family pays for it. Every call comes to the pastor, so dinner is interrupted. Every crisis needs the pastor, so the day off disappears.
+Here is a hard truth. When the structure of a Church is weak, the Pastor's family pays for it. Every call comes to the Pastor, so dinner is interrupted. Every crisis needs the Pastor, so the day off disappears.
 
 So protecting your family is not only a matter of discipline. It is a matter of structure.
 
 Make three agreements with your leaders and announce them:
 
-1. Office hours. Members know when the pastor is available. Outside those hours, only true emergencies come to you, and your leaders know what counts as one.
+1. Office hours. Members know when the Pastor is available. Outside those hours, only true emergencies come to you, and your leaders know what counts as one.
 
 2. A protected day. One day a week belongs to your family. A named leader handles everything that day.
 
@@ -484,7 +484,7 @@ Pressure may raise one offering. Trust raises a giving Church for years.
 
 Trust is not a feeling. It is a system members can see. Here is the simplest one:
 
-1. Two people, always. No one person ever handles the offering alone. Not the pastor, not the treasurer.
+1. Two people, always. No one person ever handles the offering alone. Not the Pastor, not the treasurer.
 
 2. Count immediately, in the same room, by two counters who are not related.
 
@@ -496,7 +496,7 @@ Trust is not a feeling. It is a system members can see. Here is the simplest one
 
 Then teach giving as worship, briefly and often, never with shame. And let your leaders lead quietly by example.
 
-Here is what pastors discover: when members can see where money goes, they give more, without being pushed.
+Here is what Pastors discover: when members can see where money goes, they give more, without being pushed.
 
 "Providing for honest things, not only in the sight of the Lord, but also in the sight of men." (2 Corinthians 8:21, KJV)
 
@@ -522,7 +522,7 @@ Saturday: an invitation to Sunday that members can forward to a friend.
 Three rules for the owner:
 1. No photos of children or prayer requests without permission.
 2. Reply to every message within a day. A question ignored online is a visitor ignored at the door.
-3. Never post anything in anger. If in doubt, wait and ask the pastor.
+3. Never post anything in anger. If in doubt, wait and ask the Pastor.
 
 Done steadily for three months, this keeps members connected all week and gives them something simple to share.
 
@@ -544,7 +544,7 @@ Day 2: a call. "How are you? Any questions about what happened on Sunday?"
 Week 1: a visit, or a meeting after service. Start the foundation class.
 Weeks 1 to 4: four short lessons: salvation, the Bible and prayer, the Holy Spirit, and the Church and baptism.
 Week 3: connect them to a house fellowship.
-Day 30: the pastor or a leader reviews with the spiritual parent. Are they attending? Reading? Connected to at least three people?
+Day 30: the Pastor or a leader reviews with the spiritual parent. Are they attending? Reading? Connected to at least three people?
 
 That last question matters most. A new believer who has three friends in the Church after a month usually stays. One with none usually leaves.
 
@@ -597,9 +597,9 @@ Prophet Aminaba Solomon, Ghana:
 "Words cannot tell how much you are molding me and our Church through the Material."
 
 Pst Joshua Obinna:
-"It was truly worth it and I have made a lot of recommendations to other pastors who I feel need to have it."
+"It was truly worth it and I have made a lot of recommendations to other Pastors who I feel need to have it."
 
-Here is what they discovered. When leaders have clear roles, written procedures and real training, three things happen. They stop waiting for the pastor. They start correcting problems before the pastor hears about them. And they begin to carry the work with joy instead of fear.
+Here is what they discovered. When leaders have clear roles, written procedures and real training, three things happen. They stop waiting for the Pastor. They start correcting problems before the Pastor hears about them. And they begin to carry the work with joy instead of fear.
 
 The Efficient Church Structure and System Bundle gives you everything you need to take your leaders through that change: roles, procedures, training and templates in one place:
 ${BUNDLE}
@@ -626,7 +626,7 @@ ${SIG}` }),
 e(48, 'When two leaders fall out', 'Write the process down before you need it.', `
 Few things hurt a Church like two leaders who will not speak to each other. Soon their departments take sides, and the whole Church feels it.
 
-Here is why it gets worse in most Churches: there is no process. So every conflict ends up on the pastor's desk, and whatever the pastor decides, one side feels the pastor took sides.
+Here is why it gets worse in most Churches: there is no process. So every conflict ends up on the Pastor's desk, and whatever the Pastor decides, one side feels the Pastor took sides.
 
 Jesus gave us the process in Matthew 18. Write it down for your leaders in four steps:
 
@@ -634,7 +634,7 @@ Jesus gave us the process in Matthew 18. Write it down for your leaders in four 
 
 2. Take one or two witnesses. If that fails, a respected leader joins them. Not a friend of either side.
 
-3. Bring it to leadership. Only then does it reach the pastor or the leadership team.
+3. Bring it to leadership. Only then does it reach the Pastor or the leadership team.
 
 4. Agree and follow up. Each person says what they will do differently. Someone checks in two weeks later.
 
@@ -667,7 +667,7 @@ Build appreciation into your structure so it does not depend on your mood:
 
 2. Notice the hidden workers. Cleaners, counters, sound and media. They rarely hear their names.
 
-3. Keep a birthday list for workers, and have someone send a message from the pastor on the day.
+3. Keep a birthday list for workers, and have someone send a message from the Pastor on the day.
 
 4. Celebrate milestones. Five years of faithful service deserves a public moment.
 
@@ -684,9 +684,9 @@ Pst Chuks Divine wrote: "You are not only a voice to the congregations but also 
 P.S. Choose one worker to thank by name this Sunday, using the formula. It costs you nothing, and they will remember it for years.`),
 
 e(52, 'Plan a quarter of sermons at once', 'Saturday night is the most expensive time to prepare a sermon.', `
-Many pastors begin Sunday's sermon on Saturday night. It works for a while. But it is the most expensive way to preach.
+Many Pastors begin Sunday's sermon on Saturday night. It works for a while. But it is the most expensive way to preach.
 
-It costs you sleep. It costs your Church balance, because a sermon written in a hurry feeds the Church what the pastor is feeling that week, not what the Church needs that season. And it costs your team, because the choir, media and house fellowships cannot prepare for a message nobody knows.
+It costs you sleep. It costs your Church balance, because a sermon written in a hurry feeds the Church what the Pastor is feeling that week, not what the Church needs that season. And it costs your team, because the choir, media and house fellowships cannot prepare for a message nobody knows.
 
 So plan one quarter at a time, in one afternoon:
 
@@ -713,7 +713,7 @@ P.S. Ask two or three of your leaders what they think the Church needs to hear i
 e(54, 'The visit people never forget', 'In a growing Church, care must be organised or it disappears.', `
 Members forget many sermons. They never forget who came when their mother died.
 
-In a small Church, the pastor can visit everyone. In a growing Church, if care is not organised, it simply disappears. The people who fall through the cracks are usually the quiet ones, and they leave quietly too.
+In a small Church, the Pastor can visit everyone. In a growing Church, if care is not organised, it simply disappears. The people who fall through the cracks are usually the quiet ones, and they leave quietly too.
 
 Here is a simple care system:
 
@@ -805,7 +805,7 @@ Pst Chinedu Uzoma wrote to me: "I have never bought a book that never increased 
 
 Two small requests:
 
-1. If my letters have helped you, pass the book on to a pastor or leader who needs it. Your own sharing link is below.
+1. If my letters have helped you, pass the book on to a Pastor or leader who needs it. Your own sharing link is below.
 
 2. If you ever want to stop receiving my emails, the unsubscribe link is at the bottom of every one. No hard feelings.
 
@@ -817,4 +817,4 @@ P.S. Reply and tell me what you would most like me to write about next.`),
 ];
 
 // Wording changed after the first version went live: [old, new], applied once by fixLetterLines (sequence-upgrade.js).
-export const LINE_FIX = [["Their answers come back to you, next to yours. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the pastor is the last person to see what everyone else already sees.", "How you will see their results: each time a leader finishes, I send you an email, and their answers appear on your scorecard page (the first button above), next to yours, with the signs where you see things most differently. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the pastor is the last person to see what everyone else already sees.\n\nThe same page shows your way forward: where to start and your first three steps."], ["The scorecard names it. My next lessons show you how to fix it.", "The scorecard names it. My next lessons show you how to fix it, root by root."], ["It is the Church Structure Scorecard: 23 signs, each scored 0, 1 or 2. It takes about ten minutes and adds up your score for you.", "It is the Church Structure Scorecard: 23 signs, each scored 0, 1 or 2, in about ten minutes."]];
+export const LINE_FIX = [["Their answers come back to you, next to yours. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the Pastor is the last person to see what everyone else already sees.", "How you will see their results: each time a leader finishes, I send you an email, and their answers appear on your scorecard page (the first button above), next to yours, with the signs where you see things most differently. Where you gave a sign 0 and a leader gave it 2, you have found your most important conversation. Very often the Pastor is the last person to see what everyone else already sees.\n\nThe same page shows your way forward: where to start and your first three steps."], ["The scorecard names it. My next lessons show you how to fix it.", "The scorecard names it. My next lessons show you how to fix it, root by root."], ["It is the Church Structure Scorecard: 23 signs, each scored 0, 1 or 2. It takes about ten minutes and adds up your score for you.", "It is the Church Structure Scorecard: 23 signs, each scored 0, 1 or 2, in about ten minutes."]];

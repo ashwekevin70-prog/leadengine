@@ -19,13 +19,13 @@ export const STEPS_V2 = [
  {
   "day": 5,
   "subject": "What Bishop Felix found in his church",
-  "body": "Beloved {{FirstName}},\n\nBishop Felix Young is the General Overseer of Greenfield Ministry in Nigeria. This is what he wrote to me:\n\n\"Your teachings have encouraged me to examine my church structure and identify the skills I lack. With the materials provided, I have been able to improve myself and train my ministers effectively.\"\n\nNotice what he did first. He examined his structure. Then he found what was missing. Then he trained his people.\n\nThat is exactly what the 23 signs are for. They are not there to discourage you. They show you where to start.\n\nGo through the list this week and tick every sign you see in your church. You may find more than you expected. That is fine. Every pastor I know has found some.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "body": "Beloved {{FirstName}},\n\nBishop Felix Young is the General Overseer of Greenfield Ministry in Nigeria. This is what he wrote to me:\n\n\"Your teachings have encouraged me to examine my church structure and identify the skills I lack. With the materials provided, I have been able to improve myself and train my ministers effectively.\"\n\nNotice what he did first. He examined his structure. Then he found what was missing. Then he trained his people.\n\nThat is exactly what the 23 signs are for. They are not there to discourage you. They show you where to start.\n\nGo through the list this week and tick every sign you see in your church. You may find more than you expected. That is fine. Every Pastor I know has found some.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
   "skip_tag": null
  },
  {
   "day": 8,
   "subject": "Fix three signs, not twenty-three",
-  "body": "Beloved {{FirstName}},\n\nBy now you may have ticked several of the 23 signs. Please do not try to fix them all at once.\n\nHere is a simple way to begin:\n\n1. Choose the three signs that hurt your church the most.\n2. For each one, ask: who, apart from me, could carry this with some training?\n3. Write down how the task should be done, step by step, so it does not live only in your head.\n\nThat third step matters more than it looks. Remember sign 14: \"Nothing in the Church Is Documented.\" When everything lives in the pastor's head, every question ends with \"Ask Pastor.\" \n\nA church grows when its work is shared by a trained team, not carried by one person. Structure is simply how you make that happen.\n\nWhich three did you choose? Hit reply and tell me.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "body": "Beloved {{FirstName}},\n\nBy now you may have ticked several of the 23 signs. Please do not try to fix them all at once.\n\nHere is a simple way to begin:\n\n1. Choose the three signs that hurt your church the most.\n2. For each one, ask: who, apart from me, could carry this with some training?\n3. Write down how the task should be done, step by step, so it does not live only in your head.\n\nThat third step matters more than it looks. Remember sign 14: \"Nothing in the Church Is Documented.\" When everything lives in the Pastor's head, every question ends with \"Ask Pastor.\" \n\nA church grows when its work is shared by a trained team, not carried by one person. Structure is simply how you make that happen.\n\nWhich three did you choose? Hit reply and tell me.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
   "skip_tag": null
  },
  {
@@ -63,9 +63,9 @@ export const STEPS_V2 = [
 },
 {
   "day": 15,
-  "subject": "Questions pastors ask me about the bundle",
+  "subject": "Questions Pastors ask me about the bundle",
   "isNew": true,
-  "body": "Beloved {{FirstName}},\n\nWhen I share the Efficient Church Structure and System Bundle, pastors often ask me the same questions. Here are my honest answers.\n\n\"My church is small. Is this for me?\"\nYes. The best time to put structure in place is before the church grows, not after. Take what fits your church now and add the rest as you grow.\n\n\"I am not in Nigeria. Will it work for us?\"\nMinistries in many countries use it. Pastors have written to me from Ireland, South Africa and beyond. Church structure problems look the same everywhere.\n\n\"What if it does not help us?\"\nIf the materials do not add value to your ministry after you apply them, you can ask for a refund.\n\n\"I have another question.\"\nMessage us on WhatsApp: +2348062226124. A real person will answer.\n\nYou can see everything inside the bundle here:\nhttps://kevinashwe.selar.com/016120o510\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "body": "Beloved {{FirstName}},\n\nWhen I share the Efficient Church Structure and System Bundle, Pastors often ask me the same questions. Here are my honest answers.\n\n\"My church is small. Is this for me?\"\nYes. The best time to put structure in place is before the church grows, not after. Take what fits your church now and add the rest as you grow.\n\n\"I am not in Nigeria. Will it work for us?\"\nMinistries in many countries use it. Pastors have written to me from Ireland, South Africa and beyond. Church structure problems look the same everywhere.\n\n\"What if it does not help us?\"\nIf the materials do not add value to your ministry after you apply them, you can ask for a refund.\n\n\"I have another question.\"\nMessage us on WhatsApp: +2348062226124. A real person will answer.\n\nYou can see everything inside the bundle here:\nhttps://kevinashwe.selar.com/016120o510\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
   "skip_tag": BUNDLE_TAG
  },
  {
@@ -92,7 +92,7 @@ export const STEPS_V2 = [
   "body": "Beloved {{FirstName}},\n\nApostle Thabo Tukela from South Africa wrote to me:\n\n\"I've been looking for these materials for many years and I never found them until I met you.\"\n\nMaybe you have been searching too. If so, you do not need to keep building everything alone.\n\nThe Efficient Church Structure and System Bundle gives you the roles, systems and training materials in one place, ready to use with your team:\nhttps://kevinashwe.selar.com/016120o510\n\nThis is the last time I will write about the bundle for a while. From here on, my emails are about helping you build.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
   "skip_tag": BUNDLE_TAG,
   "buyer_subject": "How is it going, {{FirstName}}?",
-  "buyer_body": "Beloved {{FirstName}},\n\nIt has been a few days since you got the bundle. How is it going?\n\nHave you started with one department?\nWhat worked?\nWhat was hard?\n\nHit reply and tell me in a sentence or two. I read every reply, and your answer helps me know what to teach next.\n\nAnd if the bundle has helped your Church, I would be grateful if you told me in a few words. With your permission, your words may encourage another pastor who is still searching.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church"
+  "buyer_body": "Beloved {{FirstName}},\n\nIt has been a few days since you got the bundle. How is it going?\n\nHave you started with one department?\nWhat worked?\nWhat was hard?\n\nHit reply and tell me in a sentence or two. I read every reply, and your answer helps me know what to teach next.\n\nAnd if the bundle has helped your Church, I would be grateful if you told me in a few words. With your permission, your words may encourage another Pastor who is still searching.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church"
  },
  {
   "day": 22,
@@ -112,7 +112,7 @@ export const STEPS_V2 = [
   "day": 30,
   "subject": "What comes next from me",
   "isNew": true,
-  "body": "Beloved {{FirstName}},\n\nIt has been a month since you downloaded the 23 signs. Thank you for reading my emails.\n\nFrom now on, I will write to you from time to time with practical help on church structure, systems and leadership. Short letters you can use the same week.\n\nTwo small requests:\n\n1. If my letters are helping you, forward this one to a pastor or leader who needs it. They can get their own free copy of the manual here: https://join.kevinashwe.com\n2. If you ever want to stop receiving my emails, the unsubscribe link is at the bottom of every one. No hard feelings.\n\nKeep building. Your church is worth it.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
+  "body": "Beloved {{FirstName}},\n\nIt has been a month since you downloaded the 23 signs. Thank you for reading my emails.\n\nFrom now on, I will write to you from time to time with practical help on church structure, systems and leadership. Short letters you can use the same week.\n\nTwo small requests:\n\n1. If my letters are helping you, forward this one to a Pastor or leader who needs it. They can get their own free copy of the manual here: https://join.kevinashwe.com\n2. If you ever want to stop receiving my emails, the unsubscribe link is at the bottom of every one. No hard feelings.\n\nKeep building. Your church is worth it.\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church",
   "skip_tag": null
  }
 ];

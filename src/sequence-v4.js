@@ -47,7 +47,7 @@ Here is something you can do this month:
 
 1. Set aside 20 minutes at your next workers' meeting for teaching, not announcements.
 
-2. Teach three marks of a faithful worker: they are present before the service starts, they finish what they agree to do, and they serve the same way when the pastor is not watching.
+2. Teach three marks of a faithful worker: they are present before the service starts, they finish what they agree to do, and they serve the same way when the Pastor is not watching.
 
 3. Ask each worker to choose one of the three to grow in this month. Check on it at the next meeting.
 
@@ -85,7 +85,7 @@ Most visitors do not leave because they disliked the Church. They leave because 
 P.S. Whoever makes the calls, give them the list of first timers every Monday morning. A name on paper gets called. A name kept in memory gets forgotten.`),
 
 e(7, 'Pastor, who is pastoring you?', 'Sign 21 is where the six roots end up. Here is how to guard your own soul.', `
-Every pastor carries others. Few have someone carrying them.
+Every Pastor carries others. Few have someone carrying them.
 
 Sign 21 in the book says: "You Are Exhausted, Disillusioned, and Questioning Your Calling." It is not a separate root. It is where all six roots end up when nothing changes.
 
@@ -93,7 +93,7 @@ So today, a letter about you.
 
 1. Take a real weekly rest. One day, or at least half a day, that is protected. Your phone stays off. Your family knows it is theirs.
 
-2. Find one person you can be honest with. A mentor, an older pastor, a trusted friend outside your Church. Meet or call once a month.
+2. Find one person you can be honest with. A mentor, an older Pastor, a trusted friend outside your Church. Meet or call once a month.
 
 3. Feed yourself before you feed others. Read the Bible for your own soul, not only for Sunday's sermon.
 
@@ -103,7 +103,7 @@ So today, a letter about you.
 
 Jesus gave His disciples rest while the crowd was still coming.
 
-Pst Felix Idubor wrote to me: "If I had known all these teachings, I wouldn't have made the many mistakes I made." Many of those mistakes are made by tired pastors.
+Pst Felix Idubor wrote to me: "If I had known all these teachings, I wouldn't have made the many mistakes I made." Many of those mistakes are made by tired Pastors.
 
 {{SIG}}
 
@@ -169,8 +169,8 @@ Clear teaching changes people. Clear actions help them change faster.
 
 P.S. Before you preach, write down the one sentence you want your Church to remember. If you cannot write it, the people will not remember it.`),
 
-e(13, 'What pastors in five countries told me', 'Real words from pastors who put structure in place.', `
-This week we have walked through the six roots. Today I want you to hear from pastors who did the work.
+e(13, 'What Pastors in five countries told me', 'Real words from Pastors who put structure in place.', `
+This week we have walked through the six roots. Today I want you to hear from Pastors who did the work.
 
 From Ireland, Pst Caleb T:
 "Having faced challenges with structure, follow-up, workers, retention and sustainable systems, I now understand the importance of what you have put together."
@@ -196,9 +196,9 @@ If the materials do not add value to your ministry after you apply them, you can
 
 {{SIG}}
 
-P.S. Tomorrow I will answer the questions pastors ask me most about the bundle.`, { skip_tag: TAG, buyer_body: `Beloved {{FirstName}},
+P.S. Tomorrow I will answer the questions Pastors ask me most about the bundle.`, { skip_tag: TAG, buyer_body: `Beloved {{FirstName}},
 
-This week we walked through the six roots, and you already have the bundle that goes with them. Today I want you to hear from pastors who did the work.
+This week we walked through the six roots, and you already have the bundle that goes with them. Today I want you to hear from Pastors who did the work.
 
 From Ireland, Pst Caleb T:
 "Having faced challenges with structure, follow-up, workers, retention and sustainable systems, I now understand the importance of what you have put together."
@@ -217,7 +217,7 @@ ${SIG}` }),
 e(20, 'Raise more preachers in your Church', 'When only one person can preach, the Church can only go as far as that voice.', `
 If you fell sick this Sunday, who would preach?
 
-In many Churches, the honest answer is "nobody I trust." So the pastor preaches sick, tired and travelling.
+In many Churches, the honest answer is "nobody I trust." So the Pastor preaches sick, tired and travelling.
 
 Paul did not build that way. He told Timothy to commit the word to faithful men who could teach others also.
 
@@ -312,14 +312,14 @@ Here is how to start well:
 
 "And they, continuing daily with one accord in the temple, and breaking bread from house to house, did eat their meat with gladness and singleness of heart." (Acts 2:46, KJV)
 
-Groups also solve a pastor's problem: you can no longer personally follow up everyone. Through groups, nobody is forgotten.
+Groups also solve a Pastor's problem: you can no longer personally follow up everyone. Through groups, nobody is forgotten.
 
 {{SIG}}
 
 P.S. If you are starting house fellowships for the first time and have questions, just reply and ask. I read every message.`),
 
-e(28, 'Is Church attendance optional?', 'The teaching one pastor used to fill his services again.', `
-Many pastors tell me the same thing: members come when they feel like it.
+e(28, 'Is Church attendance optional?', 'The teaching one Pastor used to fill his services again.', `
+Many Pastors tell me the same thing: members come when they feel like it.
 
 Pst Ebenezer Amofa from Ghana faced this. He taught his Church a series on one question: "Is Church Attendance Compulsory?" This is what he wrote to me:
 
@@ -331,7 +331,7 @@ When people understand why gathering matters, they choose to come.
 
 Here are three truths you can teach this month:
 
-1. Gathering is God's design, not the pastor's idea. "Not forsaking the assembling of ourselves together, as the manner of some is." (Hebrews 10:25, KJV)
+1. Gathering is God's design, not the Pastor's idea. "Not forsaking the assembling of ourselves together, as the manner of some is." (Hebrews 10:25, KJV)
 
 2. Every member is a part of the body. When one is missing, the body is weaker. Your presence encourages someone else.
 
@@ -343,8 +343,8 @@ Teach it with love. Then make your services worth coming to: start on time, keep
 
 P.S. I have a full teaching material on this called "Is Church Attendance Compulsory?". If you would like to know more about it, just reply and ask.`),
 
-e(30, 'Build a praying team', 'A Church that prays together carries the pastor, not only the pulpit.', `
-Many pastors pray alone for their Church. It is a heavy load.
+e(30, 'Build a praying team', 'A Church that prays together carries the Pastor, not only the pulpit.', `
+Many Pastors pray alone for their Church. It is a heavy load.
 
 God never meant it to be carried alone. Moses needed Aaron and Hur to hold up his hands.
 
@@ -354,7 +354,7 @@ Here is how to build a praying team:
 
 2. Give them a rhythm. For example, one hour every week at the Church, and a short daily prayer at home with a shared list.
 
-3. Give them a list. Your Church's needs, upcoming programs, the sick, new converts, the pastor's family, and your nation.
+3. Give them a list. Your Church's needs, upcoming programs, the sick, new converts, the Pastor's family, and your nation.
 
 4. Protect confidential requests. What is shared for prayer stays in prayer.
 
@@ -373,7 +373,7 @@ P.S. Write down the names of the Aaron and Hur in your Church. Then call them th
 e(32, 'One-to-one mentoring that multiplies', 'You cannot pour into everyone. You can pour into a few who pour into others.', `
 Jesus preached to crowds. But He invested deeply in twelve, and most of all in three.
 
-Every pastor needs a few people they are deliberately building.
+Every Pastor needs a few people they are deliberately building.
 
 Here is a simple mentoring plan:
 
@@ -416,14 +416,14 @@ Here is a way to handle it well:
 
 "A soft answer turneth away wrath: but grievous words stir up anger." (Proverbs 15:1, KJV)
 
-A Church where honest concerns are welcomed stays healthy. A Church where they are punished stops telling the pastor the truth.
+A Church where honest concerns are welcomed stays healthy. A Church where they are punished stops telling the Pastor the truth.
 
 {{SIG}}
 
 P.S. Not every criticism deserves an answer. But every criticism deserves a prayer before you decide what to do with it.`),
 
 e(36, 'Your family is your first congregation', 'Win at home before you win the crowd.', `
-Many pastors' children grow up feeling they lost their parents to the Church.
+Many Pastors' children grow up feeling they lost their parents to the Church.
 
 It does not have to be so.
 
@@ -435,9 +435,9 @@ Here are five practical habits:
 
 2. Keep the phone away at meals. Your family deserves your attention more than the latest message.
 
-3. Do not pastor your spouse in public. Discuss Church matters privately, and protect your spouse from Church conflict.
+3. Do not Pastor your spouse in public. Discuss Church matters privately, and protect your spouse from Church conflict.
 
-4. Let your children be children. Do not demand they be perfect because they are "the pastor's children."
+4. Let your children be children. Do not demand they be perfect because they are "the Pastor's children."
 
 5. Pray together at home. Short, simple, and real.
 
@@ -564,7 +564,7 @@ Plan it early, put it on the calendar, and invite every worker personally.
 
 P.S. If you would like to know more about the Church Workers Training, a ready-made training programme for your workers, just reply and ask.`),
 
-e(46, 'When leaders are changed, the Church follows', 'Three pastors on what happened when their leaders went through the work.', `
+e(46, 'When leaders are changed, the Church follows', 'Three Pastors on what happened when their leaders went through the work.', `
 Structure is not paper. It is people who know what to do, and love doing it.
 
 Listen to what three leaders wrote to me.
@@ -576,9 +576,9 @@ Prophet Aminaba Solomon, Ghana:
 "Words cannot tell how much you are molding me and our Church through the Material."
 
 Pst Joshua Obinna:
-"It was truly worth it and I have made a lot of recommendations to other pastors who I feel need to have it."
+"It was truly worth it and I have made a lot of recommendations to other Pastors who I feel need to have it."
 
-When leaders are equipped, they stop waiting for the pastor to do everything, and they start carrying the work with joy.
+When leaders are equipped, they stop waiting for the Pastor to do everything, and they start carrying the work with joy.
 
 If you are ready to equip your leaders with clear roles, procedures, training and templates, The Efficient Church Structure and System Bundle has everything in one place:
 ${BUNDLE}
@@ -632,13 +632,13 @@ P.S. If your Church has no written process for handling conflict yet, start with
 e(50, 'Thank your workers', 'Appreciation costs little and keeps faithful people serving.', `
 Many faithful workers do not leave because of hard work. They leave because nobody noticed.
 
-Appreciation is one of the cheapest and strongest tools a pastor has.
+Appreciation is one of the cheapest and strongest tools a Pastor has.
 
 Here are simple ways to thank your workers:
 
 1. Say their names. Thank departments and individuals by name from the pulpit.
 
-2. Send a personal message. A short WhatsApp or text from the pastor: "Thank you for how you served on Sunday."
+2. Send a personal message. A short WhatsApp or text from the Pastor: "Thank you for how you served on Sunday."
 
 3. Notice the hidden workers. The cleaners, the sound team, the counters. They rarely hear thanks.
 
@@ -659,7 +659,7 @@ Pst Chuks Divine wrote: "You are not only a voice to the congregations but also 
 P.S. Choose one worker to thank by name this Sunday. It costs you nothing, and they will remember it for years.`),
 
 e(52, 'Plan a quarter of sermons at once', 'Preaching with a plan feeds the Church better and saves you every Saturday night.', `
-Many pastors start preparing Sunday's sermon on Saturday night, or even Sunday morning.
+Many Pastors start preparing Sunday's sermon on Saturday night, or even Sunday morning.
 
 It works for a while. But it wears you out, and it often feeds the Church whatever you happen to be feeling that week.
 
@@ -706,7 +706,7 @@ Here is how to make pastoral care work, even in a growing Church:
 
 "Pure religion and undefiled before God and the Father is this, To visit the fatherless and widows in their affliction." (James 1:27, KJV)
 
-When care is organised, nobody falls through the cracks, and the pastor is not the only one carrying every burden.
+When care is organised, nobody falls through the cracks, and the Pastor is not the only one carrying every burden.
 
 {{SIG}}
 
@@ -715,7 +715,7 @@ P.S. If you visit the sick alone today, take two people with you next time. That
 e(56, 'Hold a vision Sunday', 'Once a year, show your Church where you are going together.', `
 People will not follow a vision they cannot see.
 
-Many members do not know where their Church is going. Not because the pastor has no vision, but because it was never clearly shared.
+Many members do not know where their Church is going. Not because the Pastor has no vision, but because it was never clearly shared.
 
 Plan one vision Sunday every year, usually at the start of the year:
 
@@ -783,7 +783,7 @@ Pst Chinedu Uzoma wrote to me: "I have never bought a book that never increased 
 
 Two small requests:
 
-1. If my letters are helping you, forward this one to a pastor or leader who needs it. They can get their own free copy of the book here: https://join.kevinashwe.com
+1. If my letters are helping you, forward this one to a Pastor or leader who needs it. They can get their own free copy of the book here: https://join.kevinashwe.com
 
 2. If you ever want to stop receiving my emails, the unsubscribe link is at the bottom of every one. No hard feelings.
 
@@ -803,7 +803,7 @@ export const NEW_DAYS = [
   [/^If you were absent tomorrow, who would decide\?$/i, 8],
   [/^Christmas should not surprise you in December$/i, 10],
   [/^If it is not written down, it will not outlive you$/i, 12],
-  [/^Questions pastors ask me about the bundle$/i, 14],
+  [/^Questions Pastors ask me about the bundle$/i, 14],
   [/^What Bishop Felix found in his church$/i, 16],
   [/^I.ve been looking for these for years$/i, 18],
 ];
