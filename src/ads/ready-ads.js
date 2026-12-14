@@ -31,7 +31,7 @@ You cannot fix what you cannot see.
 Download it free today. Go through it with your leaders. Fix it before the new year starts, so 2027 does not look like 2026.
 
 Tap the button below to get your free copy.` },
-  { angle: 'Moses and Jethro (your own ad)', picture: 'ad3-navy', headline: 'Even Moses Needed Structure', description: DESC, cta: 'DOWNLOAD',
+  { angle: 'Moses and Jethro (your own ad)', picture: 'ad2-black', headline: 'Even Moses Needed Structure', description: DESC, cta: 'DOWNLOAD',
     primary_text: `Moses was anointed. He saw God face to face. He parted the Red Sea.
 
 Yet one day his father in law watched him from morning till evening, surrounded by people who all needed him, and said:
