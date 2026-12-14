@@ -1,18 +1,20 @@
 // Who filled the form. Pastors get the Pastor follow-ups and newsletters, and only Pastors are reported to Meta and
 // Google as leads, so the ads learn to find more Pastors. Workers get the book, their own follow-ups and newsletters.
 // People with no answer (older signups, imports, lead forms without the question) are treated as Pastors.
-export const ROLES = ['Senior/Resident Pastor', 'Assistant Pastor', 'Bishop or Overseer', 'Church worker or leader', 'Other'];
+export const ROLES = ['Senior/Resident Pastor', 'Assistant Pastor/Leader', 'Bishop or Overseer', 'Church Worker', 'Other'];
+// Answers given before the choices were renamed (Dec 14, 2026), read as today's choices.
+const OLD = { 'assistant pastor': 'Assistant Pastor/Leader', 'church worker or leader': 'Church Worker' };
 const PASTOR = new Set(ROLES.slice(0, 3));
 export const AUDIENCES = { pastor: 'Pastors', worker: 'Workers' };
 
 // The exact answer from our form, or a close answer from a Meta lead form ("senior_pastor", "Church worker").
 export function readRole(v) {
   const s = String(v ?? '').trim(); if (!s) return null;
-  const exact = ROLES.find(r => r.toLowerCase() === s.toLowerCase()); if (exact) return exact;
+  const exact = ROLES.find(r => r.toLowerCase() === s.toLowerCase()) || OLD[s.toLowerCase()]; if (exact) return exact;
   const t = s.toLowerCase().replace(/[_-]+/g, ' ');
-  if (/worker|leader|member|minister|usher|choir|deacon|elder/.test(t) && !/overseer|pastor|bishop/.test(t)) return 'Church worker or leader';
+  if (/worker|member|usher|choir|volunteer/.test(t) && !/overseer|pastor|bishop|leader/.test(t)) return 'Church Worker';
   if (/bishop|overseer|apostle|archbishop/.test(t)) return 'Bishop or Overseer';
-  if (/assist|associate|youth pastor|zonal|branch|deputy/.test(t)) return 'Assistant Pastor';
+  if (/assist|associate|youth pastor|zonal|branch|deputy|leader|minister|deacon|elder/.test(t)) return 'Assistant Pastor/Leader';
   if (/senior|resident|lead pastor|head pastor|pastor/.test(t)) return 'Senior/Resident Pastor';
   if (/other/.test(t)) return 'Other';
   return null;

@@ -35,4 +35,7 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
   if (f.rowCount) { const { WORKER_STEPS } = await import('./roles.js');
     for (const w of WORKER_STEPS) await pool.query(`INSERT INTO sequence_steps(day_offset,subject,body,preheader,audience) VALUES($1,$2,$3,$4,'worker')`, [w.day, w.subject, w.body, w.preheader]);
     console.log(`Workers' follow-ups: ${WORKER_STEPS.length} emails added.`); } }
+// The form choices were renamed (Dec 14, 2026): "Assistant Pastor" is now "Assistant Pastor/Leader", "Church worker or leader" is now "Church Worker".
+{ const r = await pool.query(`UPDATE subscribers SET role = CASE role WHEN 'Assistant Pastor' THEN 'Assistant Pastor/Leader' ELSE 'Church Worker' END WHERE role IN ('Assistant Pastor','Church worker or leader')`);
+  if (r.rowCount) console.log(`Renamed the form answer for ${r.rowCount} people.`); }
 console.log('Database ready'); await pool.end();

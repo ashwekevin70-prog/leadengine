@@ -30,14 +30,18 @@ import { placeShareBox } from '../src/share.js';
 test('roles: Pastors and workers, from our form and from Meta lead forms', () => {
   assert.equal(audienceOf('Senior/Resident Pastor'), 'pastor');
   assert.equal(audienceOf('Bishop or Overseer'), 'pastor');
-  assert.equal(audienceOf('Church worker or leader'), 'worker');
+  assert.equal(audienceOf('Church Worker'), 'worker');
+  assert.equal(audienceOf('Assistant Pastor/Leader'), 'pastor');
+  assert.equal(readRole('Church worker or leader'), 'Church Worker');
+  assert.equal(readRole('Assistant Pastor'), 'Assistant Pastor/Leader');
+  assert.equal(readRole('Department leader'), 'Assistant Pastor/Leader');
   assert.equal(audienceOf('Other'), 'worker');
   assert.equal(audienceOf(null), null);
   assert.equal(readRole('senior_pastor'), 'Senior/Resident Pastor');
   assert.equal(readRole('Resident Pastor'), 'Senior/Resident Pastor');
-  assert.equal(readRole('assistant_pastor'), 'Assistant Pastor');
+  assert.equal(readRole('assistant_pastor'), 'Assistant Pastor/Leader');
   assert.equal(readRole('General Overseer'), 'Bishop or Overseer');
-  assert.equal(readRole('church_worker_or_leader'), 'Church worker or leader');
+  assert.equal(readRole('church_worker'), 'Church Worker');
   assert.equal(readRole('Lagos'), null);
   assert.equal(ROLES[0], 'Senior/Resident Pastor');
   for (const t of [WORKER_WELCOME, ...WORKER_STEPS]) { assert.match(t.body, /^Beloved \{\{FirstName\}\},/); assert.doesNotMatch(t.body + t.subject, /—|–/); }
