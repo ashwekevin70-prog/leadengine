@@ -49,4 +49,10 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
         FROM subscribers WHERE status='subscribed' AND audience='worker' AND confirmed_at IS NOT NULL AND confirmed_at+make_interval(days=>$4) > now()`, [st.id, w.subject, w.body, w.day, w.preheader])).rowCount;
     }
     console.log(`Church Worker letters: ${added} added, ${queued} waiting emails for workers already on the list.`); } }
+// Church Worker letters point to the Academy page (Dec 14, 2026), in the letters and in emails waiting to go out.
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('worker-academy-link') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) { const [a, b] = ['https://kevinashwe.com/training', 'https://kevinashwe.com/academy'];
+    const ids = (await pool.query(`UPDATE sequence_steps SET body=replace(body,$1,$2) WHERE audience='worker' AND strpos(body,$1)>0 RETURNING id`, [a, b])).rows.map(r => r.id);
+    const w = (await pool.query(`UPDATE email_queue SET html=replace(html,$1,$2) WHERE step_id=ANY($3) AND status IN ('queued','held') AND strpos(html,$1)>0`, [a, b, ids])).rowCount;
+    if (ids.length) console.log(`Church Worker letters now point to the Academy page: ${ids.length} letters, ${w} waiting emails.`); } }
 console.log('Database ready'); await pool.end();

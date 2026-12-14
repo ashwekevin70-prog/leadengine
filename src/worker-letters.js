@@ -458,7 +458,7 @@ Notice what is not on the list: a title, a loud voice, or how much you give.
 
 If you want to grow in leadership, start by growing in these five things where you are.
 
-And if you want structured training, our Church Workers Academy teaches Church workers and leaders on their phones: https://kevinashwe.com/training
+And if you want structured training, our Church Workers Academy teaches Church workers and leaders on their phones: https://kevinashwe.com/academy
 
 Which of these five is your strongest? Which is your weakest?`),
 
@@ -552,7 +552,7 @@ As you go into the next season:
 
 1. Renew your commitment. Tell God, "I am still available."
 
-2. Keep growing. Read. Learn. Ask questions. If you want structured training, see https://kevinashwe.com/training
+2. Keep growing. Read. Learn. Ask questions. If you want structured training, see https://kevinashwe.com/academy
 
 3. Keep honouring your Pastor. Your faithfulness makes their work lighter.
 
