@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SECTIONS, QUESTIONS, AREAS, checkAnswers, scoreAnswers, flagsFor, profileText } from '../src/assessment-logic.js';
+import { SECTIONS, QUESTIONS, AREAS, checkAnswers, scoreAnswers, flagsFor, profileText, pastorSummary } from '../src/assessment-logic.js';
 
 // A complete, healthy set of answers: the first choice that scores 2 (or the first choice) for every question.
 const full = () => {
@@ -10,7 +10,7 @@ const full = () => {
 };
 
 test('9 sections; every question has a unique key; words follow the house style', () => {
-  assert.equal(SECTIONS.length, 9);
+  assert.equal(SECTIONS.length, 10);
   assert.equal(new Set(QUESTIONS.map(q => q.k)).size, QUESTIONS.length);
   const words = JSON.stringify(SECTIONS);
   assert.ok(!/[–—→·]/.test(words), 'no dashes, arrows or middle dots');
@@ -48,4 +48,21 @@ test('scores and warning signs for a pastor-dependent Church', () => {
 test('"another way" of choosing leaders is not scored, so it does not count against the Church', () => {
   const a = checkAnswers({ ...full(), leader_select: 'other' }).answers;
   assert.equal(scoreAnswers(a).areas.workforce, 100);
+});
+test('prayer: scored, warned and in the profile', () => {
+  const a = checkAnswers({ ...full(), prayer_meet: 'rarely', intercessors: 'none', leaders_pray: 'rarely', attacks: 'Sickness among workers' }).answers;
+  assert.equal(scoreAnswers(a).areas.prayer, 50);
+  const f = flagsFor(a); assert.ok(f.includes('The Church rarely gathers to pray.') && f.includes('No prayer team or intercessors.'));
+  assert.match(profileText(a), /Spiritual battles they face: Sickness among workers/);
+  assert.equal(checkAnswers({ ...full(), prayer_meet: '' }).section, 'prayer');
+});
+test('pastor summary: greeting, scores, first steps, signs, next step and the usual sign-off', () => {
+  const a = checkAnswers({ ...full(), name: 'Ade Bello', pipeline: 'none', train_freq: 'never', worker_curr: 'none', leader_curr: 'no', leader_train: 'none', new_leaders: '0', successor: 'rarely', church: 'Grace <Chapel>' }).answers;
+  const m = pastorSummary(a);
+  assert.match(m.text, /^Beloved Ade,\n/); assert.match(m.text, /Overall: \d+ out of 100/);
+  assert.match(m.text, /Where to look first: Workers and leaders/); assert.match(m.text, /- No leadership pipeline/);
+  assert.match(m.text, /within two working days/); assert.match(m.text, /Blessings,\nKevin Ashwe\nThe School of the Local Church$/);
+  assert.ok(m.html.includes('Grace &lt;Chapel&gt;') && !m.html.includes('<Chapel>'));
+  assert.ok(!/[–—]/.test(m.text + m.html));
+  assert.equal((m.text.match(/^- /gm) || []).length, 3, 'at most three signs');
 });

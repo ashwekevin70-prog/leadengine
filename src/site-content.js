@@ -236,14 +236,14 @@ export const SITE_CONTENT = {
       'We serve Churches across Nigeria and beyond, in person and online.',
     ],
     formTitle: 'Request a Church Structure Assessment',
-    formLead: 'Start with our Church Structure Assessment. In about 10 to 12 minutes it gives us a clear picture of your Church: its leadership, structure, workers, systems and growth. We study it before we speak with you, so the first conversation is useful.',
+    formLead: 'Start with our Church Structure Assessment. In about 12 minutes it gives us a clear picture of your Church: its prayer life, leadership, structure, workers, systems and growth. You get a short summary of your results by email. We study it before we speak with you, so the first conversation is useful.',
     assessPageTitle: 'Church Structure Assessment | Kevin Ashwe Ministries',
     assessDescription: 'Tell us about your Church: leadership, structure, workers and leaders, systems, growth and your challenges. We study your answers before we call you.',
     assessTitle: 'Church Structure Assessment',
     assessLead: 'Tell us about your Church so we can understand it before we speak. Please answer as things are today, not as you would like them to be.',
-    assessFacts: ['About 10 to 12 minutes, in 9 short sections', 'Most questions are a single tap', 'Your answers are kept on this device as you go, so you can stop and come back'],
+    assessFacts: ['About 12 minutes, in 10 short sections', 'Most questions are a single tap, and you get a short summary of your results by email', 'Your answers are kept on this device as you go, so you can stop and come back'],
     assessPrivacy: 'Only Kevin Ashwe and his team read your answers. We use them to prepare for your assessment and never share them.',
-    assessThanks: 'Your assessment has reached us. We will study your answers and contact you within two working days to arrange a call.',
+    assessThanks: 'Your assessment has reached us. We have emailed you a short summary of your results. We will study your answers and contact you within two working days to arrange a call.',
   },
 
   contact: {

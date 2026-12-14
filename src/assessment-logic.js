@@ -5,6 +5,7 @@
 // An area's score is the points it got out of the points it could get, as a percentage.
 
 export const AREAS = [
+  ['prayer', 'Prayer and spiritual life'],
   ['leadership', 'Leadership and decisions'],
   ['structure', 'Structure and departments'],
   ['workforce', 'Workers and leaders'],
@@ -29,6 +30,15 @@ export const SECTIONS = [
     { k: 'affiliation', t: 'radio', l: 'Is the Church independent?', req: true, o: [o('independent', 'Independent'), o('network', 'Part of a denomination or network')] },
     { k: 'attendance', t: 'radio', l: 'Average Sunday attendance', req: true, o: [o('<50', 'Under 50'), o('50-100', '50 to 100'), o('100-300', '100 to 300'), o('300-500', '300 to 500'), o('500-1000', '500 to 1,000'), o('1000+', 'Over 1,000')] },
     { k: 'trend', t: 'radio', l: 'Over the last two years, attendance has been', req: true, o: [o('growing', 'Growing', 2), o('steady', 'Steady', 1), o('falling', 'Falling', 0), o('unsure', 'Not sure', 0)], area: 'growth' },
+  ] },
+  { id: 'prayer', title: 'Prayer and spiritual life', intro: 'A Church that does not pray is open to attack. Tell us how your Church prays.', qs: [
+    { k: 'prayer_meet', t: 'radio', l: 'Apart from Sunday service, how often does the Church gather to pray?', req: true, area: 'prayer', o: [o('daily', 'Every day', 2), o('weekly', 'Every week', 2), o('monthly', 'Once a month', 1), o('rarely', 'Rarely', 0)] },
+    { k: 'prayer_attend', t: 'radio', l: 'How many members come to the prayer meetings?', req: true, area: 'prayer', o: [o('many', 'Many of them', 2), o('some', 'Some of them', 1), o('few', 'Only a few', 0)] },
+    { k: 'intercessors', t: 'radio', l: 'Is there a prayer team or intercessors group?', req: true, area: 'prayer', o: [o('active', 'Yes, active and organized', 2), o('weak', 'Yes, but not very active', 1), o('none', 'No', 0)] },
+    { k: 'leaders_pray', t: 'radio', l: 'Do the pastors and leaders meet to pray together, apart from services?', req: true, area: 'prayer', o: [o('weekly', 'Every week', 2), o('monthly', 'Every month', 1), o('rarely', 'Rarely', 0)] },
+    { k: 'workers_pray', t: 'radio', l: 'Do workers pray together before services and programmes?', req: true, area: 'prayer', o: [o('always', 'Always', 2), o('sometimes', 'Sometimes', 1), o('rarely', 'Rarely', 0)] },
+    { k: 'prayer_drives', t: 'scale', l: 'Prayer shapes the life and decisions of the Church', req: true, area: 'prayer', o: scale('not true', 'very true') },
+    { k: 'attacks', t: 'textarea', l: 'Are there spiritual battles or attacks the Church keeps facing?', hint: 'Optional' },
   ] },
   { id: 'leadership', title: 'Leadership and decisions', qs: [
     { k: 'pastors', t: 'number', l: 'How many pastors serve in the Church, including you?' },
@@ -137,6 +147,7 @@ export function scoreAnswers(a = {}) {
 // Plain warning signs, most serious first.
 const FLAGS = [
   [a => a.two_weeks === 'stops', 'The Church stops in many areas when the pastor is away.'],
+  [a => a.prayer_meet === 'rarely', 'The Church rarely gathers to pray.'],
   [a => a.decisions === 'pastor', 'The pastor makes almost every decision.'],
   [a => a.spending === 'pastor', 'The pastor approves all spending alone.'],
   [a => a.pipeline === 'none', 'No leadership pipeline from member to worker to leader.'],
@@ -147,6 +158,9 @@ const FLAGS = [
   [a => a.successor === 'rarely', 'Rarely anyone ready when a leader leaves.'],
   [a => a.new_leaders === '0', 'No new leaders raised in the last 12 months.'],
   [a => +a.few_people >= 4, 'The same few people do most of the work.'],
+  [a => a.intercessors === 'none', 'No prayer team or intercessors.'],
+  [a => a.leaders_pray === 'rarely', 'Pastors and leaders rarely pray together.'],
+  [a => a.workers_pray === 'rarely', 'Workers rarely pray together before services.'],
   [a => a.job_desc === 'none', 'No written job descriptions.'],
   [a => a.followup === 'rarely', 'First-timers are rarely followed up.'],
   [a => ['few', 'unknown'].includes(a.retention), 'Few first-timers stay, or nobody knows how many stay.'],
@@ -178,12 +192,47 @@ export function profileText(a, s = scoreAnswers(a), flags = flagsFor(a)) {
   L.push(`Overall: ${s.overall ?? '-'} out of 100`);
   for (const [k, t] of AREAS) L.push(`  ${t}: ${s.areas[k] ?? '-'} (${level(s.areas[k]) || 'not scored'})`);
   L.push('', flags.length ? 'Warning signs:' : 'No warning signs.', ...flags.map(f => `  - ${f}`));
+  if (a.attacks) L.push('', `Spiritual battles they face: ${a.attacks}`);
   L.push('', 'Their challenges:', ...['challenge1', 'challenge2', 'challenge3'].filter(k => a[k]).map((k, i) => `  ${i + 1}. ${a[k]}`));
   if (a.success) L.push('', `Success in 12 months: ${a.success}`);
   if (a.tried) L.push('', `Already tried: ${a.tried}`);
   for (const sec of SECTIONS) {
     L.push('', sec.title);
-    for (const q of sec.qs) { const t = answerText(q, a[q.k]); if (t && !['name', 'email', 'phone', 'church', 'place', 'challenge1', 'challenge2', 'challenge3', 'success', 'tried'].includes(q.k)) L.push(`  ${q.l}: ${t}`); }
+    for (const q of sec.qs) { const t = answerText(q, a[q.k]); if (t && !['name', 'email', 'phone', 'church', 'place', 'challenge1', 'challenge2', 'challenge3', 'success', 'tried', 'attacks'].includes(q.k)) L.push(`  ${q.l}: ${t}`); }
   }
   return L.join('\n');
+}
+
+// The short summary emailed to the pastor straight after they send the assessment.
+// A first look only: strengths, where to look first, a few warning signs, and what happens next.
+const h = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WORD = { healthy: 'healthy', 'needs work': 'needs work', weak: 'needs attention' };
+export function pastorSummary(a, s = scoreAnswers(a), flags = flagsFor(a)) {
+  const first = String(a.name || '').trim().split(/\s+/)[0] || '';
+  const rows = AREAS.filter(([k]) => s.areas[k] != null).map(([k, t]) => [t, s.areas[k]]);
+  const strong = rows.filter(([, v]) => v >= 70).sort((x, y) => y[1] - x[1]).slice(0, 2), low = [...rows].sort((x, y) => x[1] - y[1]).slice(0, 2).filter(([, v]) => v < 70);
+  const signs = flags.slice(0, 3), sig = 'Blessings,\nKevin Ashwe\nThe School of the Local Church';
+  const T = [`${first ? 'Beloved ' + first : 'Dearly Beloved'},`, '',
+    `Thank you for completing the Church Structure Assessment for ${a.church}. Here is a first look at what your answers show.`, '',
+    `Overall: ${s.overall} out of 100`, '', ...rows.map(([t, v]) => `${t}: ${v} (${WORD[level(v)]})`), '',
+    ...(strong.length ? [`Where your Church is strong: ${strong.map(([t]) => t).join(' and ')}.`] : []),
+    ...(low.length ? [`Where to look first: ${low.map(([t]) => t).join(' and ')}.`] : []),
+    ...(signs.length ? ['', 'A few things your answers point to:', ...signs.map(f => `- ${f}`)] : []),
+    ...(a.challenge1 ? ['', `You told us your biggest challenge is: "${a.challenge1}". We will keep it in front of us as we study your answers.`] : []),
+    '', 'What happens next: we will study your answers and contact you within two working days to arrange a call. On that call we go deeper and agree on the next step together.',
+    '', 'These scores come only from your answers. They are a starting point for our conversation, not a final verdict on your Church.', '', sig];
+  const text = T.join('\n');
+  const bar = v => `<span style="display:inline-block;width:120px;height:8px;background:#e6e9ee;border-radius:4px;vertical-align:middle"><span style="display:block;height:8px;border-radius:4px;width:${v}%;background:${v >= 70 ? '#2b7a3d' : v >= 40 ? '#d6a531' : '#b3412e'}"></span></span>`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:600px">
+<p>${first ? 'Beloved ' + h(first) : 'Dearly Beloved'},</p>
+<p>Thank you for completing the Church Structure Assessment for <b>${h(a.church)}</b>. Here is a first look at what your answers show.</p>
+<p style="font-size:22px;margin:18px 0 8px"><b>${s.overall}</b> <span style="font-size:15px;color:#555">out of 100 overall</span></p>
+<table style="border-collapse:collapse;font-size:15px">${rows.map(([t, v]) => `<tr><td style="padding:4px 12px 4px 0">${h(t)}</td><td style="padding:4px 10px 4px 0">${bar(v)}</td><td style="padding:4px 0"><b>${v}</b> <span style="color:#666">${WORD[level(v)]}</span></td></tr>`).join('')}</table>
+${strong.length ? `<p><b>Where your Church is strong:</b> ${h(strong.map(([t]) => t).join(' and '))}.</p>` : ''}${low.length ? `<p><b>Where to look first:</b> ${h(low.map(([t]) => t).join(' and '))}.</p>` : ''}
+${signs.length ? `<p><b>A few things your answers point to:</b></p><ul>${signs.map(f => `<li>${h(f)}</li>`).join('')}</ul>` : ''}
+${a.challenge1 ? `<p>You told us your biggest challenge is: <i>"${h(a.challenge1)}"</i>. We will keep it in front of us as we study your answers.</p>` : ''}
+<p><b>What happens next:</b> we will study your answers and contact you within two working days to arrange a call. On that call we go deeper and agree on the next step together.</p>
+<p style="color:#555;font-size:14px">These scores come only from your answers. They are a starting point for our conversation, not a final verdict on your Church.</p>
+<p>Blessings,<br>Kevin Ashwe<br>The School of the Local Church</p></div>`;
+  return { subject: `Your Church Structure Assessment: a first look for ${a.church}`, text, html };
 }

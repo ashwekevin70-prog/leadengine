@@ -30,9 +30,9 @@ test('assessment: consulting page links to it; the form page, errors and thanks'
   assert.ok(!/[–—]/.test(page));
   const form = assessmentPage();
   assert.ok(form.includes('action="/consulting/assessment"') && form.includes('name=pipeline') && form.includes('name=leader_curr') && form.includes('Send the assessment'));
-  assert.equal((form.match(/<fieldset class=step>/g) || []).length, 9);
+  assert.equal((form.match(/<fieldset class=step>/g) || []).length, 10);
   assert.ok(!/[–—]/.test(form) && !/ church\b/.test(form.replace(/local Church/g, '')));
   const err = assessmentPage({ answers: { church: '<b>x</b>', pipeline: 'none' }, error: 'Please answer: X.', section: 'workforce', field: 'pipeline' });
-  assert.ok(err.includes('data-start=3') && err.includes('&lt;b&gt;x&lt;/b&gt;') && /value="none" checked/.test(err) && err.includes('role=alert'));
+  assert.ok(err.includes('data-start=4') && err.includes('&lt;b&gt;x&lt;/b&gt;') && /value="none" checked/.test(err) && err.includes('role=alert'));
   assert.ok(assessmentPage({ sent: true }).includes('role=status') && assessmentPage({ sent: true }).includes("removeItem('cs-assessment-v1')"));
 });

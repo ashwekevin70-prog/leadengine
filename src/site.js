@@ -5,7 +5,7 @@
 import express from 'express';
 import { esc } from './util.js';
 import { SITE_CONTENT as C } from './site-content.js';
-import { SECTIONS, checkAnswers, scoreAnswers, flagsFor, profileText } from './assessment-logic.js';
+import { SECTIONS, checkAnswers, scoreAnswers, flagsFor, profileText, pastorSummary } from './assessment-logic.js';
 
 const E = process.env;
 export const MAIN = () => String(E.STORE_URL || '').replace(/\/+$/, '');
@@ -462,6 +462,8 @@ export function makeSite({ q, emailAdmin, limited, clientIp }) {
         [answers.name, answers.email, answers.phone, answers.church, answers.place, JSON.stringify(answers), JSON.stringify(scores), JSON.stringify(flags), ip]);
       const text = `New Church Structure Assessment from kevinashwe.com\n\n${profileText(answers, scores, flags)}\n\nSee it in admin: ${freeBook()}/admin/assessments/${row.id}\nReply to this email to answer ${answers.name}.`;
       emailAdmin(`Assessment: ${answers.church}, ${answers.place} (${scores.overall ?? '-'}/100)`, `<pre style="font:15px/1.5 Arial,sans-serif;white-space:pre-wrap">${esc(text)}</pre>`, text, undefined, answers.email).catch(e => console.error('Assessment email failed', e.message));
+      const sum = pastorSummary(answers, scores, flags); // the pastor's own short summary; replies come to you
+      emailAdmin(sum.subject, sum.html, sum.text, answers.email, process.env.REPLY_TO).catch(e => console.error('Assessment summary to pastor failed', e.message));
       nostore(assessmentPage({ sent: true }));
     } catch (e) { next(e); }
   }));
