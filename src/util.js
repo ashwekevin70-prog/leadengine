@@ -8,7 +8,7 @@ export const tidyName = n => {
   return n && (n === n.toUpperCase() || n === n.toLowerCase()) ? n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : n;
 };
 // How we greet someone: their title (written out in full) and first name. "Pst Dan Okoro" gives "Pastor Dan",
-// "Rev Dr John Eze" gives "Rev. Dr. John", "bishop mike" gives "Bishop Mike", "Mrs Grace Obi" gives "Grace".
+// "Rev Dr John Eze" gives "Rev. Dr. John", "bishop mike" gives "Bishop Mike", "Mrs Grace Obi" gives "Mrs Grace".
 // Empty when there is no name.
 const TITLES = {
   pastor: 'Pastor', pst: 'Pastor', ps: 'Pastor', pstr: 'Pastor', past: 'Pastor', pr: 'Pastor',
@@ -20,7 +20,7 @@ const TITLES = {
   elder: 'Elder', deacon: 'Deacon', dcn: 'Deacon', deaconess: 'Deaconess', dcns: 'Deaconess', minister: 'Minister',
   dr: 'Dr.', doctor: 'Dr.', prof: 'Prof.', professor: 'Prof.', engr: 'Engr.', barr: 'Barr.', hon: 'Hon.', chief: 'Chief',
   brother: 'Brother', bro: 'Brother', sister: 'Sister', sis: 'Sister',
-  mr: '', mrs: '', ms: '', miss: '', mister: '', madam: '', sir: '', };
+  mr: '', mrs: 'Mrs', ms: '', miss: '', mister: '', madam: '', sir: '', };
 const cap1 = w => (w === w.toLowerCase() || w === w.toUpperCase()) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
 export const firstName = n => {
   const words = String(n || '').replace(/[(),]/g, ' ').trim().split(/\s+/).filter(Boolean), titles = [];
@@ -31,6 +31,7 @@ export const firstName = n => {
     if (TITLES[k] && !titles.includes(TITLES[k]) && titles.length < 3) titles.push(TITLES[k]);
   }
   const first = words[i] ? cap1(words[i]) : '';
+  if (titles.length > 1) titles.splice(titles.indexOf('Mrs') >>> 0, titles.includes('Mrs') ? 1 : 0); // "Pastor (Mrs) Grace" gives "Pastor Grace"
   return [...titles, first].filter(Boolean).join(' ');
 };
 // No name: "Beloved {{FirstName}}," becomes "Dearly Beloved,", and any other {{FirstName}} becomes "Beloved".
