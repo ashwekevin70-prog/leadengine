@@ -52,3 +52,17 @@ test("workers' early follow-ups keep their Pass it on box; Pastors' early ones d
   assert.match(placeShareBox(h, { kind: 'drip', day: 2, worker: true }), /SHARE_BOX/);
   assert.doesNotMatch(placeShareBox(h, { kind: 'drip', day: 2 }), /SHARE_BOX/);
 });
+
+import { WORKER_LETTERS } from '../src/worker-letters.js';
+test('Church Worker letters: greeting, sign-off, no dashes, Pastor and Church with capitals, days in order', () => {
+  let last = 9;
+  for (const l of WORKER_LETTERS) {
+    assert.match(l.body, /^Beloved \{\{FirstName\}\},\n\n/);
+    assert.match(l.body, /\n\nBlessings,\nKevin Ashwe\nThe School of the Local Church$/);
+    assert.doesNotMatch(l.body + l.subject + l.preheader, /[–—]/);
+    assert.equal(capitals(l.body), l.body, l.subject);
+    assert.doesNotMatch(l.body, /\b(?<![/.])church\b(?![a-z])/, l.subject);
+    assert.ok(l.day > last, l.subject); last = l.day;
+    assert.ok(l.subject.length <= 70 && l.preheader.length <= 120);
+  }
+});

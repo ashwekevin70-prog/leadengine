@@ -38,4 +38,15 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
 // The form choices were renamed (Dec 14, 2026): "Assistant Pastor" is now "Assistant Pastor/Leader", "Church worker or leader" is now "Church Worker".
 { const r = await pool.query(`UPDATE subscribers SET role = CASE role WHEN 'Assistant Pastor' THEN 'Assistant Pastor/Leader' ELSE 'Church Worker' END WHERE role IN ('Assistant Pastor','Church worker or leader')`);
   if (r.rowCount) console.log(`Renamed the form answer for ${r.rowCount} people.`); }
+// The Church Worker letters (src/worker-letters.js), added once after the first three. Workers already on the list get the ones still ahead of them.
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('worker-letters-2026-12') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) { const { WORKER_LETTERS } = await import('./worker-letters.js'); let added = 0, queued = 0;
+    for (const w of WORKER_LETTERS) {
+      const { rows: [st] } = await pool.query(`INSERT INTO sequence_steps(day_offset,subject,body,preheader,audience) SELECT $1,$2,$3,$4,'worker'
+        WHERE NOT EXISTS (SELECT 1 FROM sequence_steps WHERE audience='worker' AND lower(trim(subject))=lower(trim($2))) RETURNING id`, [w.day, w.subject, w.body, w.preheader]);
+      if (!st) continue; added++;
+      queued += (await pool.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id,preheader) SELECT id,'drip',$2,$3,confirmed_at+make_interval(days=>$4),$1,$5
+        FROM subscribers WHERE status='subscribed' AND audience='worker' AND confirmed_at IS NOT NULL AND confirmed_at+make_interval(days=>$4) > now()`, [st.id, w.subject, w.body, w.day, w.preheader])).rowCount;
+    }
+    console.log(`Church Worker letters: ${added} added, ${queued} waiting emails for workers already on the list.`); } }
 console.log('Database ready'); await pool.end();
