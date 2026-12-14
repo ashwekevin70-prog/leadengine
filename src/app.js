@@ -136,7 +136,7 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   if (!name) return fail('Please enter your first name.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please enter a valid email address, for example name@gmail.com.');
   if (!country) return fail('Please enter your country.');
-  if (!role) return fail('Please choose which best describes you.');
+  if (!role) return fail('Please tap the choice that describes you, under "Which best describes you?".');
   if (tick && !b.consent) return fail('Please tick the box to agree to receive emails, so we can send you the book.');
   { const [lp, dom] = email.split('@');
     if (TYPOS[dom]) { email = lp + '@' + TYPOS[dom]; return fail(`Did you mean ${email}? We have corrected it below. Press the button again to continue.`); }
