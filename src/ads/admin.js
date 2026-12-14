@@ -98,13 +98,14 @@ ${!c.ext_id ? `<form method=post action=/admin/ads/campaigns/${c.id}/budgets><h3
 <form method=post action=/admin/ads/campaigns/${c.id}/creative/${x.id} style="flex:1;min-width:260px;padding:0;background:none"><b>${esc(x.angle || 'Ad')}</b> <span class=pill>${esc(x.status)}</span>
 <label>Headline</label><input name=headline value="${esc(x.headline)}" maxlength=60><label>Main text</label><textarea name=primary_text rows=10>${esc(x.primary_text)}</textarea><label>Short description</label><input name=description value="${esc(x.description || '')}" maxlength=60>
 <label>Button</label><select name=cta>${['DOWNLOAD', 'LEARN_MORE', 'SIGN_UP'].map(o => `<option ${o === x.cta ? 'selected' : ''}>${o}</option>`).join('')}</select><label>Your own picture (recommended: square 1080 x 1080, PNG or JPG, under 3 MB)</label><input type=file accept="image/png,image/jpeg,image/webp" onchange="upAd(this)" style="padding:6px 0"><small class=upst></small>
-<div style="font:13px Arial;margin:6px 0">Or use one of your ad pictures: ${PICTURES.map(p => `<a href="#" onclick="usePic(this,'${pictureUrl(p)}');return false">${p.replace(/^ad\d-/, '')}</a>`).join(' | ')}</div>
+<div style="font:13px Arial;margin:6px 0">Or use one of your ad pictures: ${PICTURES.map(p => `<a href="#" onclick="usePic(this,'${pictureUrl(p)}','${pictureUrl(p, undefined, 'story')}');return false">${p.replace(/^ad\d-/, '')}</a>`).join(' | ')}</div>
 <label>Picture link (filled in for you after an upload; otherwise a text card is made)</label><input name=image_url value="${esc(x.image_url || '')}">
+<label>Tall picture link for Stories and Reels (optional, 1080 x 1920; feeds keep the picture above)</label><input name=story_image_url value="${esc(x.story_image_url || '')}">${x.story_image_url ? `<div style="font:13px Arial;margin:4px 0"><a href="${esc(x.story_image_url)}" target=_blank>See the tall picture</a></div>` : ''}
 ${(x.policy_flags || []).map(f => `<div class="${f.level === 'block' ? 'warn' : ''}">${f.level === 'block' ? 'BLOCKS LAUNCH: ' : 'Careful: '}${esc(f.msg)}</div>`).join('')}<button class="b gry" style="margin-top:8px">Save changes</button></form></div>
 <div>${x.status !== 'live' ? btn(`/admin/ads/campaigns/${c.id}/creative/${x.id}/status`, c.ext_id ? 'Approve and add to live campaign' : 'Approve', 'grn', '<input type=hidden name=s value=approved>') + btn(`/admin/ads/campaigns/${c.id}/creative/${x.id}/status`, 'Reject', 'red', '<input type=hidden name=s value=rejected>') : '<small>Running</small>'}</div></div>`).join('')}
 <p>${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/ready`, 'Add my ready ads (Prayer and Moses)', 'grn') : ''}${btn(`/admin/ads/campaigns/${c.id}/more`, 'Write 3 more ad versions', 'gry')}${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/launch`, 'Request launch on Facebook and Instagram', 'grn') : ''}${!c.ext_id ? btn(`/admin/ads/campaigns/${c.id}/delete`, 'Delete this draft', 'red') : ''}</p>
 <form method=post action=/admin/ads/campaigns/${c.id}/google><button class="b gry">Make the Google and YouTube launch pack</button></form>
-<script>function usePic(a,u){var fm=a.closest('form');fm.querySelector('[name=image_url]').value=u;var im=fm.parentNode.querySelector('img');if(im)im.src=u;fm.querySelector('.upst').textContent='Picture chosen. Now tap "Save changes".'}
+<script>function usePic(a,u,t){var fm=a.closest('form');fm.querySelector('[name=image_url]').value=u;fm.querySelector('[name=story_image_url]').value=t;var im=fm.parentNode.querySelector('img');if(im)im.src=u;fm.querySelector('.upst').textContent='Picture chosen. Now tap "Save changes".'}
 async function upAd(i){var f=i.files[0];if(!f)return;var fm=i.closest('form'),st=fm.querySelector('.upst');if(f.size>3*1024*1024){st.textContent='Please use a picture under 3 MB.';return}st.textContent='Uploading...';
 try{var r=await fetch('/admin/blog/img',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});var j=await r.json();if(!r.ok)throw new Error(j.error||'Upload failed');
 var u=location.origin+j.url;fm.querySelector('[name=image_url]').value=u;var im=fm.parentNode.querySelector('img');if(im)im.src=u;st.textContent='Uploaded. Now tap "Save changes", then approve this ad again.'}catch(e){st.textContent=e.message}finally{i.value=''}}</script>`));
@@ -116,9 +117,9 @@ var u=location.origin+j.url;fm.querySelector('[name=image_url]').value=u;var im=
   });
   post('/campaigns/:id/creative/:cid', async (req, res) => {
     const b = req.body, v = { headline: String(b.headline || '').trim().slice(0, 60), primary_text: String(b.primary_text || '').trim().slice(0, 3000), description: String(b.description || '').trim().slice(0, 60) };
-    const img = String(b.image_url || '').trim(); const flags = checkCopy(v).flags;
-    await q(`UPDATE ad_creatives SET headline=$3, primary_text=$4, description=$5, cta=$6, image_url=$7, policy_flags=$8, status=CASE WHEN status IN ('approved','rejected') THEN 'draft' ELSE status END WHERE id=$1 AND campaign_id=$2 AND status<>'live'`,
-      [req.params.cid, req.params.id, v.headline, v.primary_text, v.description, ['DOWNLOAD', 'LEARN_MORE', 'SIGN_UP'].includes(b.cta) ? b.cta : 'DOWNLOAD', /^https:\/\//.test(img) ? img : null, JSON.stringify(flags)]);
+    const img = String(b.image_url || '').trim(), tall = String(b.story_image_url || '').trim(); const flags = checkCopy(v).flags;
+    await q(`UPDATE ad_creatives SET headline=$3, primary_text=$4, description=$5, cta=$6, image_url=$7, policy_flags=$8, story_image_url=$9, status=CASE WHEN status IN ('approved','rejected') THEN 'draft' ELSE status END WHERE id=$1 AND campaign_id=$2 AND status<>'live'`,
+      [req.params.cid, req.params.id, v.headline, v.primary_text, v.description, ['DOWNLOAD', 'LEARN_MORE', 'SIGN_UP'].includes(b.cta) ? b.cta : 'DOWNLOAD', /^https:\/\//.test(img) ? img : null, JSON.stringify(flags), /^https:\/\//.test(tall) ? tall : null]);
     back(res, `/campaigns/${req.params.id}`, 'Saved. Edited ads go back to draft, so approve them again.');
   });
   post('/campaigns/:id/creative/:cid/status', async (req, res) => {
@@ -134,7 +135,7 @@ var u=location.origin+j.url;fm.querySelector('[name=image_url]').value=u;var im=
     let n = 0;
     for (const x of READY_ADS) {
       if (cr.some(k => k.headline === x.headline && k.status !== 'rejected')) continue;
-      await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_url,image_brief,policy_flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [c.id, x.angle, x.headline, x.primary_text, x.description, x.cta, pictureUrl(x.picture), 'Your own picture', JSON.stringify(checkCopy(x).flags)]); n++;
+      await q(`INSERT INTO ad_creatives(campaign_id,angle,headline,primary_text,description,cta,image_url,story_image_url,image_brief,policy_flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [c.id, x.angle, x.headline, x.primary_text, x.description, x.cta, pictureUrl(x.picture), pictureUrl(x.picture, undefined, 'story'), 'Your own picture', JSON.stringify(checkCopy(x).flags)]); n++;
     }
     back(res, `/campaigns/${c.id}`, n ? `${n} ready ad(s) added as drafts. Check them, then approve.` : 'Your ready ads are already in this campaign.');
   });

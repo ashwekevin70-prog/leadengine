@@ -111,3 +111,4 @@ CREATE TABLE IF NOT EXISTS meta_leads(leadgen_id TEXT PRIMARY KEY, form_id TEXT,
   processed_at TIMESTAMPTZ, outcome TEXT, detail TEXT, subscriber_id INT, attempts INT DEFAULT 0, claimed_at TIMESTAMPTZ);
 CREATE INDEX IF NOT EXISTS meta_leads_open ON meta_leads(received_at) WHERE processed_at IS NULL;
 CREATE TABLE IF NOT EXISTS meta_forms(form_id TEXT PRIMARY KEY, name TEXT, quality BOOLEAN, created_at TIMESTAMPTZ DEFAULT now(), active BOOLEAN DEFAULT true);
+ALTER TABLE ad_creatives ADD COLUMN IF NOT EXISTS story_image_url TEXT;   -- tall 9:16 picture for Stories and Reels

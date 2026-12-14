@@ -63,4 +63,4 @@ It is free. Get it today, and fix it before the new year starts.
 Tap the button below to download your copy now.` },
 ];
 export const PICTURES = ['ad1-checklist', 'ad2-black', 'ad3-navy', 'ad4-yellow'];
-export const pictureUrl = (name, site = process.env.SITE_URL || '') => `${site.replace(/\/$/, '')}/static/ads/${name}-feed-4x5.png`;
+export const pictureUrl = (name, site = process.env.SITE_URL || '', shape = 'feed') => `${site.replace(/\/$/, '')}/static/ads/${name}-${shape === 'story' ? 'story-9x16' : 'feed-4x5'}.png`;

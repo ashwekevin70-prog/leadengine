@@ -59,6 +59,22 @@ test('meta: launch builds campaign (paused) > ad set > creative > ad in order, w
   assert.equal(camp.status, 'PAUSED'); assert.equal(set.daily_budget, '500'); assert.deepEqual(JSON.parse(set.targeting).geo_locations.countries, ['NG']); assert.deepEqual(JSON.parse(set.targeting).publisher_platforms, ['facebook', 'instagram']);
   assert.ok(JSON.parse(set.promoted_object).custom_event_type === 'LEAD'); assert.match(cr.url_tags, /utm_content=\{\{ad\.id\}\}/); assert.ok(made.campaign_id && made.ads[1].length === 1);
 });
+test('meta: an ad with a tall picture gets feed and Stories/Reels pictures; falls back to one picture if Meta refuses', async () => {
+  const cr = { id: 1, angle: 'a', headline: 'H', primary_text: 'T', description: 'D', cta: 'DOWNLOAD', image_url: 'https://x.example/feed.png', story_image_url: 'https://x.example/tall.png' };
+  const image = async c => Buffer.from(c.image_url.includes('tall') ? 'tall' : 'feed');
+  const run = async refuse => { calls.length = 0; let n = 0;
+    globalThis.fetch = fakeFetch([[/adimages/, (u, o) => ({ images: { f: { hash: Buffer.from(o.body.get('bytes'), 'base64').toString() === 'tall' ? 'HT' : 'HF' } } })],
+      [/adcreatives/, (u, o) => (refuse && o.body.get('asset_feed_spec') ? { error: { message: 'Invalid parameter' } } : { id: 'CR' + ++n })], [/graph/, () => ({ id: 'ID' + ++n })]]);
+    const made = await meta.launch({ campaign: { name: 'C', plan: { adsets: [{ name: 'NG', countries: ['Nigeria'], daily_budget: 5 }] } }, creatives: [cr], siteUrl: 'https://join.example.com', image });
+    return { made, crs: calls.filter(c => c.url.endsWith('/adcreatives')).map(c => c.body) };
+  };
+  const ok = await run(false); assert.equal(ok.crs.length, 1);
+  const spec = JSON.parse(ok.crs[0].asset_feed_spec); assert.deepEqual(spec.images.map(i => i.hash), ['HF', 'HT']);
+  const story = spec.asset_customization_rules.find(r => r.image_label.name === 'story');
+  assert.deepEqual(story.customization_spec.instagram_positions, ['story', 'reels']); assert.ok(story.customization_spec.facebook_positions.includes('facebook_reels'));
+  assert.equal(spec.bodies[0].text, 'T'); assert.equal(spec.call_to_action_types[0], 'DOWNLOAD'); assert.ok(!ok.crs[0].object_story_spec.includes('link_data'));
+  const no = await run(true); assert.equal(no.crs.length, 2); assert.equal(JSON.parse(no.crs[1].object_story_spec).link_data.image_hash, 'HF'); assert.equal(no.made.ads[1].length, 1);
+});
 test('google: oauth, entities, metrics, budget and conversion upload', async () => {
   calls.length = 0;
   globalThis.fetch = fakeFetch([[/oauth2/, { access_token: 'AT', expires_in: 3600 }], [/googleAds:search/, (u, o) => { const q = JSON.parse(o.body).query;
