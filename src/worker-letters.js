@@ -1,4 +1,4 @@
-// Letters for Church Workers, after the first three (roles.js). Weekly-ish for about four months.
+// Letters for Church Workers, after the first three (roles.js). About weekly, day 13 to day 115. More will be added later.
 // They teach, encourage and answer the questions workers ask: how to follow, serve and honour their Pastor and their local Church.
 // Added once to Admin > Sequence > Follow-ups for workers, where Kevin can change any of them.
 const SIG = 'Blessings,\nKevin Ashwe\nThe School of the Local Church';
@@ -531,32 +531,4 @@ They stay because someone made them feel they belong.
 
 When last did you welcome a visitor yourself?`),
 
-L(122, 'Thank you for serving', 'A letter to say thank you, and to look ahead.', `
-It has been some months since you first downloaded 23 Signs Your Church Structure or System Is Broken.
-
-I want to stop and say something simple.
-
-Thank you for serving.
-
-Thank you for the early mornings. The late evenings. The Sundays you served when you would have preferred to sit.
-
-Thank you for the times nobody noticed.
-
-Heaven noticed.
-
-"For God is not unrighteous to forget your work and labour of love, which ye have shewed toward his name, in that ye have ministered to the saints, and do minister." (Hebrews 6:10)
-
-Your local Church stands because people like you keep showing up.
-
-As you go into the next season:
-
-1. Renew your commitment. Tell God, "I am still available."
-
-2. Keep growing. Read. Learn. Ask questions. If you want structured training, see https://kevinashwe.com/academy
-
-3. Keep honouring your Pastor. Your faithfulness makes their work lighter.
-
-I will keep writing to you from time to time.
-
-Reply and tell me one thing God has taught you through serving this year. I read every reply.`),
 ];

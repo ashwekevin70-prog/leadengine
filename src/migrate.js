@@ -55,4 +55,9 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
     const ids = (await pool.query(`UPDATE sequence_steps SET body=replace(body,$1,$2) WHERE audience='worker' AND strpos(body,$1)>0 RETURNING id`, [a, b])).rows.map(r => r.id);
     const w = (await pool.query(`UPDATE email_queue SET html=replace(html,$1,$2) WHERE step_id=ANY($3) AND status IN ('queued','held') AND strpos(html,$1)>0`, [a, b, ids])).rowCount;
     if (ids.length) console.log(`Church Worker letters now point to the Academy page: ${ids.length} letters, ${w} waiting emails.`); } }
+// Kevin's choice (Dec 14, 2026): the day 122 Church Worker letter "Thank you for serving" is removed, and its waiting emails cancelled.
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('worker-122-removed') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) { const ids = (await pool.query(`SELECT id FROM sequence_steps WHERE audience='worker' AND subject='Thank you for serving'`)).rows.map(r => r.id);
+    if (ids.length) { const c = await pool.query(`UPDATE email_queue SET status='skipped', error='letter removed' WHERE step_id=ANY($1) AND status IN ('queued','held')`, [ids]);
+      await pool.query(`DELETE FROM sequence_steps WHERE id=ANY($1)`, [ids]); console.log(`Removed the day 122 Church Worker letter (${c.rowCount} waiting emails cancelled).`); } } }
 console.log('Database ready'); await pool.end();
