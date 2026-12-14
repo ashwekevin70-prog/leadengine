@@ -10,7 +10,7 @@ export function keyOk(key) {
 }
 const pic = u => { const m = /\/static\/ads\/([^/]+)\.png$/.exec(u || ''); return m ? m[1] : u ? 'other picture' : 'text card'; };
 export async function gather() {
-  const set = Object.fromEntries((await q(`SELECT key, value FROM ad_settings WHERE key = ANY($1)`, [['mode', 'paused', 'daily_cap', 'target_cpl', 'target_cpa', 'shift_ceiling', 'target_cpl_country', 'advantage_audience', 'auto_scale', 'leadform_id', 'imports_on', 'imports_daily', 'send_daily']])).rows.map(r => [r.key, r.key === 'leadform_id' ? (r.value ? 'set' : '') : r.value]));
+  const set = Object.fromEntries((await q(`SELECT key, value FROM ad_settings WHERE key = ANY($1)`, [['mode', 'paused', 'daily_cap', 'target_cpl', 'target_cpa', 'shift_ceiling', 'target_cpl_country', 'advantage_audience', 'auto_scale', 'leadform_id', 'imports_on', 'imports_daily', 'send_daily', 'account_info', 'heartbeat', 'fx_rates', 'fx_error', 'last_sync', 'sync_fail_streak']])).rows.map(r => [r.key, r.key === 'leadform_id' ? (r.value ? 'set' : '') : r.value]));
   const camps = (await q(`SELECT * FROM ad_campaigns ORDER BY id DESC LIMIT 20`)).rows, crs = (await q(`SELECT * FROM ad_creatives WHERE campaign_id = ANY($1) ORDER BY id`, [camps.map(c => c.id)])).rows;
   const spend = (await q(`SELECT campaign_ext, sum(spend) spend, sum(impressions) imp, sum(clicks) clicks, sum(platform_leads) leads FROM ad_metrics WHERE dim='ad' AND day > current_date - 14 GROUP BY 1`).catch(() => ({ rows: [] }))).rows;
   const campaigns = camps.map(c => ({ id: c.id, name: c.name, platform: c.platform, goal: c.goal, status: c.status, on_meta: !!c.ext_id, countries: c.countries, daily_budget: +c.daily_budget, created: c.created_at,
