@@ -21,3 +21,30 @@ export const ZONE_COUNTRY = {};
 for (const [r, s] of Object.entries(RAW)) for (const p of s.split(' ')) { const i = p.lastIndexOf(':'); ZONE_COUNTRY[r + '/' + p.slice(0, i)] = p.slice(i + 1); }
 export const countryOfZone = tz => (typeof tz === 'string' && ZONE_COUNTRY[tz]) || '';
 export const zonesOf = code => code ? Object.keys(ZONE_COUNTRY).filter(z => ZONE_COUNTRY[z] === code) : [];
+
+// Windows computers report one shared zone for many countries (for example Africa/Lagos for all of West and Central
+// Africa, Atlantic/Reykjavik for everyone on GMT). Phones report their own country's zone, taken from the mobile network.
+const SHARED = new Set(('Africa/Lagos Atlantic/Reykjavik Europe/London Africa/Johannesburg Africa/Nairobi Africa/Cairo Europe/Berlin Europe/Paris Europe/Budapest '
+  + 'Europe/Warsaw Europe/Bucharest Europe/Kiev Europe/Kyiv Europe/Istanbul Europe/Moscow Asia/Dubai Asia/Riyadh Asia/Baghdad Asia/Bangkok Asia/Singapore '
+  + 'Asia/Shanghai Asia/Tokyo America/New_York America/Chicago America/Denver America/Los_Angeles America/Bogota America/La_Paz America/Sao_Paulo '
+  + 'America/Cayenne America/Halifax America/Guatemala Australia/Sydney Etc/UTC UTC').split(' '));
+const offsetOf = (z, d) => { try { return new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'longOffset' }).formatToParts(d).find(x => x.type === 'timeZoneName')?.value || null; } catch { return null; } };
+const JAN = new Date(Date.UTC(2026, 0, 15)), JUL = new Date(Date.UTC(2026, 6, 15));
+const sameClock = (a, b) => [JAN, JUL].every(d => { const x = offsetOf(a, d); return x && x === offsetOf(b, d); });
+const regionsOf = langs => String(langs || '').split(',').map(l => (l.trim().match(/[-_]([A-Za-z]{2})$/) || [])[1]).filter(Boolean).map(r => r.toUpperCase());
+
+/** The best country code from the internet address guess (ip), the device's time zone (tz) and its languages (langs, "en-NG,en"). */
+export function pickCountry({ ip = '', tz = '', langs = '' } = {}) {
+  const tc = countryOfZone(tz);
+  if (!tc) return ip;
+  if (SHARED.has(tz)) { // a shared zone tells only the clock: a language region on that same clock names the country
+    const lr = regionsOf(langs).find(c => zonesOf(c).some(z => sameClock(z, tz)));
+    if (lr) return lr;
+  }
+  if (!ip || tc === ip) return tc;
+  if (!zonesOf(ip).some(z => sameClock(z, tz))) return tc; // the address points to a place with a different clock: trust the device
+  const r = regionsOf(langs); // same clock: the address could be right, so use the phone's language region to decide
+  if (r.includes(tc)) return tc;
+  if (r.includes(ip)) return ip;
+  return SHARED.has(tz) ? ip : tc; // a shared zone may come from a computer; a country's own zone comes from the phone network
+}

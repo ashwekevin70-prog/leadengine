@@ -40,7 +40,7 @@ import { makeEvents } from './events.js';
 import { makeStore, fulfilFromWebhook } from './store.js';
 import { formStamp, fillSeconds, decide, verifyTurnstile } from './botcheck.js';
 import { makeSite } from './site.js';
-import { countryOfZone, zonesOf } from './zone-countries.js';
+import { pickCountry, zonesOf } from './zone-countries.js';
 const app = express(), E = process.env, validator = new SnsValidator();
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 app.set('trust proxy', 1);
@@ -65,11 +65,11 @@ async function detectCode(req) { // Cloudflare header first, then offline GeoIP 
   return /^[A-Za-z]{2}$/.test(code || '') ? code.toUpperCase() : '';
 }
 // The phone's own time zone is a better guide than the internet address, which on mobile networks can point to another country.
-app.get('/where', (req, res) => {
-  const code = countryOfZone(String(req.query.tz || '').slice(0, 60));
+app.get('/where', async (req, res) => {
+  const code = pickCountry({ ip: await detectCode(req), tz: String(req.query.tz || '').slice(0, 60), langs: String(req.query.l || '').slice(0, 200) });
   let name = ''; try { name = code ? regionNames.of(code) : ''; } catch {}
   if (!name) return res.status(404).json({});
-  res.set('Cache-Control', 'public, max-age=86400').json({ code, name, zones: zonesOf(code).join(' ') });
+  res.set('Cache-Control', 'private, max-age=3600').json({ code, name, zones: zonesOf(code).join(' ') });
 });
 async function detectCountry(req) { const code = await detectCode(req); try { return code ? regionNames.of(code) : ''; } catch { return ''; } }
 // Visitors in the EU, EEA, UK and Switzerland must tick the consent box. Everyone else sees a short line under the button.
@@ -135,7 +135,7 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   const b = req.body, ip = clientIp(req), name = tidyName(b.name).slice(0, 80), code = await detectCode(req);
   let email = String(b.email || '').trim().toLowerCase(), country = String(b.country || '').trim().slice(0, 60) || await detectCountry(req);
   { // they kept the country we guessed, but their phone's time zone says another country: use the phone's
-    const tc = countryOfZone(b.tz); let tn = ''; try { tn = tc ? regionNames.of(tc) : ''; } catch {}
+    const tc = pickCountry({ ip: code, tz: b.tz, langs: b.l }); let tn = ''; try { tn = tc ? regionNames.of(tc) : ''; } catch {}
     if (tn && b.ca && country === String(b.ca).trim() && tn !== country) country = tn;
   }
   const at = readAttribution(b, req), tick = needsTick(code, country);

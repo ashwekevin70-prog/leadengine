@@ -89,7 +89,7 @@ ${meta.preload === false ? '' : '<link rel=preload as=image href="/static/cover.
 export const FORM_JS = `(function(){var f=document.getElementById('signup');if(!f)return;try{var z=document.getElementById('tz');if(z)z.value=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
 try{var tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'',c=document.getElementById('country'),d=c&&c.parentNode.tagName==='DETAILS'?c.parentNode:null;
  if(tz&&c&&(d?(' '+(d.getAttribute('data-zones')||'')+' ').indexOf(' '+tz+' ')<0:!c.value.trim())){var o=c.value;
-  fetch('/where?tz='+encodeURIComponent(tz)).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.name||c.value!==o)return;c.value=j.name;
+  fetch('/where?tz='+encodeURIComponent(tz)+'&l='+encodeURIComponent((navigator.languages||[navigator.language||'']).join(','))).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.name||c.value!==o)return;c.value=j.name;
    if(d){var b=d.querySelector('summary b');if(b)b.textContent=j.name;d.setAttribute('data-zones',j.zones||'')}})['catch'](function(){})}}catch(e){}
 var T={'gmial.com':'gmail.com','gmai.com':'gmail.com','gamil.com':'gmail.com','gmail.co':'gmail.com','gmail.con':'gmail.com','gmal.com':'gmail.com','yaho.com':'yahoo.com','yahooo.com':'yahoo.com','yahoo.con':'yahoo.com','hotmial.com':'hotmail.com','outlok.com':'outlook.com'};
 function say(i,m,fix){var h=document.getElementById(i.id+'-h');if(!h)return;h.textContent='';i.removeAttribute('aria-invalid');if(!m)return;
