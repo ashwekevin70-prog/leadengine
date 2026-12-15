@@ -81,4 +81,9 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
       await pool.query(`DELETE FROM event_registrations WHERE lower(email)=$1`, [em]).catch(() => {});
       await pool.query(`DELETE FROM subscribers WHERE id=ANY($1)`, [ids]); }
     console.log(`Removed subscriber ${em}: ${ids.length} record(s).`); } }
+// Kevin's request (Dec 15, 2026): remove pastorkevinashwe@gmail.com again, to test the signup once more.
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('remove-sub-pastorkevinashwe-2') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) { const em = 'pastorkevinashwe@gmail.com', ids = (await pool.query(`SELECT id FROM subscribers WHERE lower(trim(email))=$1`, [em])).rows.map(r => r.id);
+    if (ids.length) { await pool.query(`DELETE FROM email_queue WHERE subscriber_id=ANY($1)`, [ids]); await pool.query(`DELETE FROM event_registrations WHERE lower(email)=$1`, [em]).catch(() => {}); await pool.query(`DELETE FROM subscribers WHERE id=ANY($1)`, [ids]); }
+    console.log(`Removed subscriber ${em} again: ${ids.length} record(s).`); } }
 console.log('Database ready'); await pool.end();

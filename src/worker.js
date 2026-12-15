@@ -1,6 +1,6 @@
 import { q } from './db.js';
 import { loadReward, placeShareBox } from './share.js';
-import { send, merge, toHtml, getQuota, alertAdmin, sesConfigured } from './mail.js';
+import { send, sendPlain, merge, toHtml, getQuota, alertAdmin, sesConfigured } from './mail.js';
 import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
 import { queueReminders, LIMITS as REMIND } from './reminder.js';
@@ -79,7 +79,9 @@ async function tick() {
     // Newsletters always go to buyers too.
     if (!ok || j.bought) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
     const s = { id: j.kind === 'event' || j.kind === 'order' ? null : j.subscriber_id, email: j.email, name: j.name, country: j.country, token: j.token, audience: j.audience };
-    try { await send(s.email, merge(j.subject, s, true), merge(placeShareBox(toHtml(j.html), { kind: j.kind, day: j.day_offset, confirmedAt: j.confirmed_at, worker: j.audience === 'worker' }), s), s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '' }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
+    try { const html = merge(placeShareBox(toHtml(j.html), { kind: j.kind, day: j.day_offset, confirmedAt: j.confirmed_at, worker: j.audience === 'worker' }), s);
+      if (j.kind === 'welcome') await sendPlain(s.email, merge(j.subject, s, true), html); // the book email goes as a plain note
+      else await send(s.email, merge(j.subject, s, true), html, s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '' }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
     catch (e) {
       // The service is busy or today's allowance is used up: try again in 15 minutes without counting it as a failure,
       // so a confirmation email is never given up on just because of a limit.

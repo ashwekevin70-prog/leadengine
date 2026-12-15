@@ -66,6 +66,13 @@ export async function send(to, subject, html, token, { nid, pre } = {}) {
   await deliver({ to, replyTo: process.env.REPLY_TO, subject, html: preheaderHtml(pre) + track(body, token, nid), text: toText(body),
     headers: { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
 }
+// The book email: a plain personal note, like one sent from Kevin's own inbox. No unsubscribe footer or header,
+// no link tracking and no hidden preview text, so Gmail is more likely to keep it in Primary. The person asked for
+// the book, and every follow-up after it still carries the unsubscribe link.
+export async function sendPlain(to, subject, html) {
+  const body = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222">${html}</div>`;
+  await deliver({ to, replyTo: process.env.REPLY_TO, subject, html: body, text: toText(body) });
+}
 export async function alertAdmin(subject, text) { // email alert to you
   const m = { to: process.env.REPLY_TO, subject: '[Lead Engine] ' + subject, text };
   try { await deliver(m); }

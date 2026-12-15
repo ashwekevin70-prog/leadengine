@@ -218,7 +218,7 @@ app.get('/confirm/:t', async (req, res) => {
     if (first) onConfirmed(s.id).catch(console.error); // tell Meta and Google this person is a real, confirmed lead
     if (first && s.referred_by) rewardSharer(q, s.id).catch(console.error); // thank the Pastor who shared (and the gift at the goal)
   }
-  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>${shareBox(s)}`));
+  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p><p style="font-size:16px">If you do not see my email, check Promotions and move it to Primary, so you do not miss the next lessons.</p>${shareBox(s)}`));
 });
 
 const LOCAL_FILE = new URL('../files/' + (E.LOCAL_FILE || '23-signs.pdf').replace(/[^\w.-]/g, ''), import.meta.url).pathname;
@@ -492,7 +492,7 @@ app.get('/admin/subscribers', admin, async (req, res) => {
   if (from) where.push(FROM_SQL[from]); if (status) where.push(STATUS_SQL[status]); if (who) where.push(WHO_SQL[who]);
   const W = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const { rows: [c] } = await q(`SELECT count(*) n FROM subscribers ${W}`, args);
-  const { rows } = await q(`SELECT name,email,country,status,source,utm_source,created_at,role FROM subscribers ${W} ORDER BY created_at DESC, id DESC LIMIT ${per} OFFSET ${(pg - 1) * per}`, args);
+  const { rows } = await q(`SELECT id,name,email,country,status,source,utm_source,created_at,role FROM subscribers ${W} ORDER BY created_at DESC, id DESC LIMIT ${per} OFFSET ${(pg - 1) * per}`, args);
   const { rows: [t] } = await q(`SELECT count(*) FILTER (WHERE created_at > now()-interval '1 day') d1, count(*) FILTER (WHERE created_at > now()-interval '7 days') w7,
     count(*) FILTER (WHERE created_at > now()-interval '7 days' AND ${FROM_SQL.form}) week_form, count(*) FILTER (WHERE created_at > now()-interval '7 days' AND ${FROM_SQL.landing}) week_page, count(*) total FROM subscribers`);
   const tz = process.env.TIMEZONE || 'Africa/Lagos', when = d => new Date(d).toLocaleString('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -506,8 +506,14 @@ ${sel('from', from, [['', 'From anywhere'], ['form', 'Facebook/Instagram forms']
 ${sel('status', status, [['', 'Any status'], ['pending', 'Not confirmed yet'], ['subscribed', 'Confirmed'], ['left', 'Left or blocked']])}
 ${sel('who', who, [['', 'Pastors and workers'], ['pastor', 'Pastors'], ['worker', 'Workers']])}<button>Show</button></form>
 <p style="font:14px Arial">${c.n} found${term || from || status || who ? ` &nbsp; <a href=/admin/subscribers>Clear</a>` : ''} &nbsp; <a href=/admin/export.csv>Download everyone (CSV)</a></p>
-${rows.map(r => `<div style="background:#fff;border:1px solid #e3e0d8;border-radius:8px;padding:10px 12px;margin:8px 0;font:14px Arial;word-break:break-word"><b>${esc(r.name || '(no name)')}</b><br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a><br><span style="color:#556">${esc(cameFrom(r))} · ${esc(STATUS_WORD[r.status] || r.status)}${r.country ? ' · ' + esc(r.country) : ''}${r.role ? ' · ' + esc(r.role) : ''}<br>${esc(when(r.created_at))}</span></div>`).join('') || '<p>No one matches.</p>'}
+${rows.map(r => `<div style="background:#fff;border:1px solid #e3e0d8;border-radius:8px;padding:10px 12px;margin:8px 0;font:14px Arial;word-break:break-word"><b>${esc(r.name || '(no name)')}</b><br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a><br><span style="color:#556">${esc(cameFrom(r))} · ${esc(STATUS_WORD[r.status] || r.status)}${r.country ? ' · ' + esc(r.country) : ''}${r.role ? ' · ' + esc(r.role) : ''}<br>${esc(when(r.created_at))}</span><form method=post action="/admin/subscribers/${r.id}/delete" style="margin:8px 0 0" onsubmit="return confirm('Delete ${esc(r.email).replace(/'/g, '')} and stop all emails to this address? This cannot be undone.')"><button style="background:#a33;padding:6px 12px;font-size:13px;width:auto">Delete</button></form></div>`).join('') || '<p>No one matches.</p>'}
 ${pages > 1 ? `<p style="font:14px Arial">${pg > 1 ? `<a href="${esc(link({ p: pg - 1 }))}">Newer</a> &nbsp; ` : ''}Page ${pg} of ${pages}${pg < pages ? ` &nbsp; <a href="${esc(link({ p: pg + 1 }))}">Older</a>` : ''}</p>` : ''}`, 'Subscribers'));
+});
+// Deletes one subscriber with everything waiting for them. Not blocked: the address can sign up again.
+app.post('/admin/subscribers/:id/delete', admin, urlenc, async (req, res) => {
+  const id = parseInt(req.params.id); const { rows: [s] } = await q('SELECT id,email FROM subscribers WHERE id=$1', [id]);
+  if (s) { await q('DELETE FROM email_queue WHERE subscriber_id=$1', [s.id]); await q('DELETE FROM event_registrations WHERE lower(email)=lower($1)', [s.email]).catch(() => {}); await q('DELETE FROM subscribers WHERE id=$1', [s.id]); }
+  res.send(page(`${NAV}<p>${s ? `Deleted ${esc(s.email)}. They will get no more emails, and can sign up again if they wish.` : 'That subscriber was already gone.'}</p><p><a href=/admin/subscribers>Back to Subscribers</a></p>`, 'Deleted'));
 });
 app.get('/admin/export.:f', admin, async (req, res) => {
   const { rows } = await q('SELECT name,email,country,status,created_at,confirmed_at,source,utm_source,utm_medium,role FROM subscribers ORDER BY id');
