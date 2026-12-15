@@ -22,7 +22,11 @@ export async function gather() {
       checks: (x.policy_flags || []).map(f => `${f.level}: ${f.msg}`) })) }));
   const actions = (await q(`SELECT created_at, kind, target_name, status, left(coalesce(result,''),160) result FROM ad_actions ORDER BY id DESC LIMIT 15`)).rows;
   const s = (await q(`SELECT count(*) FILTER (WHERE created_at > now() - interval '1 day') last_day, count(*) FILTER (WHERE created_at > now() - interval '7 days') week,
-    count(*) FILTER (WHERE confirmed_at > now() - interval '7 days') confirmed_week, count(*) FILTER (WHERE created_at > now() - interval '7 days' AND source ILIKE '%meta%') from_meta_week
+    count(*) FILTER (WHERE confirmed_at > now() - interval '7 days') confirmed_week, count(*) FILTER (WHERE created_at > now() - interval '7 days' AND (fbclid IS NOT NULL OR fbc IS NOT NULL OR lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig'))) from_meta_week,
+    count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND (fbclid IS NOT NULL OR fbc IS NOT NULL OR lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig'))) from_meta_confirmed_week,
+    count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND capi_sent_at > '2001-01-01') reported_to_meta_week,
+    count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND audience = 'worker') workers_confirmed_week,
+    count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND coalesce(audience,'pastor') <> 'worker') pastors_confirmed_week
     FROM subscribers WHERE coalesce(source,'') <> 'import'`)).rows[0];
   const updates = (await q(`SELECT name, at FROM app_flags ORDER BY at DESC LIMIT 8`)).rows;
   const email = await emailHealth();
