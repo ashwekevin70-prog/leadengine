@@ -5,7 +5,7 @@ import { esc, toHtml } from './util.js';
 
 export const DEFAULTS = {
   on: '1',
-  hours: '20', // about the same time of day as they signed up, a day later, but a few hours earlier
+  hours: '3', // a same-day nudge: most people who will confirm do it within a few hours
   subject: '{{FirstName}}, your free {{Magnet}} is waiting',
   body: `Beloved {{FirstName}},
 
@@ -13,7 +13,7 @@ You asked for the free {{Magnet}}, but your email address is not confirmed yet, 
 
 Tap the link below to confirm. Your copy will be on its way straight away.`,
 };
-export const LIMITS = { minHours: 6, maxHours: 72, extraHours: 48, maxAgeDays: 7 };
+export const LIMITS = { minHours: 1, maxHours: 72, extraHours: 48, maxAgeDays: 7 };
 export const clampHours = h => Math.min(LIMITS.maxHours, Math.max(LIMITS.minHours, Math.round(+h || +DEFAULTS.hours)));
 
 // {{Magnet}} is filled now; {{FirstName}} and {{Name}} are filled by the worker for each person.

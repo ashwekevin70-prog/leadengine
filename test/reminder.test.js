@@ -24,6 +24,6 @@ test('reminder text is escaped, so a name or magnet cannot break the email', () 
   assert.ok(reminderHtml({ body: '<p>Hi <b>there</b></p>', token: T, site: 'https://s', magnet: 'K' }).includes('<b>there</b>')); // HTML is allowed, like the drip editor
 });
 
-test('hours are kept between 6 and 72', () => {
-  assert.equal(clampHours('2'), 6); assert.equal(clampHours('200'), 72); assert.equal(clampHours('20'), 20); assert.equal(clampHours('abc'), 20); assert.equal(clampHours('19.6'), 20);
+test('hours are kept between 1 and 72; 3 by default', () => {
+  assert.equal(clampHours('0.2'), 1); assert.equal(clampHours('200'), 72); assert.equal(clampHours('20'), 20); assert.equal(clampHours('abc'), 3); assert.equal(clampHours('2.6'), 3);
 });

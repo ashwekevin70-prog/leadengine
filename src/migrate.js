@@ -90,4 +90,7 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
 { const f = await pool.query(`INSERT INTO app_flags(name) VALUES('reminder-plain-link') ON CONFLICT DO NOTHING`);
   if (f.rowCount) { const r = await pool.query(`UPDATE email_queue SET html = replace(replace(regexp_replace(html, '<a href="([^"]+)" style="background:#1a3a5c[^"]*">Confirm and get my free copy</a>', '<a href="\\1">Tap here to confirm and get the book</a>'), 'the button below', 'the link below'), 'The button below', 'The link below') WHERE kind='reminder' AND status IN ('queued','held')`);
     if (r.rowCount) console.log(`Waiting reminders now use a plain link: ${r.rowCount}.`); } }
+// Kevin's choice (Dec 15, 2026): the confirm reminder goes 3 hours after signup.
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('reminder-3-hours') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) { await pool.query(`INSERT INTO ad_settings(key,value) VALUES('reminder_hours','3') ON CONFLICT(key) DO UPDATE SET value='3', updated_at=now()`); console.log('Confirm reminder: 3 hours after signup.'); } }
 console.log('Database ready'); await pool.end();
