@@ -66,4 +66,11 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
 { const { fixSettingsAndDrafts } = await import('./ads/settings-fix.js'); const d = await fixSettingsAndDrafts(pool); if (d) console.log('Ads settings fixed: ' + d.join('; ') + '.'); }
 { const { fixSettingsAgain } = await import('./ads/settings-fix.js'); const d = await fixSettingsAgain(pool); if (d?.length) console.log('Ads settings fixed again: ' + d.join('; ') + '.'); }
 { const { advantagePlus } = await import('./ads/seed-ng.js'); if (await advantagePlus(pool)) console.log('Nigeria campaign: Advantage+ audience and placements on.'); }
+// Kevin's request (Dec 15, 2026): remove one subscriber completely. Not added to the erased list, so the address can sign up again.
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('remove-sub-pastorkevinashwe') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) { const em = 'pastorkevinashwe@gmail.com', ids = (await pool.query(`SELECT id FROM subscribers WHERE lower(trim(email))=$1`, [em])).rows.map(r => r.id);
+    if (ids.length) { await pool.query(`DELETE FROM email_queue WHERE subscriber_id=ANY($1)`, [ids]);
+      await pool.query(`DELETE FROM event_registrations WHERE lower(email)=$1`, [em]).catch(() => {});
+      await pool.query(`DELETE FROM subscribers WHERE id=ANY($1)`, [ids]); }
+    console.log(`Removed subscriber ${em}: ${ids.length} record(s).`); } }
 console.log('Database ready'); await pool.end();
