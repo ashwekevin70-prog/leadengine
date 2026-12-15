@@ -93,4 +93,8 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
 // Kevin's choice (Dec 15, 2026): the confirm reminder goes 3 hours after signup.
 { const f = await pool.query(`INSERT INTO app_flags(name) VALUES('reminder-3-hours') ON CONFLICT DO NOTHING`);
   if (f.rowCount) { await pool.query(`INSERT INTO ad_settings(key,value) VALUES('reminder_hours','3') ON CONFLICT(key) DO UPDATE SET value='3', updated_at=now()`); console.log('Confirm reminder: 3 hours after signup.'); } }
+if ((await pool.query(`INSERT INTO app_flags(name) VALUES('reminder-20-hours') ON CONFLICT DO NOTHING`)).rowCount) {
+  await pool.query(`INSERT INTO ad_settings(key,value) VALUES('reminder_hours2','20') ON CONFLICT(key) DO UPDATE SET value='20', updated_at=now()`);
+  console.log('Second confirm reminder set to 20 hours');
+}
 console.log('Database ready'); await pool.end();

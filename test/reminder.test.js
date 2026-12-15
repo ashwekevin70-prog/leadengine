@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reminderHtml, reminderSubject, clampHours, DEFAULTS } from '../src/reminder.js';
+import { reminderHtml, reminderSubject, clampHours, clampHours2, DEFAULTS } from '../src/reminder.js';
 import { merge } from '../src/util.js';
 
 const T = '3f2c1d4e-0000-4000-8000-123456789abc';
@@ -26,4 +26,10 @@ test('reminder text is escaped, so a name or magnet cannot break the email', () 
 
 test('hours are kept between 1 and 72; 3 by default', () => {
   assert.equal(clampHours('0.2'), 1); assert.equal(clampHours('200'), 72); assert.equal(clampHours('20'), 20); assert.equal(clampHours('abc'), 3); assert.equal(clampHours('2.6'), 3);
+});
+
+test('second reminder: 20 hours by default, 0 switches it off, always after the first', () => {
+  assert.equal(clampHours2(undefined, 3), 20); assert.equal(clampHours2('', 3), 20);
+  assert.equal(clampHours2('0', 3), 0); assert.equal(clampHours2('20', 3), 20);
+  assert.equal(clampHours2('2', 3), 4); assert.equal(clampHours2('500', 3), 72);
 });

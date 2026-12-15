@@ -363,10 +363,11 @@ app.get('/admin/sequence', admin, async (req, r) => {
   const msg = String(req.query.m || '').slice(0, 400), at = String(req.query.at || '');
   const note = where => msg && at === where ? `<p role=status style="font:600 15px Arial;background:#e6f2e6;color:#1d4d1d;border-radius:8px;padding:10px 12px;margin:0 0 12px">${esc(msg)}</p>` : '';
   const R = await getReminder(), st = await reminderStats(), RS = await getRescue(), rs = await rescueStats(), IM = await getImports(), im = await importStats();
-  const reminderBox = `<form id=reminder method=post action=/admin/reminder style="margin:14px 0;border:2px solid #1a3a5c;scroll-margin-top:12px">${note('reminder')}<b>Reminder for people who did not confirm</b>
-<p style="font:14px Arial;margin:6px 0 12px">Many people miss the confirmation email (spam, promotions, or just busy). This sends ONE reminder with the confirm link to anyone still unconfirmed. Nobody gets it twice, and nobody who has confirmed gets it. Last 30 days: <b>${st.reminded}</b> reminded, <b>${st.confirmed_after}</b> confirmed after it${st.reminded ? ` (${Math.round(100 * st.confirmed_after / st.reminded)}%)` : ''}.</p>
-<div class=c><input type=checkbox name=on value=1 ${R.on ? 'checked' : ''} style="width:auto"><span>Send the reminder</span></div>
+  const reminderBox = `<form id=reminder method=post action=/admin/reminder style="margin:14px 0;border:2px solid #1a3a5c;scroll-margin-top:12px">${note('reminder')}<b>Reminders for people who did not confirm</b>
+<p style="font:14px Arial;margin:6px 0 12px">Many people miss the confirmation email (spam, promotions, or just busy). This sends up to TWO reminders with the confirm link to anyone still unconfirmed. Nobody gets the same one twice, and nobody who has confirmed gets either. Last 30 days: <b>${st.reminded}</b> reminded, <b>${st.confirmed_after}</b> confirmed after it${st.reminded ? ` (${Math.round(100 * st.confirmed_after / st.reminded)}%)` : ''}.</p>
+<div class=c><input type=checkbox name=on value=1 ${R.on ? 'checked' : ''} style="width:auto"><span>Send the reminders</span></div>
 <label>Send it this many hours after signup (${REMIND.minHours} to ${REMIND.maxHours})</label><input name=hours type=number min=${REMIND.minHours} max=${REMIND.maxHours} value="${R.hours}" required>
+<label>Send the second one this many hours after signup (0 = no second reminder)</label><input name=hours2 type=number min=0 max=${REMIND.maxHours} value="${R.hours2}" required>
 <label>Subject</label><input name=subject value="${esc(R.subject)}" maxlength=200 required>
 <label>Text (plain text or HTML. Merge tags: {{FirstName}} (their title and first name, like Pastor Dan) {{Name}} {{Magnet}}). The confirm link and a "did not sign up? ignore this" line are always added below it.</label><textarea name=body rows=18 style="width:100%;font:16px/1.5 Arial,sans-serif;padding:10px;box-sizing:border-box" required>${esc(R.body)}</textarea>
 <button>Save reminder</button><button formaction=/admin/reminder/test style="background:#666;margin-top:8px">Send test to ${esc(E.REPLY_TO)}</button></form>`;
@@ -413,7 +414,7 @@ ${lib.map(s => `<form method=post action="/admin/sequence/library/${s.i}" style=
 });
 app.post('/admin/reminder', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
   const v = await saveReminder(req.body);
-  back(res, v.on === '1' ? `Saved. People still unconfirmed ${v.hours} hours after signing up get one reminder.` : 'Saved. The reminder is switched off.', 'reminder');
+  back(res, v.on === '1' ? (+v.hours2 ? `Saved. People still unconfirmed get a reminder ${v.hours} hours and again ${v.hours2} hours after signing up.` : `Saved. People still unconfirmed ${v.hours} hours after signing up get one reminder.`) : 'Saved. The reminders are switched off.', 'reminder');
 });
 app.post('/admin/reminder/test', admin, express.urlencoded({ extended: false, limit: '1mb' }), async (req, res) => {
   const fake = { name: 'Test Friend', country: 'Nigeria' }, magnet = E.LEAD_MAGNET_NAME;
