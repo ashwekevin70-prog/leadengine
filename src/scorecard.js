@@ -97,6 +97,7 @@ export function makeScorecard({ q, site, brand, notify }) {
   r.post('/scorecard', body, (req, res) => {
     const a = readAnswers(req.body);
     if (!a) return res.status(400).send(shell(form('/scorecard', '<h1>Church Structure Scorecard</h1>', '', [], 'Please answer every sign, then press the button again.'), 'Scorecard'));
+    { const x = score(a); q(`INSERT INTO scorecards(owner_id, answers, total, top_root) VALUES(NULL,$1,$2,$3)`, [a.slice(1), x.total, x.top]).catch(console.error); } // counted only, no name or email
     res.send(shell(`<h1>Your result</h1>${meaning(score(a))}<div class="card np"><p><b>Want to know how to fix your highest root?</b> Get the free book, with a clear way forward for each of the 23 signs.</p><a class=btn href="${esc(site)}/">Get the free book</a></div>`, 'Your scorecard result'));
   });
 
@@ -151,3 +152,25 @@ ${g.length ? `<h2>Where you see things differently</h2><div class=card><p>These 
 }
 // Stored answers come back as an array from index 0 (sign 1); put sign numbers back as indexes.
 export const fromDb = row => ({ ...row, answers: [undefined, ...row.answers] });
+
+// Who uses the scorecard (Admin > Scorecards and the view-only report). Pastors who used their own link are named;
+// the public page (/scorecard) is only counted. A score is out of 46: the higher, the more broken the structure.
+export const bandOf = total => BANDS.find(b => total <= b[0])?.[1] || '';
+export async function scorecardStats(q, { limit = 200 } = {}) {
+  const [{ rows: [t] }, { rows: roots }, { rows: pastors }] = await Promise.all([
+    q(`SELECT count(DISTINCT owner_id) FILTER (WHERE owner_id IS NOT NULL AND leader_name IS NULL) pastors,
+        count(DISTINCT owner_id) FILTER (WHERE owner_id IS NOT NULL AND leader_name IS NULL AND created_at > now()-interval '7 days') pastors_week,
+        count(*) FILTER (WHERE leader_name IS NOT NULL) leaders, count(*) FILTER (WHERE leader_name IS NOT NULL AND created_at > now()-interval '7 days') leaders_week,
+        count(*) FILTER (WHERE owner_id IS NULL) public, count(*) FILTER (WHERE owner_id IS NULL AND created_at > now()-interval '7 days') public_week,
+        round(avg(total) FILTER (WHERE leader_name IS NULL))::int avg_score FROM scorecards`),
+    q(`SELECT top_root root, count(*)::int n FROM scorecards WHERE leader_name IS NULL AND coalesce(top_root,'') <> '' GROUP BY 1 ORDER BY 2 DESC`),
+    q(`SELECT s.id, s.name, s.email, s.role, s.token::text, m.total, m.top_root, m.created_at, m.times,
+        (SELECT count(*) FROM scorecards l WHERE l.owner_id=s.id AND l.leader_name IS NOT NULL)::int leaders
+      FROM (SELECT DISTINCT ON (owner_id) owner_id, total, top_root, created_at, count(*) OVER (PARTITION BY owner_id) times
+            FROM scorecards WHERE owner_id IS NOT NULL AND leader_name IS NULL ORDER BY owner_id, created_at DESC) m
+      JOIN subscribers s ON s.id=m.owner_id ORDER BY m.created_at DESC LIMIT $1`, [limit])]);
+  const n = x => +x || 0;
+  return { pastors: n(t.pastors), pastors_week: n(t.pastors_week), leaders: n(t.leaders), leaders_week: n(t.leaders_week), public: n(t.public), public_week: n(t.public_week),
+    avg_score: t.avg_score == null ? null : +t.avg_score, weakest_roots: roots,
+    list: pastors.map(r => ({ ...r, total: n(r.total), times: n(r.times), band: bandOf(n(r.total)) })) };
+}

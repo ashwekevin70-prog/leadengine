@@ -126,8 +126,9 @@ ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS preheader TEXT;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS referred_by INT;
 CREATE INDEX IF NOT EXISTS subs_referred_by ON subscribers(referred_by) WHERE referred_by IS NOT NULL;
 -- Online Church Structure Scorecard (scorecard.js). leader_name NULL = the Pastor himself; answers[1..23] = signs 1 to 23.
-CREATE TABLE IF NOT EXISTS scorecards(id SERIAL PRIMARY KEY, owner_id INT NOT NULL, leader_name TEXT, answers SMALLINT[] NOT NULL, total INT, top_root TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS scorecards(id SERIAL PRIMARY KEY, owner_id INT, leader_name TEXT, answers SMALLINT[] NOT NULL, total INT, top_root TEXT, created_at TIMESTAMPTZ DEFAULT now());
 CREATE INDEX IF NOT EXISTS scorecards_owner ON scorecards(owner_id, id);
+ALTER TABLE scorecards ALTER COLUMN owner_id DROP NOT NULL; -- public page results are counted with no owner (no name, no email)
 -- Referral reward given (share.js): one gift per sharer.
 CREATE TABLE IF NOT EXISTS referral_rewards(sharer_id INT PRIMARY KEY, gift TEXT, given_at TIMESTAMPTZ DEFAULT now());
 -- Messages sent through the contact form on kevinashwe.com/contact (src/site.js). Each one is also emailed to you.

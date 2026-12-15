@@ -6,7 +6,7 @@ import { q, pool } from './db.js';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { shareBox, findSharer, rewardSharer, loadReward, reward, giftFile, GIFT_PATH, SETTLED_DAYS } from './share.js';
-import { makeScorecard } from './scorecard.js';
+import { makeScorecard, scorecardStats } from './scorecard.js';
 import { emailAdmin, send, sendPlain, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
 import { verifyBrevoWebhook, brevoSuppressions } from './brevo.js';
@@ -56,7 +56,7 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
-const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/subscribers>Subscribers</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/store>Store</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/assessments>Assessments</a> | <a href=/admin/sharers>Sharers</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/subscribers>Subscribers</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/store>Store</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/assessments>Assessments</a> | <a href=/admin/scorecards>Scorecards</a> | <a href=/admin/sharers>Sharers</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
@@ -582,6 +582,18 @@ app.post('/data/:t/delete', async (req, res) => { const s = await subByToken(req
   res.send(page('<h2>Done</h2><p>Your data has been deleted and you will not receive further emails.</p>')); });
 // Word of mouth: who passed the free book on, and how many of the people they brought confirmed and bought.
 const BOUGHT = `EXISTS (SELECT 1 FROM unnest(f.tags) t WHERE t='customer' OR t LIKE 'bought-%')`;
+// Who used the Church Structure Scorecard (scorecard.js): each Pastor, his score, his weakest root and how many of his leaders answered.
+app.get('/admin/scorecards', admin, async (_, r) => {
+  const S = await scorecardStats(q), td = 'style="padding:6px 12px 6px 0;border-bottom:1px solid #eee;vertical-align:top"';
+  const tz = E.TIMEZONE || 'Africa/Lagos', when = d => new Date(d).toLocaleString('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  r.send(page(`${NAV}<h2>Scorecards</h2>
+<p style="font:15px/1.5 Arial">Pastors who took the Church Structure Scorecard with their own link (from the day 1 email), and the leaders they asked. A score is out of 46: the higher the score, the more broken the structure. The public page (/scorecard) is only counted, because people there do not give their name.</p>
+<p style="font:15px/1.6 Arial"><b>${S.pastors}</b> Pastors took it (<b>${S.pastors_week}</b> in the last 7 days). <b>${S.leaders}</b> ${S.leaders === 1 ? 'leader' : 'leaders'} answered for their Pastor (<b>${S.leaders_week}</b> this week). Public page: <b>${S.public}</b> (<b>${S.public_week}</b> this week).${S.avg_score != null ? ` Average Pastor score: <b>${S.avg_score} / 46</b>.` : ''}</p>
+${S.weakest_roots.length ? `<h3>Where Pastors are weakest</h3><table style="font:14px Arial;border-collapse:collapse">${S.weakest_roots.map(x => `<tr><td ${td}>${esc(x.root)}</td><td ${td}><b>${x.n}</b></td></tr>`).join('')}</table><p style="font:13px Arial;color:#666">Counted each time a Pastor took it, under the root where he scored highest. This tells you what to teach and sell first.</p>` : ''}
+<h3>Pastors</h3>${S.list.length ? `<div style="overflow-x:auto"><table style="font:14px Arial;border-collapse:collapse;min-width:640px"><tr style="text-align:left"><th ${td}>Pastor</th><th ${td}>Score</th><th ${td}>Weakest root</th><th ${td}>Leaders answered</th><th ${td}>Last taken</th><th ${td}></th></tr>
+${S.list.map(x => `<tr><td ${td}><b>${esc(x.name || '')}</b><br><span style="color:#555">${esc(x.email)}</span>${x.role ? `<br><span style="color:#777">${esc(x.role)}</span>` : ''}</td><td ${td}><b>${x.total}</b> / 46<br>${esc(x.band)}</td><td ${td}>${esc(x.top_root || '')}</td><td ${td}>${x.leaders}</td><td ${td}>${when(x.created_at)}${x.times > 1 ? `<br><span style="color:#777">taken ${x.times} times</span>` : ''}</td><td ${td}><a href="${SITE}/scorecard/${x.token}" target=_blank rel=noopener>View</a></td></tr>`).join('')}</table></div>`
+  : '<p style="font:15px Arial">No Pastor has taken it yet. It reaches them in the day 1 email, the day after they confirm.</p>'}`, 'Scorecards'));
+});
 app.get('/admin/sharers', admin, async (_, r) => {
   const td = 'style="padding:6px 12px 6px 0;border-bottom:1px solid #eee"';
   const [{ rows: top }, { rows: recent }, { rows: [tot] }] = await Promise.all([

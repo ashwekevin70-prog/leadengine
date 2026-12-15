@@ -2,6 +2,7 @@
 // Opened at /ads-report/<key>. Only the key's SHA-256 hash is stored here. Switch it off in Admin > Ads agent > Settings (report_view = 0).
 import crypto from 'node:crypto';
 import { q } from '../db.js';
+import { scorecardStats } from '../scorecard.js';
 const HASHES = ['f82ce2d318e5f25a006d8788bed35a4bbd07b840c0be5b37fe5d9c6f32c8f009', ...String(process.env.REPORT_KEY_HASH || '').split(',').map(s => s.trim()).filter(Boolean)];
 const sha = s => crypto.createHash('sha256').update(String(s)).digest();
 export function keyOk(key) {
@@ -38,7 +39,10 @@ export async function gather() {
   const meta_setup = Object.fromEntries(['META_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID', 'META_PAGE_ID', 'META_PIXEL_ID', 'META_IG_USER_ID', 'META_PAGE_TOKEN', 'ANTHROPIC_API_KEY'].map(k => [k, has(k)]));
   meta_setup.META_TEST_EVENT_CODE_on = has('META_TEST_EVENT_CODE');
   meta_setup.synced = (await q(`SELECT count(*)::int n, max(updated_at) last FROM ad_entities WHERE platform='meta'`)).rows[0];
-  return { at: new Date().toISOString(), settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, meta_setup };
+  // Church Structure Scorecard use: counts, weakest roots, and the latest Pastors by name (no emails here; Admin > Scorecards has them).
+  const sc = await scorecardStats(q, { limit: 20 }).catch(() => null);
+  const scorecards = sc && { ...sc, list: sc.list.map(x => ({ name: x.name, role: x.role, score: x.total, band: x.band, weakest_root: x.top_root, leaders_answered: x.leaders, taken: x.created_at, times: x.times })) };
+  return { at: new Date().toISOString(), settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup };
 }
 // Email delivery, counts only. Error texts have email addresses removed.
 const noMail = t => String(t || '').replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]').slice(0, 160);
@@ -71,6 +75,7 @@ ${c.adsets.map(a => row('Ad set ' + a.name, `${(a.countries || []).join(', ')}, 
 ${c.ads.map(x => `<div class=ad><b>${e(x.angle)}</b> <small>(${e(x.status)})</small><br>${e(x.headline)}<br><small>Picture: ${e(x.picture)}${x.tall_picture ? ', tall: ' + e(x.tall_picture) : ''}. Text: ${x.text_length} letters.</small>${x.checks.map(f => `<br><small>${e(f)}</small>`).join('')}</div>`).join('')}`).join('')}
 <h2>Email delivery (last 7 days)</h2><table>${row('Sender', d.email.provider)}${row('Confirmation emails sent', d.email.confirm.sent)}${row('Confirmation emails failed', d.email.confirm.failed)}${row('Confirmation emails still waiting', d.email.confirm.waiting)}${row('Last email of any kind sent', d.email.last_sent_any || 'never')}</table>
 ${d.email.errors_7_days.length ? `<table>${d.email.errors_7_days.map(r => row(`${r.kind} (${r.n})`, r.error)).join('')}</table>` : '<p><small>No errors.</small></p>'}
+${d.scorecards ? `<h2>Church Structure Scorecard</h2><table>${row('Pastors who took it', `${d.scorecards.pastors} (${d.scorecards.pastors_week} in the last 7 days)`)}${row('Leaders who answered for their Pastor', `${d.scorecards.leaders} (${d.scorecards.leaders_week} in the last 7 days)`)}${row('Public page, not named', `${d.scorecards.public} (${d.scorecards.public_week} in the last 7 days)`)}${row('Average Pastor score', d.scorecards.avg_score == null ? 'none yet' : d.scorecards.avg_score + ' / 46')}${d.scorecards.weakest_roots.map(x => row('Weakest root: ' + x.root, x.n)).join('')}</table>${d.scorecards.list.length ? `<table>${d.scorecards.list.map(x => row(new Date(x.taken).toISOString().slice(0, 10) + ' ' + (x.name || ''), `${x.score} / 46, ${x.band}. Weakest: ${x.weakest_root || 'none'}. Leaders answered: ${x.leaders_answered}`)).join('')}</table>` : ''}` : ''}
 <h2>Recent agent actions</h2><table>${d.recent_actions.map(a => row(new Date(a.created_at).toISOString().slice(0, 16).replace('T', ' '), `${a.kind} ${a.target_name || ''}: ${a.status}`)).join('')}</table>`;
 }
 export function mount(app) {
