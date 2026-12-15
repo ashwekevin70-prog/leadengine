@@ -7,7 +7,7 @@ import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { shareBox, findSharer, rewardSharer, loadReward, reward, giftFile, GIFT_PATH, SETTLED_DAYS } from './share.js';
 import { makeScorecard } from './scorecard.js';
-import { emailAdmin, send, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
+import { emailAdmin, send, sendPlain, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
 import { verifyBrevoWebhook, brevoSuppressions } from './brevo.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
@@ -92,7 +92,7 @@ const welcomeHtml = (s, W = WELCOME) => toHtml(W.body).replace('{{BOOK_LINK}}', 
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
   const html = confirmHtml(s, first);
-  if (sesConfigured()) { try { await send(s.email, confirmSubject(), html, s.token);
+  if (sesConfigured()) { try { await sendPlain(s.email, confirmSubject(), html); // a plain note, like the book email
     // Recorded as sent, so the daily count, the bounce safety check and the rescue email all know it went out.
     await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,status,picked_at,sent_at) VALUES($1,'confirm',$2,$3,'sent',now(),now())`, [s.id, confirmSubject(), html]).catch(e => console.error('confirm record', e.message));
     return true; } catch (e) { console.error('confirm email', e.message); } }
