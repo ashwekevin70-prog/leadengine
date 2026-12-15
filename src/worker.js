@@ -36,7 +36,7 @@ async function tick() {
      AND scheduled_at<=now() AND ($2 OR NOT EXISTS (SELECT 1 FROM subscribers x WHERE x.id=email_queue.subscriber_id AND x.source='import'))
      AND ($3 OR kind = ANY($4)) ORDER BY (kind = ANY($4)) DESC, scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader, scheduled_at, registration_id, order_id)
    SELECT j.*, s.email, s.name, s.country, s.token, s.tz, s.confirmed_at, st.day_offset, st.buyer_subject, st.buyer_body, s.status AS sub_status, s.source AS sub_source, s.created_at AS signed_up, s.audience,
-     EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '6 hours')) AS confirm_pending,
+     EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '1 hour')) AS confirm_pending,
      coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought,
      (SELECT max(r.sent_at) FROM email_queue r WHERE r.subscriber_id=j.subscriber_id AND r.kind IN ('welcome','drip','broadcast') AND r.sent_at > now()-interval '1 day') AS last_sent,
      er.email AS r_email, er.name AS r_name, er.country AS r_country, er.token AS r_token, er.emails_off AS r_off,
@@ -65,18 +65,19 @@ async function tick() {
     // Reminders go only to people still unconfirmed (and not if the signup is very old, e.g. after a long pause).
     // Everything else goes only to confirmed subscribers.
     // A delayed confirmation email (sending was down when they signed up) goes to anyone still unconfirmed within 30 days,
-    // and a reminder waits if that confirmation is still on its way or went out in the last 6 hours.
+    // and a reminder waits an hour if a confirmation is still on its way or went out in the last hour (it is never dropped for that).
     const age = Date.now() - new Date(j.signed_up).getTime();
     // Event emails (registration, reminders, replay) go to the person who registered, unless they unsubscribed from them or their address bounced.
     if (j.kind === 'event') { j.sub_status = j.r_email && !j.r_off && !j.r_blocked ? 'subscribed' : 'gone'; Object.assign(j, { email: j.r_email, name: j.r_name, country: j.r_country, token: j.r_token }); }
     // Store emails (receipts, the one cart reminder) go to the buyer, unless their address bounced.
     if (j.kind === 'order') { j.sub_status = j.o_email && !j.o_blocked ? 'subscribed' : 'gone'; Object.assign(j, { email: j.o_email, name: j.o_name, country: j.o_country, token: j.o_token }); }
     const ok = j.kind === 'confirm' ? j.sub_status === 'pending' && age < 30 * 864e5
-      : j.kind === 'reminder' ? j.sub_status === 'pending' && age < REMIND.maxAgeDays * 864e5 && !j.confirm_pending
+      : j.kind === 'reminder' ? j.sub_status === 'pending' && age < REMIND.maxAgeDays * 864e5
       : j.kind === 'rescue' ? j.sub_status === 'pending'
       : j.sub_status === 'subscribed';
     // A sales follow-up is skipped for people who already bought that product (its skip tag, set in Admin > Drip sequence).
     // Newsletters always go to buyers too.
+    if (ok && j.kind === 'reminder' && j.confirm_pending) return q(`UPDATE email_queue SET status='queued', scheduled_at=now()+interval '1 hour' WHERE id=$1`, [j.id]);
     if (!ok || j.bought) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
     const s = { id: j.kind === 'event' || j.kind === 'order' ? null : j.subscriber_id, email: j.email, name: j.name, country: j.country, token: j.token, audience: j.audience };
     try { const html = merge(placeShareBox(toHtml(j.html), { kind: j.kind, day: j.day_offset, confirmedAt: j.confirmed_at, worker: j.audience === 'worker' }), s);
