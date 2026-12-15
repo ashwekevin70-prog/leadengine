@@ -174,7 +174,7 @@ export const fromAddress = f => (String(f || '').match(/<([^>]+)>/)?.[1] || Stri
 // The "check Promotions" box, big and hard to miss: many emails land there, and a lead who never finds the email is lost.
 export const INBOX_NOTE = `<div role=note style="background:#fff4d6;border:2px solid #e0a800;border-radius:10px;padding:14px 16px;margin:16px 0;font-size:17px;line-height:1.5;color:#3a2a00">
 <p style="margin:0 0 8px;font-size:19px"><b>Important: check your Promotions and Spam folders</b></p>
-<p style="margin:0 0 8px">Gmail often puts my emails in <b>Promotions</b>, <b>Updates</b> or <b>Spam</b> instead of your main inbox.</p>
+<p style="margin:0 0 8px">Gmail often puts some emails in <b>Promotions</b>, <b>Updates</b> or <b>Spam</b> instead of your main inbox.</p>
 <p style="margin:0">If you find it there, move it to your <b>Primary</b> inbox, or tap <b>Not spam</b>. That way you will not miss the book or the lessons that follow.</p></div>`;
 export function renderThanks(v) {
   const app = mailApp(v.email, fromAddress(v.from));

@@ -36,17 +36,6 @@ grep -q '^SITE_URL=https://join.kevinashwe.com$' .env && ! grep -q '^STORE_URL='
 mkdir -p /var/lib/leadengine/media/recordings && chown 1000:1000 /var/lib/leadengine/media && chmod 777 /var/lib/leadengine/media/recordings
 mkdir -p /var/lib/leadengine/media/covers /var/lib/leadengine/products && chown 1000:1000 /var/lib/leadengine/media/covers /var/lib/leadengine/products # store covers (public) and paid files (private)
 
-echo "Building and starting Lead Engine. The first time takes a few minutes..."
-export GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
-docker compose up -d --build || { echo "Start failed. Send a screenshot of the lines above."; exit 1; }
-# The live video server, once it has been set up with scripts/video-setup.sh, is updated with the app.
-if [ -f video/.ready ]; then docker compose -p leadengine-video -f docker-compose.video.yml up -d || echo "The video server did not start. Run: bash scripts/video-setup.sh"; fi
-
-# Load the follow-up emails the first time only (while the placeholder emails are still there).
-n=$(docker compose exec -T db psql -U leads -d leads -Atc "SELECT count(*) FROM sequence_steps WHERE body LIKE '%Edit this follow-up%'" 2>/dev/null || echo 0)
-if [ "${n:-0}" -gt 0 ]; then docker compose exec -T db psql -U leads -d leads -q < sequence-starter.sql && echo "Follow-up emails loaded."; fi
-
-# Give the front door our site settings, then ask it to reload. Caddy checks them first and keeps the old ones if anything is wrong.
 CADDY=$(docker ps --format '{{.Names}}' | grep -m1 -E '^church-workers-academy-caddy')
 if [ -n "$CADDY" ]; then
   mkdir -p /opt/caddy-sites && cp deploy/caddy/leadengine.caddy /opt/caddy-sites/leadengine.caddy
@@ -61,6 +50,30 @@ if [ -n "$CADDY" ]; then
   fi
 fi
 
+echo "Building and starting Lead Engine. The first time takes a few minutes..."
+export GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+# Updates without downtime: build the new version while the site keeps running, update the database, then restart
+# the two copies of the web page one at a time. Caddy sends visitors to whichever copy is up (deploy/caddy/*.caddy).
+# The very first install, or if the site is not running, simply starts everything.
+healthy() { for i in $(seq 1 60); do docker exec "$1" node -e "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" >/dev/null 2>&1 && return 0; sleep 2; done; return 1; }
+if docker ps --format '{{.Names}}' | grep -qx leadengine-web; then
+  docker compose build || { echo "Build failed. The site keeps running the old version. Send a screenshot of the lines above."; exit 1; }
+  docker compose up -d --no-build db backup || { echo "Start failed. Send a screenshot of the lines above."; exit 1; }
+  docker compose run --rm -T migrate || { echo "Database update failed. The site keeps running the old version. Send a screenshot of the lines above."; exit 1; }
+  docker compose up -d --no-deps --no-build web-standby && healthy leadengine-web-b || echo "The standby copy did not start. The update goes on, with a short pause for visitors."
+  docker compose up -d --no-deps --no-build web && healthy leadengine-web || { echo "The web page did not start. Run: docker compose logs web"; exit 1; }
+  docker compose up -d --no-deps --no-build worker ads || { echo "The workers did not start. Send a screenshot of the lines above."; exit 1; }
+else
+  docker compose up -d --build || { echo "Start failed. Send a screenshot of the lines above."; exit 1; }
+fi
+# The live video server, once it has been set up with scripts/video-setup.sh, is updated with the app.
+if [ -f video/.ready ]; then docker compose -p leadengine-video -f docker-compose.video.yml up -d || echo "The video server did not start. Run: bash scripts/video-setup.sh"; fi
+
+# Load the follow-up emails the first time only (while the placeholder emails are still there).
+n=$(docker compose exec -T db psql -U leads -d leads -Atc "SELECT count(*) FROM sequence_steps WHERE body LIKE '%Edit this follow-up%'" 2>/dev/null || echo 0)
+if [ "${n:-0}" -gt 0 ]; then docker compose exec -T db psql -U leads -d leads -q < sequence-starter.sql && echo "Follow-up emails loaded."; fi
+
+# Give the front door our site settings, then ask it to reload. Caddy checks them first and keeps the old ones if anything is wrong.
 sleep 5
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 if curl -fsS http://127.0.0.1:3100/health >/dev/null 2>&1; then echo "OK: Lead Engine is running on this VPS."; else echo "Lead Engine is not answering yet. Run: docker compose logs web"; fi

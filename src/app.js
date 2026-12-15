@@ -635,5 +635,5 @@ app.use(makeScorecard({ q, site: SITE, brand: E.BRAND, notify: (s, leader) => q(
 app.use((err, req, res, next) => { console.error(err); if (res.headersSent) return next(err); res.status(500).send(page('<p>Something went wrong. Please try again in a moment.</p>')); });
 process.on('unhandledRejection', e => console.error('Unhandled', e));
 
-app.listen(E.PORT || 3000, () => { console.log('Web running'); setTimeout(() => runPendingImports().catch(e => console.error('auto import', e)), 5000); setTimeout(() => seedBlogPosts().catch(e => console.error('blog seed', e)), 6000); });
+app.listen(E.PORT || 3000, () => { console.log(E.STANDBY ? 'Web running (standby copy)' : 'Web running'); if (E.STANDBY) return; setTimeout(() => runPendingImports().catch(e => console.error('auto import', e)), 5000); setTimeout(() => seedBlogPosts().catch(e => console.error('blog seed', e)), 6000); });
 startWatchdog(); // emails you if the ads worker goes quiet

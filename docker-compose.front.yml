@@ -3,6 +3,8 @@
 services:
   web:
     networks: [default, front]
+  web-standby:
+    networks: [default, front]
 
 networks:
   front:
