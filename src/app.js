@@ -86,7 +86,8 @@ const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).upd
 const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
 // Word of mouth: the share link and "Pass it on" box live in share.js (also used inside emails as {{SHARE_BOX}}).
 // The email that delivers the manual, sent the moment someone confirms.
-const welcomeHtml = (s, W = WELCOME) => toHtml(W.body).replace('{{BOOK_LINK}}', `<a href="${SITE}/download/${s.token}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Download Your Free Copy</a>`);
+// A plain link, written like a personal letter: big coloured buttons make Gmail file the email under Promotions.
+const welcomeHtml = (s, W = WELCOME) => toHtml(W.body).replace('{{BOOK_LINK}}', `Here is your copy: <a href="${SITE}/download/${s.token}">download the book here</a>`);
 // Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
