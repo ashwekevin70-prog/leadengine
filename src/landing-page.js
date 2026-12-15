@@ -171,15 +171,20 @@ export const mailApp = (email, from) => { const d = String(email).split('@')[1] 
 export const fromAddress = f => (String(f || '').match(/<([^>]+)>/)?.[1] || String(f || '')).trim();
 
 /** v = { email, from, subject, brand, resend: { ts, sig }, notice: { ok|err } } */
+// The "check Promotions" box, big and hard to miss: many emails land there, and a lead who never finds the email is lost.
+export const INBOX_NOTE = `<div role=note style="background:#fff4d6;border:2px solid #e0a800;border-radius:10px;padding:14px 16px;margin:16px 0;font-size:17px;line-height:1.5;color:#3a2a00">
+<p style="margin:0 0 8px;font-size:19px"><b>Important: check your Promotions and Spam folders</b></p>
+<p style="margin:0 0 8px">Gmail often puts my emails in <b>Promotions</b>, <b>Updates</b> or <b>Spam</b> instead of your main inbox.</p>
+<p style="margin:0">If you find it there, move it to your <b>Primary</b> inbox, or tap <b>Not spam</b>. That way you will not miss the book or the lessons that follow.</p></div>`;
 export function renderThanks(v) {
   const app = mailApp(v.email, fromAddress(v.from));
   const body = `<main class=w><div class="narrow card" style="position:static">
 <span class=eyebrow>One last step</span><h1 style="font-size:27px">Check your email to get your free copy</h1>
 ${v.notice?.ok ? `<p class=ok role=status>${esc(v.notice.ok)}</p>` : ''}${v.notice?.err ? `<p class=err role=alert>${esc(v.notice.err)}</p>` : ''}
-<p style="margin:12px 0 0">We have sent a confirmation link to <b>${esc(v.email)}</b>. Click the button in that email and your book is yours.</p>
+<p style="margin:12px 0 0">We have sent a confirmation link to <b>${esc(v.email)}</b>. Tap the link in that email and your book is yours.</p>
+${INBOX_NOTE}
 <div class=mail>${app ? `<a class=btn href="${esc(app.url)}" target=_blank rel=noopener>Open ${esc(app.name)}</a>` : ''}</div>
-<b>Cannot find it?</b><ul class=tips>
-<li>Look in <b>Promotions</b>, <b>Updates</b> or <b>Spam</b>. If it is there, move it to your inbox so you receive the book.</li>
+<b>Still cannot find it?</b><ul class=tips>
 <li>It comes from <b>${esc(fromAddress(v.from))}</b> with the subject "${esc(v.subject)}".</li>
 <li>It can take a minute or two to arrive.</li></ul>
 <form method=post action=/resend style="margin:6px 0 0"><input type=hidden name=email value="${esc(v.email)}"><input type=hidden name=ts value="${esc(v.resend.ts)}"><input type=hidden name=sig value="${esc(v.resend.sig)}"><button class="btn alt">Send the email again</button></form>

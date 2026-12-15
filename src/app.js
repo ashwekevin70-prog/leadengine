@@ -26,7 +26,7 @@ import { onConfirmed, onPurchase, onDownloaded } from './ads/conversions.js';
 import { verifySignature, webhookLeads, ingestLead } from './ads/leadforms.js';
 import { trackingFields, trackingScripts, readAttribution, hasAttribution } from './ads/tracking.js';
 import { pickLanding, variantById } from './ads/landing.js';
-import { renderLanding, renderThanks } from './landing-page.js';
+import { renderLanding, renderThanks, INBOX_NOTE } from './landing-page.js';
 import { CONTENT } from './landing-content.js';
 import { blockedSet, trackingBlocked } from './ads/util.js';
 import path from 'node:path';
@@ -218,7 +218,7 @@ app.get('/confirm/:t', async (req, res) => {
     if (first) onConfirmed(s.id).catch(console.error); // tell Meta and Google this person is a real, confirmed lead
     if (first && s.referred_by) rewardSharer(q, s.id).catch(console.error); // thank the Pastor who shared (and the gift at the goal)
   }
-  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p><p style="font-size:16px">If you do not see my email, check Promotions and move it to Primary, so you do not miss the next lessons.</p>${shareBox(s)}`));
+  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>${INBOX_NOTE}${shareBox(s)}`));
 });
 
 const LOCAL_FILE = new URL('../files/' + (E.LOCAL_FILE || '23-signs.pdf').replace(/[^\w.-]/g, ''), import.meta.url).pathname;
