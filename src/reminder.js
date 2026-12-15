@@ -11,7 +11,7 @@ export const DEFAULTS = {
 
 You asked for the free {{Magnet}}, but your email address is not confirmed yet, so we cannot send it to you.
 
-Click the button below to confirm. Your copy will be on its way straight away.`,
+Tap the link below to confirm. Your copy will be on its way straight away.`,
 };
 export const LIMITS = { minHours: 6, maxHours: 72, extraHours: 48, maxAgeDays: 7 };
 export const clampHours = h => Math.min(LIMITS.maxHours, Math.max(LIMITS.minHours, Math.round(+h || +DEFAULTS.hours)));
@@ -19,10 +19,10 @@ export const clampHours = h => Math.min(LIMITS.maxHours, Math.max(LIMITS.minHour
 // {{Magnet}} is filled now; {{FirstName}} and {{Name}} are filled by the worker for each person.
 const withMagnet = (t, magnet) => String(t).replace(/{{\s*Magnet\s*}}/gi, esc(magnet || 'resource'));
 export const reminderSubject = (subject, magnet) => String(subject).replace(/{{\s*Magnet\s*}}/gi, magnet || 'resource');
-// The confirm button is always added, so editing the text can never remove the link.
+// The confirm link (a plain link, so Gmail is less likely to file it under Promotions) is always added, so editing the text can never remove the link.
 export function reminderHtml({ body, token, site, magnet }) {
   const link = `${site}/confirm/${token}`;
-  return `${withMagnet(toHtml(body), magnet)}<p><a href="${link}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">Confirm and get my free copy</a></p><p style="font-size:13px;color:#666">If you did not sign up, simply ignore this email. You will not hear from us again.</p>`;
+  return `${withMagnet(toHtml(body), magnet).replace(/the button below/gi, 'the link below')}<p><a href="${link}">Tap here to confirm and get the book</a></p><p style="font-size:13px;color:#666">If you did not sign up, simply ignore this email. You will not hear from us again.</p>`;
 }
 
 const q = async (...a) => (await import('./db.js')).q(...a); // loaded on first use, so the parts above can be tested without a database

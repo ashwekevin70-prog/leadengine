@@ -86,4 +86,8 @@ const { seedStore } = await import('./store.js'); const ss = await seedStore(poo
   if (f.rowCount) { const em = 'pastorkevinashwe@gmail.com', ids = (await pool.query(`SELECT id FROM subscribers WHERE lower(trim(email))=$1`, [em])).rows.map(r => r.id);
     if (ids.length) { await pool.query(`DELETE FROM email_queue WHERE subscriber_id=ANY($1)`, [ids]); await pool.query(`DELETE FROM event_registrations WHERE lower(email)=$1`, [em]).catch(() => {}); await pool.query(`DELETE FROM subscribers WHERE id=ANY($1)`, [ids]); }
     console.log(`Removed subscriber ${em} again: ${ids.length} record(s).`); } }
+// Reminders already waiting to go out get the plain confirm link too (Dec 15, 2026).
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('reminder-plain-link') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) { const r = await pool.query(`UPDATE email_queue SET html = replace(replace(regexp_replace(html, '<a href="([^"]+)" style="background:#1a3a5c[^"]*">Confirm and get my free copy</a>', '<a href="\\1">Tap here to confirm and get the book</a>'), 'the button below', 'the link below'), 'The button below', 'The link below') WHERE kind='reminder' AND status IN ('queued','held')`);
+    if (r.rowCount) console.log(`Waiting reminders now use a plain link: ${r.rowCount}.`); } }
 console.log('Database ready'); await pool.end();
