@@ -23,6 +23,7 @@ import crypto from 'node:crypto';
 import { makeAdsRouter } from './ads/admin.js';
 import { makeNewsletterRouter } from './newsletters.js';
 import { onConfirmed, onPurchase, onDownloaded } from './ads/conversions.js';
+import { welcomeHtml, startNewLead, adoptImport } from './welcome.js';
 import { verifySignature, webhookLeads, ingestLead } from './ads/leadforms.js';
 import { trackingFields, trackingScripts, readAttribution, hasAttribution } from './ads/tracking.js';
 import { pickLanding, variantById } from './ads/landing.js';
@@ -85,9 +86,7 @@ async function proofCount() {
 const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).update('resend|' + email + '|' + ts).digest('hex').slice(0, 32);
 const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
 // Word of mouth: the share link and "Pass it on" box live in share.js (also used inside emails as {{SHARE_BOX}}).
-// The email that delivers the manual, sent the moment someone confirms.
-// A plain link, written like a personal letter: big coloured buttons make Gmail file the email under Promotions.
-const welcomeHtml = (s, W = WELCOME) => toHtml(W.body).replace('{{BOOK_LINK}}', `Here is your copy: <a href="${SITE}/download/${s.token}">download the book here</a>`);
+// The email that delivers the manual, sent the moment someone confirms: see welcome.js.
 // Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
@@ -184,7 +183,11 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   if (s.status === 'pending') {
     await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
     await sendConfirm(s, firstName(name)).catch(console.error);
-  } else if (s.status === 'subscribed' || s.status === 'inactive') await queueAlready(q, s, firstName(s.name) || firstName(name)).catch(console.error);
+  } else if (s.status === 'subscribed' || s.status === 'inactive') {
+    // From your uploaded list: they asked for it themselves, so they become a new lead and get the book now. Everyone else: "here it is again".
+    const adopted = s.source === 'import' && await adoptImport(s.id, { source: 'landing', name }).catch(e => { console.error('adopt', e.message); return null; });
+    if (!adopted) await queueAlready(q, s, firstName(s.name) || firstName(name)).catch(console.error);
+  }
   res.send(thanks(email));
 });
 // "Send the email again" on the check-your-inbox page: signed, only for people still unconfirmed, at most 3 extra times, 2 minutes apart.
@@ -209,9 +212,7 @@ app.get('/confirm/:t', async (req, res) => {
       await c.query('BEGIN');
       const u = await c.query(`UPDATE subscribers SET status='subscribed', confirmed_at=now() WHERE id=$1 AND status='pending'`, [s.id]);
       if (u.rowCount) { first = true; // only the first click schedules emails
-        const W = isWorker(s) ? WORKER_WELCOME : WELCOME; // workers get their own welcome and follow-ups (roles.js)
-        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,preheader) VALUES($1,'welcome',$2,$3,$4)`, [s.id, W.subject, welcomeHtml(s, W), W.preheader]);
-        await c.query(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at,step_id,preheader) SELECT $1,'drip',subject,body,now()+make_interval(days=>day_offset),id,nullif(preheader,'') FROM sequence_steps WHERE audience=$2`, [s.id, isWorker(s) ? 'worker' : 'pastor']);
+        await startNewLead(c, s); // the welcome letter with the book, then the follow-ups (workers get their own, roles.js)
       }
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }

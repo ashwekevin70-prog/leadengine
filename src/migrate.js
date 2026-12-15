@@ -97,4 +97,12 @@ if ((await pool.query(`INSERT INTO app_flags(name) VALUES('reminder-20-hours') O
   await pool.query(`INSERT INTO ad_settings(key,value) VALUES('reminder_hours2','20') ON CONFLICT(key) DO UPDATE SET value='20', updated_at=now()`);
   console.log('Second confirm reminder set to 20 hours');
 }
+// Uploaded leads who asked for the book through the ads before this existed: make them new leads and send the book now.
+if ((await pool.query(`INSERT INTO app_flags(name) VALUES('adopt-uploaded-askers') ON CONFLICT DO NOTHING`)).rowCount) {
+  const { adoptImport } = await import('./welcome.js');
+  const { rows } = await pool.query(`SELECT DISTINCT s.id, s.meta_lead_id FROM subscribers s JOIN email_queue e ON e.subscriber_id=s.id
+    WHERE s.source='import' AND e.kind='already' AND e.scheduled_at > now() - interval '30 days'`);
+  for (const r of rows) await adoptImport(r.id, { source: r.meta_lead_id ? 'leadform' : 'landing', report: false });
+  console.log(`Uploaded leads who asked for the book: ${rows.length} made new leads.`);
+}
 console.log('Database ready'); await pool.end();

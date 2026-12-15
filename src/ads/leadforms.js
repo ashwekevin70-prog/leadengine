@@ -14,6 +14,7 @@ import { TYPOS, DISPOSABLE, tidyName, firstName } from '../util.js';
 import { readRole, audienceOf } from '../roles.js';
 import { isoFromName, nameFromIso, trackingBlocked } from './util.js';
 import { confirmSubject, confirmHtml, queueAlready } from '../mail.js';
+import { adoptImport } from '../welcome.js';
 import { getSettings, setSetting } from './settings.js';
 
 const E = () => process.env;
@@ -131,7 +132,9 @@ export async function ingestLead(id, { lead = null, mx = hasMail } = {}) {
       WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(), confirmHtml(s, firstName(s.name))]);
     if (qd.rowCount) await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
   }
-  if (outcome === 'already subscribed') await queueAlready(q, s, (s.name || '').split(' ')[0]).catch(e => console.error('already email', e.message));
+  // From your uploaded list: they asked for it themselves, so they become a new lead and get the book now (welcome.js).
+  if (outcome === 'already subscribed' && s.source === 'import' && await adoptImport(s.id, { source: 'leadform', name: p.name }).catch(e => { console.error('adopt', e.message); return null; })) outcome = 'uploaded lead, now a new lead';
+  else if (outcome === 'already subscribed') await queueAlready(q, s, (s.name || '').split(' ')[0]).catch(e => console.error('already email', e.message));
   if (outcome === 'added' || outcome === 'rejoined') await crmStage(s.id, 'lead', p.created).catch(e => console.error('Meta lead stage failed:', e.message));
   return done(outcome, p.fixed ? `email typo corrected to ${p.email}` : '', s.id, p);
 }

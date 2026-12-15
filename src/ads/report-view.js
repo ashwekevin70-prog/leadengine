@@ -53,7 +53,10 @@ async function emailHealth() {
     FROM subscribers WHERE created_at > now() - interval '7 days' AND coalesce(source,'') <> 'import' GROUP BY 1,2,3 ORDER BY 1 DESC, 2, 3`)).rows;
   const stopped = (await q(`SELECT coalesce(suppressed_reason,'') reason, count(*)::int n FROM subscribers WHERE status='suppressed' AND suppressed_at > now() - interval '30 days' GROUP BY 1`)).rows;
   const last = (await q(`SELECT max(sent_at) last_sent_any FROM email_queue WHERE status='sent'`)).rows[0];
-  return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, ...last };
+  // Uploaded leads who asked for the book themselves and became new leads (welcome.js), and whether the book went out.
+  const adopted = (await q(`SELECT s.name, s.email, s.source, s.role, s.adopted_at, (SELECT e.status FROM email_queue e WHERE e.subscriber_id=s.id AND e.kind='welcome' ORDER BY e.id DESC LIMIT 1) book_email
+    FROM subscribers s WHERE s.adopted_at > now() - interval '30 days' ORDER BY s.adopted_at DESC LIMIT 100`)).rows;
+  return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, uploaded_leads_now_new: adopted, ...last };
 }
 const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export function html(d) {
