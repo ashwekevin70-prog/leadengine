@@ -31,6 +31,7 @@ export function reminderHtml({ body, token, site, magnet, code = '' }) {
   return `${withMagnet(toHtml(body), magnet).replace(/the button below/gi, 'the link below')}`
     + (code ? `<p>Your book code is:</p><p style="font-size:36px;letter-spacing:8px;margin:10px 0"><b>${code}</b></p><p><b>Careful about clicking links in emails? That is wise. You do not need to click anything. If the page where you signed up is still open, just type the code there.</b></p><p>Or, if you prefer, tap the link below:</p>` : '')
     + `<p style="font-size:22px;margin:20px 0"><a href="${link}"><b>Tap here to get your book</b></a></p>`
+    + `<p style="font-size:14px;color:#555">This link opens ${(/^https?:\/\/([^/]+)/.exec(link) || [, link])[1]}, the website where you signed up a moment ago.</p>`
     + `<p style="font-size:14px;color:#555">If tapping does not work, copy this link into your browser:<br>${link}</p>`
     + `<p style="font-size:13px;color:#666">If you did not sign up, simply ignore this email. You will not hear from us again.</p>`;
 }

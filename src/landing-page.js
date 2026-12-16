@@ -191,6 +191,7 @@ ${v.code ? `<p style="margin:12px 0 0">We have sent an email to <b>${esc(v.email
 <p id=codemsg class=err role=alert hidden style="margin:10px 0 0"></p>
 <p style="margin:12px 0 0;font-size:17px;line-height:1.45;color:#1a3a5c"><b>Careful about clicking links in emails? That is wise. You do not need to click anything. Just type the code here and the book is yours.</b></p><p style="margin:8px 0 0;font-size:15px;color:#444">Prefer the link? Tapping it in the email works too.</p></form>
 ` : `<p style="margin:12px 0 0">We have sent a confirmation link to <b>${esc(v.email)}</b>. Tap the link in that email and your book is yours.</p>
+<p style="margin:10px 0 0;border-left:4px solid #1f8f4e;padding:4px 0 4px 12px">The email comes from <b>Kevin Ashwe (The School of the Local Church)</b>. The link inside opens <b>join.kevinashwe.com</b>, this same website you are on now. It is safe to tap.</p>
 `}${INBOX_NOTE}
 <div class=mail>${app ? `<a class=btn href="${esc(app.url)}" target=_blank rel=noopener>Open ${esc(app.name)}</a>` : ''}</div>
 <b>Still cannot find it?</b><ul class=tips>

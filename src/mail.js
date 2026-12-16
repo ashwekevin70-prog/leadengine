@@ -107,5 +107,6 @@ export const confirmHtml = (s, first, code = '') => { const link = `${SITE}/conf
     + (code ? `<p>Your book code is:</p><p style="font-size:36px;letter-spacing:8px;margin:10px 0"><b>${code}</b></p><p><b>Careful about clicking links in emails? That is wise. You do not need to click anything. Just type the code above on the page where you signed up, and the book is yours.</b></p><p>Or, if you prefer, tap the link below:</p>`
       : `<p>One last step. Tap the link below and the book is yours:</p>`)
     + `<p style="font-size:22px;margin:20px 0"><a href="${link}"><b>Tap here to get your book</b></a></p>`
+    + `<p style="font-size:14px;color:#555">This link opens ${(/^https?:\/\/([^/]+)/.exec(link) || [, link])[1]}, the website where you signed up a moment ago.</p>`
     + `<p style="font-size:14px;color:#555">If tapping does not work, copy this link into your browser:<br>${link}</p>`
     + `<p>Blessings,<br>Kevin Ashwe<br>The School of the Local Church</p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`; };
