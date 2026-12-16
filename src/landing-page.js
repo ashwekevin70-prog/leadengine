@@ -176,6 +176,8 @@ export const INBOX_NOTE = `<div role=note style="background:#fff4d6;border:2px s
 <p style="margin:0 0 8px;font-size:19px"><b>Important: check your Promotions and Spam folders</b></p>
 <p style="margin:0 0 8px">Gmail often puts some emails in <b>Promotions</b>, <b>Updates</b> or <b>Spam</b> instead of your main inbox.</p>
 <p style="margin:0">If you find it there, move it to your <b>Primary</b> inbox, or tap <b>Not spam</b>. That way you will not miss the book or the lessons that follow.</p></div>`;
+// Where people write when the book never arrives (it also lets you fix a mistyped address by hand).
+export const HELP_EMAIL = process.env.HELP_EMAIL || 'localchurchschool@gmail.com';
 export function renderThanks(v) {
   const app = mailApp(v.email, fromAddress(v.from));
   const body = `<main class=w><div class="narrow card" style="position:static">
@@ -189,6 +191,7 @@ ${INBOX_NOTE}
 <li>It can take a minute or two to arrive.</li></ul>
 <form method=post action=/resend style="margin:6px 0 0"><input type=hidden name=email value="${esc(v.email)}"><input type=hidden name=ts value="${esc(v.resend.ts)}"><input type=hidden name=sig value="${esc(v.resend.sig)}"><button class="btn alt">Send the email again</button></form>
 <p class=small>Wrong email address? <a href="/#signup">Go back and fix it</a>.</p>
+<p style="margin:14px 0 0">If you don't get the book, send us an email at <a href="mailto:${esc(HELP_EMAIL)}?subject=${encodeURIComponent('I did not get the book')}"><b>${esc(HELP_EMAIL)}</b></a></p>
 </div><p class=foot>${esc(v.brand || '')} &middot; <a href=/privacy>Privacy</a></p></main>`;
   return shell('Check your email', body);
 }
