@@ -105,4 +105,9 @@ if ((await pool.query(`INSERT INTO app_flags(name) VALUES('adopt-uploaded-askers
   for (const r of rows) await adoptImport(r.id, { source: r.meta_lead_id ? 'leadform' : 'landing', report: false });
   console.log(`Uploaded leads who asked for the book: ${rows.length} made new leads.`);
 }
+// Kevin's request (Dec 16, 2026): target per confirmed subscriber from ₦4,000 to ₦300.
+if ((await pool.query(`INSERT INTO app_flags(name) VALUES('target-cpl-300') ON CONFLICT DO NOTHING`)).rowCount) {
+  await pool.query(`INSERT INTO ad_settings(key,value) VALUES('target_cpl','300') ON CONFLICT(key) DO UPDATE SET value='300', updated_at=now()`);
+  console.log('Target per confirmed subscriber set to 300.');
+}
 console.log('Database ready'); await pool.end();
