@@ -189,7 +189,7 @@ ${v.notice?.ok ? `<p class=ok role=status>${esc(v.notice.ok)}</p>` : ''}${v.noti
 <label for=code style="display:block;font-size:18px;margin:0 0 10px"><b>Type your book code here</b></label>
 <div style="display:flex;gap:8px;align-items:stretch"><input id=code name=code inputmode=numeric pattern="[0-9]*" maxlength=4 autocomplete=one-time-code required aria-describedby=codemsg style="flex:1;min-width:0;font-size:28px;letter-spacing:10px;text-align:center;padding:10px;border:2px solid #1a3a5c;border-radius:8px;margin:0"><button class=btn style="width:auto;padding:0 18px;margin:0">Get my book</button></div>
 <p id=codemsg class=err role=alert hidden style="margin:10px 0 0"></p>
-<p style="margin:10px 0 0;font-size:15px;color:#444">Or tap the link in the email. Both work.</p></form>
+<p style="margin:12px 0 0;font-size:17px;line-height:1.45;color:#1a3a5c"><b>Careful about clicking links in emails? That is wise. You do not need to click anything. Just type the code here and the book is yours.</b></p><p style="margin:8px 0 0;font-size:15px;color:#444">Prefer the link? Tapping it in the email works too.</p></form>
 ${INBOX_NOTE}
 <div class=mail>${app ? `<a class=btn href="${esc(app.url)}" target=_blank rel=noopener>Open ${esc(app.name)}</a>` : ''}</div>
 <b>Still cannot find it?</b><ul class=tips>

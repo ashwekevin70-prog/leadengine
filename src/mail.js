@@ -102,7 +102,7 @@ export const bookCode = token => String(1000 + parseInt(crypto.createHmac('sha25
 export const confirmSubject = (first = '', code = '') => code ? `${first ? first + ', your' : 'Your'} book code is ${code}` : `${first ? first + ', your' : 'Your'} book is one tap away`;
 export const confirmHtml = (s, first, code = '') => { const link = `${SITE}/confirm/${s.token}`;
   return `<p>${first ? 'Beloved ' + esc(first) : 'Dearly Beloved'},</p><p>Your free copy of <b>${esc(process.env.LEAD_MAGNET_NAME)}</b> is ready.</p>`
-    + (code ? `<p>Your book code is:</p><p style="font-size:36px;letter-spacing:8px;margin:10px 0"><b>${code}</b></p><p>Type it on the page where you signed up, and the book is yours.</p><p>Or tap the link below:</p>`
+    + (code ? `<p>Your book code is:</p><p style="font-size:36px;letter-spacing:8px;margin:10px 0"><b>${code}</b></p><p><b>Careful about clicking links in emails? That is wise. You do not need to click anything. Just type the code above on the page where you signed up, and the book is yours.</b></p><p>Or, if you prefer, tap the link below:</p>`
       : `<p>One last step. Tap the link below and the book is yours:</p>`)
     + `<p style="font-size:22px;margin:20px 0"><a href="${link}"><b>Tap here to get your book</b></a></p>`
     + `<p style="font-size:14px;color:#555">If tapping does not work, copy this link into your browser:<br>${link}</p>`
