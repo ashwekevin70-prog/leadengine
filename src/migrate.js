@@ -115,4 +115,9 @@ if ((await pool.query(`INSERT INTO app_flags(name) VALUES('target-cpl-back-4000'
   await pool.query(`INSERT INTO ad_settings(key,value) VALUES('target_cpl','4000') ON CONFLICT(key) DO UPDATE SET value='4000', updated_at=now()`);
   console.log('Target per confirmed subscriber back to 4000.');
 }
+// Kevin's decision (Dec 16, 2026): target per confirmed subscriber ₦400.
+if ((await pool.query(`INSERT INTO app_flags(name) VALUES('target-cpl-400') ON CONFLICT DO NOTHING`)).rowCount) {
+  await pool.query(`INSERT INTO ad_settings(key,value) VALUES('target_cpl','400') ON CONFLICT(key) DO UPDATE SET value='400', updated_at=now()`);
+  console.log('Target per confirmed subscriber set to 400.');
+}
 console.log('Database ready'); await pool.end();
