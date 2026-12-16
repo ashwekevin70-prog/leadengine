@@ -44,3 +44,10 @@ test('robot checks: fast or flooding signups get the human check, real people pa
   assert.equal(await verifyTurnstile('tok', 's', '1.1.1.1', async () => ({ json: async () => ({ success: false }) })), false);
   assert.equal(await verifyTurnstile('', 's', '1.1.1.1'), false);
 });
+
+import { cleanEmailList } from '../src/ads/util.js';
+test('cleanEmailList: repeats, typos, own and European addresses', () => {
+  const r = cleanEmailList('Customer Email\nA@gmail.com\na@gmail.com\nb@gmail.co\nb@gmail.com\nc@gmaol.com\nme@x.com\nx@church.co.uk\nd@site.london\ne@yahoo.com, f@school.edu.gh', ['ME@x.com']);
+  assert.deepEqual(r.emails.sort(), ['a@gmail.com', 'b@gmail.com', 'c@gmail.com', 'e@yahoo.com', 'f@school.edu.gh']);
+  assert.equal(r.found, 10); assert.equal(r.fixed, 2); assert.equal(r.skipped, 3); assert.equal(r.repeats, 2);
+});

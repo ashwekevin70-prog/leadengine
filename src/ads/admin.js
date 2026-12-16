@@ -9,7 +9,9 @@ import { clearLandingCache } from './landing.js';
 import { cardSvg, png, STYLE_COUNT } from './image.js';
 import { checkCopy, preflightLaunch, preflightGoogle } from './rules.js';
 import { READY_ADS, PICTURES, pictureUrl } from './ready-ads.js';
-import { money, pct, num, isoFromName, trackingBlocked } from './util.js';
+import { money, pct, num, isoFromName, trackingBlocked, cleanEmailList } from './util.js';
+import { parseAddress } from '../brevo.js';
+const parseFrom = v => parseAddress(v || '').email;
 import { esc } from '../util.js';
 import { remember, forget, restore } from './memory.js';
 import { audienceInsights, angleBoard } from './insights.js';
@@ -223,6 +225,11 @@ ${fs.forms.length ? `<h3>Forms</h3><table class=t><tr><th>Form<th>Higher intent<
 <label>Lookalike countries (comma separated)</label><input name=countries placeholder="Nigeria, Ghana, Kenya"><label>Lookalike size</label><select name=ratio><option value=0.01>1% (most similar)</option><option value=0.02>2%</option><option value=0.05>5% (widest)</option></select>
 <div class=c><input type=checkbox name=ok value=1 required style="width:auto"><span>I confirm my privacy policy tells subscribers their email may be used to show them ads, and I have the right to upload this list.</span></div>
 <button ${platforms.meta.configured() ? '' : 'disabled'}>Create audience and lookalikes</button></form>
+<h3>Paste a list, for example your buyers</h3><p>For people who are not on your email list. The list goes to Meta only, hashed. It is not saved here, nobody is emailed and your running ads do not change.</p>
+<form method=post action=/admin/ads/audiences/paste><label>Name</label><input name=name value="Buyers" maxlength=60><label>Emails (paste them in any form, one per line is fine)</label><textarea name=list rows=8 required></textarea>
+<label>Lookalike countries (comma separated, optional)</label><input name=countries placeholder="Nigeria, Ghana, Kenya, South Africa"><label>Lookalike size</label><select name=ratio><option value=0.01>1% (most similar)</option><option value=0.02>2%</option><option value=0.05>5% (widest)</option></select>
+<div class=c><input type=checkbox name=ok value=1 required style="width:auto"><span>I confirm these people gave me their email and I have the right to upload this list.</span></div>
+<button ${platforms.meta.configured() ? '' : 'disabled'}>Send list to Meta</button></form>
 ${made.length ? `<h3>Created</h3><table class=t><tr><th>ID<th>What<th>Date</tr>${made.map(m => `<tr><td>${esc(m.id)}<td>${esc(m.name)}<td>${esc(m.at.slice(0, 10))}</tr>`).join('')}</table><p style="font:13px Arial">Paste a lookalike ID into an ad set (Campaigns, before launch).</p>` : ''}`));
   });
   post('/audiences', async (req, res) => {
@@ -233,6 +240,20 @@ ${made.length ? `<h3>Created</h3><table class=t><tr><th>ID<th>What<th>Date</tr>$
     const id = await platforms.meta.createAudience(`${seg[0].split(' (')[0]} ${at.slice(0, 10)}`, emails); made.unshift({ id, name: `${seg[0].split(' (')[0]} (${emails.length} people)`, at });
     for (const c of String(b.countries || '').split(',').map(s => s.trim()).filter(Boolean)) { try { made.unshift({ id: await platforms.meta.createLookalike(id, c, +b.ratio || 0.01), name: `Lookalike ${Math.round((+b.ratio || 0.01) * 100)}% in ${c}`, at }); } catch (e) { made.unshift({ id: '-', name: `Lookalike ${c} failed: ${e.message}`.slice(0, 160), at }); } }
     await setSetting('audiences', JSON.stringify(made.slice(0, 30))); back(res, '/audiences', 'Audience created.');
+  });
+  post('/audiences/paste', async (req, res) => {
+    const b = req.body; if (!b.ok) return back(res, '/audiences', 'Please tick the confirmation box.');
+    const own = [parseFrom(process.env.FROM), process.env.ALERT_EMAIL, process.env.ADMIN_EMAIL, 'localchurchschool@gmail.com', 'ashwekevin70@gmail.com', 'pastorkevinashwe@gmail.com'];
+    const L = cleanEmailList(b.list, own), title = String(b.name || 'Buyers').replace(/[^\w .-]/g, '').trim().slice(0, 60) || 'Buyers';
+    const sum = `${L.emails.length} different people (${L.repeats} repeats removed, ${L.fixed} typos fixed, ${L.skipped} left out: yours or European)`;
+    if (L.emails.length < 100) return back(res, '/audiences', `Only ${sum}. Meta needs at least 100.`);
+    const made = JSON.parse((await getSettings()).audiences || '[]'), at = new Date().toISOString(), ratio = +b.ratio || 0.01;
+    let id; try { id = await platforms.meta.createAudience(`${title} ${at.slice(0, 10)}`, L.emails); }
+    catch (e) { return back(res, '/audiences', 'Meta did not take the list: ' + e.message + (/terms/i.test(e.message) ? ' Accept the Custom Audience terms in Meta Business settings, then try again.' : '')); }
+    made.unshift({ id, name: `${title} (${L.emails.length} people)`, at });
+    for (const c of String(b.countries || '').split(',').map(s => s.trim()).filter(Boolean)) { try { made.unshift({ id: await platforms.meta.createLookalike(id, c, ratio), name: `Lookalike ${Math.round(ratio * 100)}% of ${title} in ${c}`, at }); } catch (e) { made.unshift({ id: '-', name: `Lookalike ${c} failed: ${e.message}`.slice(0, 160), at }); } }
+    await setSetting('audiences', JSON.stringify(made.slice(0, 30)));
+    back(res, '/audiences', `Sent to Meta: ${sum}. Meta takes up to a few hours to match them and fill the lookalikes. Your running ads were not changed.`);
   });
 
   // ---- Knowledge: standing instructions the agent reads before every plan, ad and pack ----

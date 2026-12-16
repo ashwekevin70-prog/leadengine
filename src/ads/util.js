@@ -40,3 +40,21 @@ export const nameFromIso = c => { try { return names.of(String(c).toUpperCase())
 export const EU_DEFAULT = 'AT,BE,BG,HR,CY,CZ,DK,EE,FI,FR,DE,GR,HU,IE,IT,LV,LT,LU,MT,NL,PL,PT,RO,SK,SI,ES,SE,IS,LI,NO,GB,CH';
 export const blockedSet = () => new Set((process.env.ADS_TRACKING_BLOCK_COUNTRIES ?? EU_DEFAULT).split(',').map(s => s.trim().toUpperCase()).filter(Boolean));
 export const trackingBlocked = nameOrIso => { const c = isoFromName(nameOrIso); return !!c && blockedSet().has(c); };
+
+// A pasted list of emails (buyers, for a Meta audience): pull out every address, fix common typos,
+// drop repeats, our own addresses and addresses that look European or British (those countries need
+// a stricter consent). Nothing here is stored.
+const TYPOS = { 'gmail.co': 'gmail.com', 'gmaol.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.cm': 'gmail.com', 'yahoo.con': 'yahoo.com', 'yaho.com': 'yahoo.com', 'hotmail.con': 'hotmail.com', 'outlook.con': 'outlook.com' };
+const EUROPE = /\.(uk|london|eu|ch|at|be|bg|hr|cy|cz|dk|ee|fi|fr|de|gr|hu|ie|it|lv|lt|lu|mt|nl|pl|pt|ro|sk|si|es|se|is|li|no)$/;
+export function cleanEmailList(text, own = []) {
+  const mine = new Set(own.map(e => String(e || '').trim().toLowerCase()).filter(Boolean)), seen = new Set();
+  let found = 0, fixed = 0, skipped = 0;
+  for (let e of String(text || '').match(/[^\s,;<>"'()]+@[^\s,;<>"'()]+\.[a-z]{2,}/gi) || []) {
+    found++; e = e.toLowerCase().replace(/\.+$/, '');
+    const [user, dom] = [e.slice(0, e.lastIndexOf('@')), e.slice(e.lastIndexOf('@') + 1)];
+    if (TYPOS[dom]) { e = `${user}@${TYPOS[dom]}`; fixed++; }
+    if (mine.has(e) || EUROPE.test(e)) { skipped++; continue; }
+    seen.add(e);
+  }
+  return { emails: [...seen], found, fixed, skipped, repeats: found - skipped - seen.size };
+}
