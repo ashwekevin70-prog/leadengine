@@ -2,7 +2,7 @@ import { SESv2Client, SendEmailCommand, GetAccountCommand } from '@aws-sdk/clien
 import crypto from 'node:crypto';
 import { esc, toHtml, merge, toText } from './util.js';
 import { resendConfigured, resendSend } from './resend.js';
-import { brevoConfigured, brevoSend } from './brevo.js';
+import { brevoConfigured, brevoSend, parseAddress } from './brevo.js';
 export { esc, toHtml, merge };
 // The manual's name appears in subjects and emails; never let a missing setting show as "undefined".
 process.env.LEAD_MAGNET_NAME ||= '23 Signs Your Church Structure or System Is Broken';
@@ -21,12 +21,17 @@ export function provider(e = process.env) {
 export const sesConfigured = (e = process.env) => !!provider(e);
 export const emailConfigured = sesConfigured;
 const q = async (...a) => (await import('./db.js')).q(...a); // loaded on first use
+// The name people see on every email. The address still comes from FROM in .env. Quoted, so the brackets stay part of the name.
+export function fromHeader(e = process.env) {
+  const email = parseAddress(e.FROM).email, name = String(e.FROM_NAME || 'Kevin Ashwe (The School of the Local Church)').replace(/["\r\n]/g, '').trim();
+  return email && name ? `"${name}" <${email}>` : e.FROM;
+}
 // One place that hands an email to whichever service is in use.
 async function deliver({ to, subject, html, text, replyTo, headers = {} }) {
-  if (provider() === 'resend') return resendSend({ from: process.env.FROM, to, replyTo, subject, html, text, headers });
-  if (provider() === 'brevo') return brevoSend({ from: process.env.FROM, to, replyTo, subject, html, text, headers });
+  if (provider() === 'resend') return resendSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
+  if (provider() === 'brevo') return brevoSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
   return ses.send(new SendEmailCommand({
-    FromEmailAddress: process.env.FROM, ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Destination: { ToAddresses: [to] },
+    FromEmailAddress: fromHeader(), ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Destination: { ToAddresses: [to] },
     ...(Object.keys(headers).length && process.env.SES_CONFIG_SET ? { ConfigurationSetName: process.env.SES_CONFIG_SET } : {}),
     Content: { Simple: { Subject: { Data: subject }, Body: { ...(html ? { Html: { Data: html } } : {}), ...(text ? { Text: { Data: text } } : {}) },
       ...(Object.keys(headers).length ? { Headers: Object.entries(headers).map(([Name, Value]) => ({ Name, Value })) } : {}) } } }));
@@ -78,7 +83,7 @@ export async function alertAdmin(subject, text) { // email alert to you
   try { await deliver(m); }
   catch (e) {
     // If Brevo itself is the problem (for example out of credits), send the alert through Resend when it is set up.
-    if (provider() === 'brevo' && resendConfigured()) { try { return await resendSend({ from: process.env.FROM, ...m }); } catch (e2) { console.error('alert failed', e2.message); } }
+    if (provider() === 'brevo' && resendConfigured()) { try { return await resendSend({ from: fromHeader(), ...m }); } catch (e2) { console.error('alert failed', e2.message); } }
     console.error('alert failed', e.message); }
 }
 export async function emailAdmin(subject, html, text, to, replyTo) { // plain report email to you (no tracking, no unsubscribe footer)
