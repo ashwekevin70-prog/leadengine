@@ -7,7 +7,7 @@ import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { shareBox, findSharer, rewardSharer, loadReward, reward, giftFile, GIFT_PATH, SETTLED_DAYS } from './share.js';
 import { makeScorecard, scorecardStats } from './scorecard.js';
-import { emailAdmin, send, sendPlain, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready, bookCode } from './mail.js';
+import { emailAdmin, send, sendPlain, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready, bookCode, codeOn } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
 import { verifyBrevoWebhook, brevoSuppressions } from './brevo.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
@@ -84,13 +84,13 @@ async function proofCount() {
 }
 // Signed resend links: only the person who just signed up (holding this page) can ask for the email again, for one day.
 const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).update('resend|' + email + '|' + ts).digest('hex').slice(0, 32);
-const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: 'Your name, your book code is (4 numbers)', brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
+const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), code: codeOn(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
 // Word of mouth: the share link and "Pass it on" box live in share.js (also used inside emails as {{SHARE_BOX}}).
 // The email that delivers the manual, sent the moment someone confirms: see welcome.js.
 // Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
-  const code = bookCode(s.token), html = confirmHtml(s, first, code), subject = confirmSubject(first, code); // the code works on the check-your-email page
+  const code = codeOn() ? bookCode(s.token) : '', html = confirmHtml(s, first, code), subject = confirmSubject(first, code); // the code works on the check-your-email page
   if (sesConfigured()) { try { await sendPlain(s.email, subject, html); // a plain note, like the book email
     // Recorded as sent, so the daily count, the bounce safety check and the rescue email all know it went out.
     await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,status,picked_at,sent_at) VALUES($1,'confirm',$2,$3,'sent',now(),now())`, [s.id, subject, html]).catch(e => console.error('confirm record', e.message));

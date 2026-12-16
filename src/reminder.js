@@ -62,7 +62,7 @@ export async function queueReminders({ site = process.env.SITE_URL, magnet = pro
         AND created_at <= now() - make_interval(hours => $1) AND created_at > now() - make_interval(hours => $2) ORDER BY id LIMIT $3`, [hours, hours + LIMITS.extraHours, limit]);
     for (const s of rows) {
       const r = await q(`WITH m AS (UPDATE subscribers SET ${col}=now() WHERE id=$1 AND status='pending' AND ${col} IS NULL ${extra} RETURNING id)
-        INSERT INTO email_queue(subscriber_id,kind,subject,html) SELECT id,'reminder',$2,$3 FROM m`, [s.id, subject, reminderHtml({ body: R.body, token: s.token, site, magnet, code: bookCode(s.token) })]);
+        INSERT INTO email_queue(subscriber_id,kind,subject,html) SELECT id,'reminder',$2,$3 FROM m`, [s.id, subject, reminderHtml({ body: R.body, token: s.token, site, magnet, code: process.env.BOOK_CODE === '1' ? bookCode(s.token) : '' })]);
       n += r.rowCount;
     }
   };

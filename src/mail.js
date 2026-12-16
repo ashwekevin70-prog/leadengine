@@ -98,6 +98,8 @@ export async function queueAlready(q, s, first) {
 // The confirmation email. Short and personal. The 4 digit book code is in the subject, so a phone notification shows it
 // without opening the email, and people who will not tap links (scam fear) can type it on the page where they signed up.
 // The link is still there for those who prefer it. Meta form leads never see our page, so their email has no code (code = '').
+// The book code is switched OFF for now (Kevin wants it simpler first). BOOK_CODE=1 in .env switches it back on everywhere.
+export const codeOn = () => process.env.BOOK_CODE === '1';
 export const bookCode = token => String(1000 + parseInt(crypto.createHmac('sha256', process.env.CLICK_SECRET || 'x').update('code|' + token).digest('hex').slice(0, 8), 16) % 9000);
 export const confirmSubject = (first = '', code = '') => code ? `${first ? first + ', your' : 'Your'} book code is ${code}` : `${first ? first + ', your' : 'Your'} book is one tap away`;
 export const confirmHtml = (s, first, code = '') => { const link = `${SITE}/confirm/${s.token}`;
