@@ -3,6 +3,22 @@
 import crypto from 'node:crypto';
 import { q } from '../db.js';
 import { scorecardStats } from '../scorecard.js';
+import { SESv2Client, GetAccountCommand } from '@aws-sdk/client-sesv2';
+
+// Amazon SES readiness, without showing any key: are the keys there, and does Amazon accept them? Checked at most every 10 minutes.
+let sesCache = { t: 0, v: null };
+async function sesStatus(e = process.env) {
+  const keys = !!(e.AWS_ACCESS_KEY_ID && e.AWS_SECRET_ACCESS_KEY && e.AWS_REGION);
+  const base = { keys_saved: keys, region: e.AWS_REGION || '', bounce_channel_set: !!e.SNS_TOPIC_ARN, sending_now_with: e.EMAIL_PROVIDER || 'default' };
+  if (!keys) return { ...base, amazon_check: 'no keys yet' };
+  if (Date.now() - sesCache.t < 600000 && sesCache.v) return { ...base, ...sesCache.v };
+  let v;
+  try {
+    const a = await new SESv2Client({ region: e.AWS_REGION }).send(new GetAccountCommand({}));
+    v = { amazon_check: 'key works', out_of_sandbox: !!a.ProductionAccessEnabled, sending_enabled: !!a.SendingEnabled, daily_limit: a.SendQuota?.Max24HourSend ?? null, per_second: a.SendQuota?.MaxSendRate ?? null, sent_last_24h: a.SendQuota?.SentLast24Hours ?? null };
+  } catch (err) { v = { amazon_check: 'failed: ' + String(err.name || err.message).slice(0, 80) }; }
+  sesCache = { t: Date.now(), v }; return { ...base, ...v };
+}
 const HASHES = ['f82ce2d318e5f25a006d8788bed35a4bbd07b840c0be5b37fe5d9c6f32c8f009', ...String(process.env.REPORT_KEY_HASH || '').split(',').map(s => s.trim()).filter(Boolean)];
 const sha = s => crypto.createHash('sha256').update(String(s)).digest();
 export function keyOk(key) {
@@ -72,7 +88,7 @@ async function emailHealth() {
   // Uploaded leads who asked for the book themselves and became new leads (welcome.js), and whether the book went out.
   const adopted = (await q(`SELECT s.name, s.email, s.source, s.role, s.adopted_at, (SELECT e.status FROM email_queue e WHERE e.subscriber_id=s.id AND e.kind='welcome' ORDER BY e.id DESC LIMIT 1) book_email
     FROM subscribers s WHERE s.adopted_at > now() - interval '30 days' ORDER BY s.adopted_at DESC LIMIT 100`)).rows;
-  return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, uploaded_leads_now_new: adopted, new_lead_followups: followups, ...last };
+  return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, uploaded_leads_now_new: adopted, new_lead_followups: followups, amazon_ses: await sesStatus(), ...last };
 }
 const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export function html(d) {
