@@ -61,10 +61,18 @@ async function emailHealth() {
     FROM subscribers WHERE created_at > now() - interval '7 days' AND coalesce(source,'') <> 'import' GROUP BY 1,2,3 ORDER BY 1 DESC, 2, 3`)).rows;
   const stopped = (await q(`SELECT coalesce(suppressed_reason,'') reason, count(*)::int n FROM subscribers WHERE status='suppressed' AND suppressed_at > now() - interval '30 days' GROUP BY 1`)).rows;
   const last = (await q(`SELECT max(sent_at) last_sent_any FROM email_queue WHERE status='sent'`)).rows[0];
+  // Follow-ups for new leads only (uploaded leads left out): sent today, overdue, and what is coming next, by Lagos day.
+  const nl = `JOIN subscribers s ON s.id=e.subscriber_id WHERE coalesce(s.source,'') <> 'import'`;
+  const followups = {
+    sent_today: (await q(`SELECT e.kind, count(*)::int n FROM email_queue e ${nl} AND e.status='sent' AND (e.sent_at AT TIME ZONE 'Africa/Lagos')::date = (now() AT TIME ZONE 'Africa/Lagos')::date GROUP BY 1 ORDER BY 1`)).rows,
+    overdue: (await q(`SELECT e.kind, count(*)::int n, min(e.scheduled_at) oldest FROM email_queue e ${nl} AND e.status IN ('queued','sending') AND e.scheduled_at < now() - interval '30 minutes' GROUP BY 1 ORDER BY 1`)).rows,
+    coming: (await q(`SELECT to_char(e.scheduled_at AT TIME ZONE 'Africa/Lagos','YYYY-MM-DD') on_day, e.kind, count(*)::int n, to_char(min(e.scheduled_at) AT TIME ZONE 'Africa/Lagos','HH24:MI') first_at
+      FROM email_queue e ${nl} AND e.status='queued' AND e.scheduled_at >= now() - interval '30 minutes' GROUP BY 1,2 ORDER BY 1,2 LIMIT 20`)).rows,
+  };
   // Uploaded leads who asked for the book themselves and became new leads (welcome.js), and whether the book went out.
   const adopted = (await q(`SELECT s.name, s.email, s.source, s.role, s.adopted_at, (SELECT e.status FROM email_queue e WHERE e.subscriber_id=s.id AND e.kind='welcome' ORDER BY e.id DESC LIMIT 1) book_email
     FROM subscribers s WHERE s.adopted_at > now() - interval '30 days' ORDER BY s.adopted_at DESC LIMIT 100`)).rows;
-  return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, uploaded_leads_now_new: adopted, ...last };
+  return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, uploaded_leads_now_new: adopted, new_lead_followups: followups, ...last };
 }
 const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export function html(d) {
@@ -78,6 +86,7 @@ ${d.campaigns.map(c => `<h2>${e(c.name)}</h2><table>${row('Status', c.status + (
 ${c.adsets.map(a => row('Ad set ' + a.name, `${(a.countries || []).join(', ')}, age ${a.age_min} to ${a.age_max}, ₦${a.daily_budget} a day`)).join('')}${c.last_14_days ? row('Last 14 days', `₦${Math.round(c.last_14_days.spend)} spent, ${c.last_14_days.imp} views, ${c.last_14_days.clicks} clicks`) : ''}</table>
 ${c.ads.map(x => `<div class=ad><b>${e(x.angle)}</b> <small>(${e(x.status)})</small><br>${e(x.headline)}<br><small>Picture: ${e(x.picture)}${x.tall_picture ? ', tall: ' + e(x.tall_picture) : ''}. Text: ${x.text_length} letters.</small>${x.checks.map(f => `<br><small>${e(f)}</small>`).join('')}</div>`).join('')}`).join('')}
 <h2>Email delivery (last 7 days)</h2><table>${row('Sender', d.email.provider)}${row('Confirmation emails sent', d.email.confirm.sent)}${row('Confirmation emails failed', d.email.confirm.failed)}${row('Confirmation emails still waiting', d.email.confirm.waiting)}${row('Last email of any kind sent', d.email.last_sent_any || 'never')}</table>
+${d.email.new_lead_followups ? `<h2>Follow-up emails to new leads</h2><table>${row('Sent today', d.email.new_lead_followups.sent_today.map(r => `${r.kind} ${r.n}`).join(', ') || 'none yet')}${row('Overdue', d.email.new_lead_followups.overdue.map(r => `${r.kind} ${r.n}`).join(', ') || 'none')}${d.email.new_lead_followups.coming.map(r => row(`${r.on_day} from ${r.first_at}`, `${r.kind} ${r.n}`)).join('')}</table>` : ''}
 ${d.email.errors_7_days.length ? `<table>${d.email.errors_7_days.map(r => row(`${r.kind} (${r.n})`, r.error)).join('')}</table>` : '<p><small>No errors.</small></p>'}
 ${d.scorecards ? `<h2>Church Structure Scorecard</h2><table>${row('Pastors who took it', `${d.scorecards.pastors} (${d.scorecards.pastors_week} in the last 7 days)`)}${row('Leaders who answered for their Pastor', `${d.scorecards.leaders} (${d.scorecards.leaders_week} in the last 7 days)`)}${row('Public page, not named', `${d.scorecards.public} (${d.scorecards.public_week} in the last 7 days)`)}${row('Average Pastor score', d.scorecards.avg_score == null ? 'none yet' : d.scorecards.avg_score + ' / 46')}${d.scorecards.weakest_roots.map(x => row('Weakest root: ' + x.root, x.n)).join('')}</table>${d.scorecards.list.length ? `<table>${d.scorecards.list.map(x => row(new Date(x.taken).toISOString().slice(0, 10) + ' ' + (x.name || ''), `${x.score} / 46, ${x.band}. Weakest: ${x.weakest_root || 'none'}. Leaders answered: ${x.leaders_answered}`)).join('')}</table>` : ''}` : ''}
 <h2>Signup attempts (last 24 hours)</h2><table>${(d.signup_attempts_24h || []).map(x => row(x.outcome, x.n)).join('') || row('None yet', '')}</table>
