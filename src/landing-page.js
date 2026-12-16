@@ -184,11 +184,16 @@ export function renderThanks(v) {
 <div id=done hidden role=status style="background:#e8f6ee;border:2px solid #1f8f4e;border-radius:10px;padding:16px;margin:0 0 14px;font-size:18px;line-height:1.5"><p style="margin:0 0 6px;font-size:22px"><b>Confirmed. Your book is ready.</b></p><p style="margin:0 0 12px">Thank you. It is also in your email, so you can open it again anytime.</p><a class=btn id=dl href="/book?${new URLSearchParams({ email: v.email, ts: v.resend.ts, sig: v.resend.sig })}">Download your book</a></div>
 <div id=wait><span class=eyebrow>One last step</span><h1 style="font-size:27px">Check your email to get your free copy</h1>
 ${v.notice?.ok ? `<p class=ok role=status>${esc(v.notice.ok)}</p>` : ''}${v.notice?.err ? `<p class=err role=alert>${esc(v.notice.err)}</p>` : ''}
-<p style="margin:12px 0 0">We have sent a confirmation link to <b>${esc(v.email)}</b>. Tap the link in that email and your book is yours.</p>
+<p style="margin:12px 0 0">We have sent an email to <b>${esc(v.email)}</b> with your 4 digit book code. You can see the code in the subject, even without opening the email.</p>
+<form id=codef method=post action=/confirm-code style="border:2px solid #1a3a5c;border-radius:10px;padding:14px 16px;margin:16px 0"><input type=hidden name=email value="${esc(v.email)}"><input type=hidden name=ts value="${esc(v.resend.ts)}"><input type=hidden name=sig value="${esc(v.resend.sig)}">
+<label for=code style="display:block;font-size:18px;margin:0 0 10px"><b>Type your book code here</b></label>
+<div style="display:flex;gap:8px;align-items:stretch"><input id=code name=code inputmode=numeric pattern="[0-9]*" maxlength=4 autocomplete=one-time-code required aria-describedby=codemsg style="flex:1;min-width:0;font-size:28px;letter-spacing:10px;text-align:center;padding:10px;border:2px solid #1a3a5c;border-radius:8px;margin:0"><button class=btn style="width:auto;padding:0 18px;margin:0">Get my book</button></div>
+<p id=codemsg class=err role=alert hidden style="margin:10px 0 0"></p>
+<p style="margin:10px 0 0;font-size:15px;color:#444">Or tap the link in the email. Both work.</p></form>
 ${INBOX_NOTE}
 <div class=mail>${app ? `<a class=btn href="${esc(app.url)}" target=_blank rel=noopener>Open ${esc(app.name)}</a>` : ''}</div>
 <b>Still cannot find it?</b><ul class=tips>
-<li>It comes from <b>${esc(fromAddress(v.from))}</b> with the subject "${esc(v.subject)}".</li>
+<li>It comes from <b>${esc(fromAddress(v.from))}</b>. The subject starts with your name and ends with your book code, like "Pastor Daniel, your book code is 4821".</li>
 <li>It can take a minute or two to arrive.</li></ul>
 <form method=post action=/resend style="margin:6px 0 0"><input type=hidden name=email value="${esc(v.email)}"><input type=hidden name=ts value="${esc(v.resend.ts)}"><input type=hidden name=sig value="${esc(v.resend.sig)}"><button class="btn alt">Send the email again</button></form>
 <p class=small>Wrong email address? <a href="/#signup">Go back and fix it</a>.</p>
@@ -198,6 +203,8 @@ ${INBOX_NOTE}
 <script>(function(){var u='/signup-status?${new URLSearchParams({ email: v.email, ts: v.resend.ts, sig: v.resend.sig })}',t0=Date.now(),busy=0,end=0;
 function show(){end=1;document.getElementById('wait').hidden=true;var d=document.getElementById('done');d.hidden=false;scrollTo(0,0);try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
 function check(){if(end||busy||document.hidden||Date.now()-t0>3600000)return;busy=1;fetch(u,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.confirmed)show()}).catch(function(){}).then(function(){busy=0})}
+var f=document.getElementById('codef'),msg=document.getElementById('codemsg');f.addEventListener('submit',function(e){e.preventDefault();var b=f.querySelector('button');b.disabled=true;msg.hidden=true;
+fetch('/confirm-code',{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f))}).then(function(r){return r.json()}).then(function(j){if(j.ok)show();else{msg.textContent=j.m;msg.hidden=false}}).catch(function(){msg.textContent='Something went wrong. Please try again, or tap the link in the email.';msg.hidden=false}).then(function(){b.disabled=false})});
 setInterval(check,4000);document.addEventListener('visibilitychange',check);addEventListener('focus',check);addEventListener('pageshow',check)})();</script>`;
   return shell('Check your email', body);
 }

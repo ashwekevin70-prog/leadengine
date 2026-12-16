@@ -7,7 +7,7 @@ import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { shareBox, findSharer, rewardSharer, loadReward, reward, giftFile, GIFT_PATH, SETTLED_DAYS } from './share.js';
 import { makeScorecard, scorecardStats } from './scorecard.js';
-import { emailAdmin, send, sendPlain, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready } from './mail.js';
+import { emailAdmin, send, sendPlain, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready, bookCode } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
 import { verifyBrevoWebhook, brevoSuppressions } from './brevo.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
@@ -84,19 +84,19 @@ async function proofCount() {
 }
 // Signed resend links: only the person who just signed up (holding this page) can ask for the email again, for one day.
 const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).update('resend|' + email + '|' + ts).digest('hex').slice(0, 32);
-const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
+const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: 'Your name, your book code is (4 numbers)', brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
 // Word of mouth: the share link and "Pass it on" box live in share.js (also used inside emails as {{SHARE_BOX}}).
 // The email that delivers the manual, sent the moment someone confirms: see welcome.js.
 // Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
-  const html = confirmHtml(s, first);
-  if (sesConfigured()) { try { await sendPlain(s.email, confirmSubject(first), html); // a plain note, like the book email
+  const code = bookCode(s.token), html = confirmHtml(s, first, code), subject = confirmSubject(first, code); // the code works on the check-your-email page
+  if (sesConfigured()) { try { await sendPlain(s.email, subject, html); // a plain note, like the book email
     // Recorded as sent, so the daily count, the bounce safety check and the rescue email all know it went out.
-    await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,status,picked_at,sent_at) VALUES($1,'confirm',$2,$3,'sent',now(),now())`, [s.id, confirmSubject(first), html]).catch(e => console.error('confirm record', e.message));
+    await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,status,picked_at,sent_at) VALUES($1,'confirm',$2,$3,'sent',now(),now())`, [s.id, subject, html]).catch(e => console.error('confirm record', e.message));
     return true; } catch (e) { console.error('confirm email', e.message); } }
   await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT $1,'confirm',$2,$3,now()
-    WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(first), html]);
+    WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, subject, html]);
   return false;
 }
 // Tokens are compared as uuid (uses the index); anything that is not a uuid is simply not found.
@@ -203,23 +203,47 @@ app.post('/resend', express.urlencoded({ extended: false }), async (req, res) =>
   res.send(thanks(email, { ok: why }));
 });
 
+// Confirms a person (by the email link or the book code): the first time schedules the book and follow-ups and tells Meta.
+async function confirmSub(s, by) {
+  if (s.status !== 'pending') return;
+  const c = await pool.connect(); let first = false;
+  try {
+    await c.query('BEGIN');
+    const u = await c.query(`UPDATE subscribers SET status='subscribed', confirmed_at=now(), confirmed_by=$2 WHERE id=$1 AND status='pending'`, [s.id, by]);
+    if (u.rowCount) { first = true; // only the first confirmation schedules emails
+      await startNewLead(c, s); // the welcome letter with the book, then the follow-ups (workers get their own, roles.js)
+    }
+    await c.query('COMMIT');
+  } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+  if (first) onConfirmed(s.id).catch(console.error); // tell Meta and Google this person is a real, confirmed lead
+  if (first && s.referred_by) rewardSharer(q, s.id).catch(console.error); // thank the Pastor who shared (and the gift at the goal)
+}
+const confirmedPage = s => page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>${INBOX_NOTE}${shareBox(s)}`);
 app.get('/confirm/:t', async (req, res) => {
   const s = await subByToken(req.params.t);
   if (!s || s.status === 'suppressed') return res.status(404).send(page('<p>Invalid link.</p>'));
-  if (s.status === 'pending') {
-    const c = await pool.connect(); let first = false;
-    try {
-      await c.query('BEGIN');
-      const u = await c.query(`UPDATE subscribers SET status='subscribed', confirmed_at=now() WHERE id=$1 AND status='pending'`, [s.id]);
-      if (u.rowCount) { first = true; // only the first click schedules emails
-        await startNewLead(c, s); // the welcome letter with the book, then the follow-ups (workers get their own, roles.js)
-      }
-      await c.query('COMMIT');
-    } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
-    if (first) onConfirmed(s.id).catch(console.error); // tell Meta and Google this person is a real, confirmed lead
-    if (first && s.referred_by) rewardSharer(q, s.id).catch(console.error); // thank the Pastor who shared (and the gift at the goal)
+  await confirmSub(s, 'link');
+  res.send(confirmedPage(s));
+});
+// The 4 digit book code typed on the check-your-email page (no link to tap). Only works on the page where they signed up
+// (its signed email and time), and only 5 wrong tries per person; after that, the link in the email.
+app.post('/confirm-code', express.urlencoded({ extended: false, limit: '4kb' }), async (req, res) => {
+  const json = /json/.test(req.get('accept') || ''), out = (code, o) => json ? res.status(code).json(o) : res.status(code).send(page(`<p>${esc(o.m)}</p><p><a href="javascript:history.back()">Go back</a></p>`));
+  const email = signedSignup(req.body);
+  if (!email) return out(400, { ok: false, m: 'This page has expired. Please tap the link in the email instead.' });
+  if (limited(clientIp(req), email)) return out(429, { ok: false, m: 'Too many attempts. Please tap the link in the email instead.' });
+  const { rows: [s] } = await q('SELECT * FROM subscribers WHERE email=$1', [email]);
+  if (!s || s.status === 'suppressed') return out(400, { ok: false, m: 'Please tap the link in the email instead.' });
+  if (s.status !== 'pending') return json ? res.json({ ok: true }) : res.send(confirmedPage(s)); // already confirmed
+  if (+(s.code_tries || 0) >= 5) return out(429, { ok: false, m: 'Too many wrong codes. Please tap the link in the email instead.' });
+  const code = String(req.body.code || '').replace(/\D/g, '');
+  if (!safeEqual(code, bookCode(s.token))) {
+    const { rows: [t] } = await q('UPDATE subscribers SET code_tries=coalesce(code_tries,0)+1 WHERE id=$1 RETURNING code_tries', [s.id]);
+    const left = Math.max(0, 5 - t.code_tries);
+    return out(400, { ok: false, m: left ? `That code is not right. Check the email and try again (${left} ${left === 1 ? 'try' : 'tries'} left).` : 'Too many wrong codes. Please tap the link in the email instead.' });
   }
-  res.send(page(`<h2>Confirmed!</h2><p style="font-size:18px">Your free copy is on its way. <a href="/download/${s.token}">Or download it now.</a></p>${INBOX_NOTE}${shareBox(s)}`));
+  await confirmSub(s, 'code');
+  json ? res.json({ ok: true }) : res.send(confirmedPage(s));
 });
 
 const LOCAL_FILE = new URL('../files/' + (E.LOCAL_FILE || '23-signs.pdf').replace(/[^\w.-]/g, ''), import.meta.url).pathname;

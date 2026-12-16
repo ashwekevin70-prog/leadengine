@@ -30,7 +30,8 @@ export async function gather() {
     count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND (fbclid IS NOT NULL OR fbc IS NOT NULL OR lower(coalesce(utm_source,'')) IN ('meta','facebook','fb','instagram','ig'))) from_meta_confirmed_week,
     count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND capi_sent_at > '2001-01-01') reported_to_meta_week,
     count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND audience = 'worker') workers_confirmed_week,
-    count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND coalesce(audience,'pastor') <> 'worker') pastors_confirmed_week
+    count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND coalesce(audience,'pastor') <> 'worker') pastors_confirmed_week,
+    count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND confirmed_by = 'code') confirmed_by_code_week, count(*) FILTER (WHERE confirmed_at > now() - interval '7 days' AND confirmed_by = 'link') confirmed_by_link_week
     FROM subscribers WHERE coalesce(source,'') <> 'import'`)).rows[0];
   const updates = (await q(`SELECT name, at FROM app_flags ORDER BY at DESC LIMIT 8`)).rows;
   const email = await emailHealth();

@@ -95,11 +95,15 @@ export async function queueAlready(q, s, first) {
     WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='already' AND (status IN ('queued','sending') OR sent_at > now()-interval '6 hours'))`, [s.id, alreadySubject(), alreadyHtml(s, first)]);
   return r.rowCount > 0;
 }
-// The confirmation email. Short, personal and to the point: one big link that gives the book, and a copy of the link for phones where tapping fails.
-// The subject reads like a note from Kevin, not paperwork ("Confirm your email..." lost people who opened it but did not tap).
-export const confirmSubject = (first = '') => `${first ? first + ', your' : 'Your'} book is one tap away`;
-export const confirmHtml = (s, first) => { const link = `${SITE}/confirm/${s.token}`;
-  return `<p>${first ? 'Beloved ' + esc(first) : 'Dearly Beloved'},</p><p>Your free copy of <b>${esc(process.env.LEAD_MAGNET_NAME)}</b> is ready.</p><p>One last step. Tap the link below and the book is yours:</p>`
+// The confirmation email. Short and personal. The 4 digit book code is in the subject, so a phone notification shows it
+// without opening the email, and people who will not tap links (scam fear) can type it on the page where they signed up.
+// The link is still there for those who prefer it. Meta form leads never see our page, so their email has no code (code = '').
+export const bookCode = token => String(1000 + parseInt(crypto.createHmac('sha256', process.env.CLICK_SECRET || 'x').update('code|' + token).digest('hex').slice(0, 8), 16) % 9000);
+export const confirmSubject = (first = '', code = '') => code ? `${first ? first + ', your' : 'Your'} book code is ${code}` : `${first ? first + ', your' : 'Your'} book is one tap away`;
+export const confirmHtml = (s, first, code = '') => { const link = `${SITE}/confirm/${s.token}`;
+  return `<p>${first ? 'Beloved ' + esc(first) : 'Dearly Beloved'},</p><p>Your free copy of <b>${esc(process.env.LEAD_MAGNET_NAME)}</b> is ready.</p>`
+    + (code ? `<p>Your book code is:</p><p style="font-size:36px;letter-spacing:8px;margin:10px 0"><b>${code}</b></p><p>Type it on the page where you signed up, and the book is yours.</p><p>Or tap the link below:</p>`
+      : `<p>One last step. Tap the link below and the book is yours:</p>`)
     + `<p style="font-size:22px;margin:20px 0"><a href="${link}"><b>Tap here to get your book</b></a></p>`
     + `<p style="font-size:14px;color:#555">If tapping does not work, copy this link into your browser:<br>${link}</p>`
     + `<p>Blessings,<br>Kevin Ashwe<br>The School of the Local Church</p><p style="font-size:13px;color:#666">If you did not ask for this, ignore this email.</p>`; };

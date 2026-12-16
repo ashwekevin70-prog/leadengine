@@ -32,6 +32,8 @@ CREATE INDEX IF NOT EXISTS subs_suppressed ON subscribers(suppressed_at) WHERE s
 -- Confirmation reminder (added later): when the one reminder was queued for someone who had not confirmed.
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS reminded_at TIMESTAMPTZ;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS reminded2_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS code_tries INT DEFAULT 0; -- wrong book codes typed on the check-your-email page (max 5)
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirmed_by TEXT; -- 'link' or 'code': how they confirmed
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS adopted_at TIMESTAMPTZ; -- an uploaded lead who asked for the book themselves and became a new lead (src/welcome.js)
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS rescued_at TIMESTAMPTZ; -- the one "still want your manual?" email (src/rescue.js)
 CREATE INDEX IF NOT EXISTS subs_pending ON subscribers(created_at) WHERE status='pending';

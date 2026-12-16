@@ -1,6 +1,7 @@
 // Two reminders for people who signed up but never clicked the confirmation link.
 // Many first emails land in spam or promotions, or get missed. One friendly reminder wins back a share of them.
 // Each person gets at most TWO reminders (by default 3 hours and 20 hours after signing up), only while still unconfirmed. Edit it at Admin > Drip sequence.
+import crypto from 'node:crypto';
 import { esc, toHtml } from './util.js';
 
 export const DEFAULTS = {
@@ -23,12 +24,19 @@ export const clampHours2 = (h2, h1) => { const v = h2 === undefined || h2 === nu
 const withMagnet = (t, magnet) => String(t).replace(/{{\s*Magnet\s*}}/gi, esc(magnet || 'resource'));
 export const reminderSubject = (subject, magnet) => String(subject).replace(/{{\s*Magnet\s*}}/gi, magnet || 'resource');
 // The confirm link (a plain link, so Gmail is less likely to file it under Promotions) is always added, so editing the text can never remove the link.
-export function reminderHtml({ body, token, site, magnet }) {
+// Like the confirm email: the 4 digit book code in big numbers (for people who will not tap links; it works on the page
+// where they signed up, if it is still open), then the link, and a copy of the link for phones where tapping fails.
+export function reminderHtml({ body, token, site, magnet, code = '' }) {
   const link = `${site}/confirm/${token}`;
-  return `${withMagnet(toHtml(body), magnet).replace(/the button below/gi, 'the link below')}<p><a href="${link}">Tap here to confirm and get the book</a></p><p style="font-size:13px;color:#666">If you did not sign up, simply ignore this email. You will not hear from us again.</p>`;
+  return `${withMagnet(toHtml(body), magnet).replace(/the button below/gi, 'the link below')}`
+    + (code ? `<p>Your book code is:</p><p style="font-size:36px;letter-spacing:8px;margin:10px 0"><b>${code}</b></p><p>If the page where you signed up is still open, type it there. Or tap the link below:</p>` : '')
+    + `<p style="font-size:22px;margin:20px 0"><a href="${link}"><b>Tap here to get your book</b></a></p>`
+    + `<p style="font-size:14px;color:#555">If tapping does not work, copy this link into your browser:<br>${link}</p>`
+    + `<p style="font-size:13px;color:#666">If you did not sign up, simply ignore this email. You will not hear from us again.</p>`;
 }
 
-const q = async (...a) => (await import('./db.js')).q(...a); // loaded on first use, so the parts above can be tested without a database
+const q = async (...a) => (await import('./db.js')).q(...a);
+const bookCode = t => String(1000 + parseInt(crypto.createHmac('sha256', process.env.CLICK_SECRET || 'x').update('code|' + t).digest('hex').slice(0, 8), 16) % 9000); // same as mail.js // loaded on first use, so the parts above can be tested without a database
 const KEYS = ['on', 'hours', 'hours2', 'subject', 'body'];
 export async function getReminder() {
   const { rows } = await q(`SELECT key, value FROM ad_settings WHERE key = ANY($1)`, [KEYS.map(k => 'reminder_' + k)]);
@@ -54,7 +62,7 @@ export async function queueReminders({ site = process.env.SITE_URL, magnet = pro
         AND created_at <= now() - make_interval(hours => $1) AND created_at > now() - make_interval(hours => $2) ORDER BY id LIMIT $3`, [hours, hours + LIMITS.extraHours, limit]);
     for (const s of rows) {
       const r = await q(`WITH m AS (UPDATE subscribers SET ${col}=now() WHERE id=$1 AND status='pending' AND ${col} IS NULL ${extra} RETURNING id)
-        INSERT INTO email_queue(subscriber_id,kind,subject,html) SELECT id,'reminder',$2,$3 FROM m`, [s.id, subject, reminderHtml({ body: R.body, token: s.token, site, magnet })]);
+        INSERT INTO email_queue(subscriber_id,kind,subject,html) SELECT id,'reminder',$2,$3 FROM m`, [s.id, subject, reminderHtml({ body: R.body, token: s.token, site, magnet, code: bookCode(s.token) })]);
       n += r.rowCount;
     }
   };

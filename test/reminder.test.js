@@ -33,3 +33,22 @@ test('second reminder: 20 hours by default, 0 switches it off, always after the 
   assert.equal(clampHours2('0', 3), 0); assert.equal(clampHours2('20', 3), 20);
   assert.equal(clampHours2('2', 3), 4); assert.equal(clampHours2('500', 3), 72);
 });
+
+test('confirm email: code in the subject and in big numbers, link still there; no code for Meta form leads', async () => {
+  process.env.CLICK_SECRET = process.env.CLICK_SECRET || 'test-secret';
+  const { bookCode, confirmSubject, confirmHtml } = await import('../src/mail.js');
+  const c = bookCode('00000000-0000-0000-0000-000000000001');
+  assert.match(c, /^[1-9]\d{3}$/); assert.equal(c, bookCode('00000000-0000-0000-0000-000000000001'));
+  assert.equal(confirmSubject('Pastor Daniel', c), `Pastor Daniel, your book code is ${c}`);
+  assert.equal(confirmSubject('Pastor Daniel'), 'Pastor Daniel, your book is one tap away');
+  const h = confirmHtml({ token: 't' }, 'Pastor Daniel', c);
+  assert.ok(h.includes(`<b>${c}</b>`) && h.includes('/confirm/t'));
+  assert.ok(!confirmHtml({ token: 't' }, 'X').includes('book code'));
+});
+
+test('reminder carries the same book code as the confirm email, plus the link', async () => {
+  const { bookCode } = await import('../src/mail.js');
+  const t = '00000000-0000-0000-0000-000000000002', c = bookCode(t);
+  const h = reminderHtml({ body: 'Hi', token: t, site: 'https://x', magnet: 'B', code: c });
+  assert.ok(h.includes(`<b>${c}</b>`) && h.includes(`https://x/confirm/${t}`));
+});
