@@ -152,3 +152,7 @@ CREATE INDEX IF NOT EXISTS assessments_created ON assessments(created_at DESC);
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS role TEXT;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS audience TEXT;
 ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS audience TEXT NOT NULL DEFAULT 'pastor';
+
+-- Every signup attempt and what happened (no full email: masked like as***@gmail.com), so a missing email can always be explained.
+CREATE TABLE IF NOT EXISTS signup_log(id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), outcome TEXT, email_mask TEXT, detail TEXT);
+CREATE INDEX IF NOT EXISTS signup_log_at ON signup_log(at);

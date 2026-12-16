@@ -43,7 +43,10 @@ export async function gather() {
   // Church Structure Scorecard use: counts, weakest roots, and the latest Pastors by name (no emails here; Admin > Scorecards has them).
   const sc = await scorecardStats(q, { limit: 20 }).catch(() => null);
   const scorecards = sc && { ...sc, list: sc.list.map(x => ({ name: x.name, role: x.role, score: x.total, band: x.band, weakest_root: x.top_root, leaders_answered: x.leaders, taken: x.created_at, times: x.times })) };
-  return { at: new Date().toISOString(), settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup };
+  // Every signup attempt in the last 24 hours and what happened (emails masked), to explain any "I got nothing".
+  const attempts = await q(`SELECT outcome, count(*)::int n FROM signup_log WHERE at > now() - interval '24 hours' GROUP BY 1 ORDER BY 2 DESC`).then(r => r.rows).catch(() => []);
+  const recent_attempts = await q(`SELECT at, outcome, email_mask, detail FROM signup_log ORDER BY id DESC LIMIT 25`).then(r => r.rows).catch(() => []);
+  return { at: new Date().toISOString(), signup_attempts_24h: attempts, recent_attempts, settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup };
 }
 // Email delivery, counts only. Error texts have email addresses removed.
 const noMail = t => String(t || '').replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]').slice(0, 160);
@@ -77,6 +80,8 @@ ${c.ads.map(x => `<div class=ad><b>${e(x.angle)}</b> <small>(${e(x.status)})</sm
 <h2>Email delivery (last 7 days)</h2><table>${row('Sender', d.email.provider)}${row('Confirmation emails sent', d.email.confirm.sent)}${row('Confirmation emails failed', d.email.confirm.failed)}${row('Confirmation emails still waiting', d.email.confirm.waiting)}${row('Last email of any kind sent', d.email.last_sent_any || 'never')}</table>
 ${d.email.errors_7_days.length ? `<table>${d.email.errors_7_days.map(r => row(`${r.kind} (${r.n})`, r.error)).join('')}</table>` : '<p><small>No errors.</small></p>'}
 ${d.scorecards ? `<h2>Church Structure Scorecard</h2><table>${row('Pastors who took it', `${d.scorecards.pastors} (${d.scorecards.pastors_week} in the last 7 days)`)}${row('Leaders who answered for their Pastor', `${d.scorecards.leaders} (${d.scorecards.leaders_week} in the last 7 days)`)}${row('Public page, not named', `${d.scorecards.public} (${d.scorecards.public_week} in the last 7 days)`)}${row('Average Pastor score', d.scorecards.avg_score == null ? 'none yet' : d.scorecards.avg_score + ' / 46')}${d.scorecards.weakest_roots.map(x => row('Weakest root: ' + x.root, x.n)).join('')}</table>${d.scorecards.list.length ? `<table>${d.scorecards.list.map(x => row(new Date(x.taken).toISOString().slice(0, 10) + ' ' + (x.name || ''), `${x.score} / 46, ${x.band}. Weakest: ${x.weakest_root || 'none'}. Leaders answered: ${x.leaders_answered}`)).join('')}</table>` : ''}` : ''}
+<h2>Signup attempts (last 24 hours)</h2><table>${(d.signup_attempts_24h || []).map(x => row(x.outcome, x.n)).join('') || row('None yet', '')}</table>
+<table>${(d.recent_attempts || []).map(x => row(new Date(x.at).toISOString().slice(0, 16).replace('T', ' ') + ' ' + (x.email_mask || ''), x.outcome + (x.detail ? ': ' + x.detail : ''))).join('')}</table>
 <h2>Recent agent actions</h2><table>${d.recent_actions.map(a => row(new Date(a.created_at).toISOString().slice(0, 16).replace('T', ' '), `${a.kind} ${a.target_name || ''}: ${a.status}`)).join('')}</table>`;
 }
 export function mount(app) {

@@ -84,7 +84,8 @@ async function proofCount() {
 }
 // Signed resend links: only the person who just signed up (holding this page) can ask for the email again, for one day.
 const resendSig = (email, ts) => crypto.createHmac('sha256', E.CLICK_SECRET).update('resend|' + email + '|' + ts).digest('hex').slice(0, 32);
-const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, from: E.FROM, subject: confirmSubject(), code: codeOn(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
+const maskEmail = e => { const [a = '', d = ''] = String(e || '').split('@'); return a ? a.slice(0, 2) + '***@' + d : ''; };
+const thanks = (email, notice) => { const ts = String(Date.now()); return renderThanks({ email, already: !!notice?.already, from: E.FROM, subject: confirmSubject(), code: codeOn(), brand: E.BRAND, resend: { ts, sig: resendSig(email, ts) }, notice }); };
 // Word of mouth: the share link and "Pass it on" box live in share.js (also used inside emails as {{SHARE_BOX}}).
 // The email that delivers the manual, sent the moment someone confirms: see welcome.js.
 // Sends the confirmation email now. If sending is down (or not connected yet), it waits in the queue and the
@@ -143,9 +144,15 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   // Any problem: show the same page again with what they typed still filled in, and the problem above the form.
   const role = ROLES.includes(b.role) ? b.role : null;
   const values = () => ({ name, email, country, role, consent: !!b.consent });
-  const fail = async (m, status = 400, extra = {}) => landing(req, res, { lp: await variantById(b.lpf || b.lpv, !!b.lpf), values: values(), error: m, status, ...extra });
-  if (b.website) return res.send(thanks(email || 'your address')); // honeypot: bots see the normal page and nothing happens
-  const hits = limited.hit(ip, email), fill = fillSeconds(b.ft, E.CLICK_SECRET);
+  // Every attempt is recorded with its outcome (masked email), so "I signed up and got nothing" can always be explained.
+  const log = (outcome, detail = '') => q('INSERT INTO signup_log(outcome,email_mask,detail) VALUES($1,$2,$3)', [outcome, maskEmail(email), String(detail).slice(0, 200)]).catch(() => {});
+  const fail = async (m, status = 400, extra = {}) => (log('form message', m), landing(req, res, { lp: await variantById(b.lpf || b.lpv, !!b.lpf), values: values(), error: m, status, ...extra }));
+  const fill = fillSeconds(b.ft, E.CLICK_SECRET);
+  // Robot trap: a hidden box people never see. Robots fill it in seconds; a phone's autofill can fill it too, so a person
+  // who took a normal time over the form still goes through (the other checks below still apply).
+  if (b.website && !(fill >= 4)) { log('robot trap', `filled in ${fill ?? '?'}s`); return res.send(thanks(email || 'your address')); }
+  if (b.website) log('robot trap filled, let through', `filled in ${fill}s`);
+  const hits = limited.hit(ip, email);
   if (!name) return fail('Please enter your name.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail('Please enter a valid email address, for example name@gmail.com.');
   if (!country) return fail('Please enter your country.');
@@ -161,7 +168,7 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
     if (d === 'challenge') return fail(token ? 'The check did not go through. Please tick the box again, then press the button.' : 'One quick check: tick the box to show you are not a robot, then press the button again.', 200, { challenge: true });
     if (d === 'refuse') return fail('Too many attempts from your connection. Please try again in an hour.', 429);
     // The same email sent many times in an hour: do not send yet another email, just show the check-your-inbox page.
-    if (hits.email > limited.perEmail) return res.send(thanks(email)); }
+    if (hits.email > limited.perEmail) { log('same email too many times in an hour', `${hits.email} tries`); return res.send(thanks(email)); } }
   try { if (!(await dns.resolveMx(email.split('@')[1])).length) throw 0; } catch { return fail(`We cannot send email to ${email}. Please check the part after the @ for a typo.`); }
   const consentText = tick ? CONTENT.consent(E.BRAND) : 'Shown under the button: ' + CONTENT.note(E.BRAND);
   const { rows: [s] } = await q(`INSERT INTO subscribers(email,name,country,consent_text,consent_ip,source,${ATTR_COLS.join(',')},lp_variant,attributed_at) VALUES($1,$2,$3,$4,$5,'landing',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
@@ -183,10 +190,14 @@ app.post('/subscribe', express.urlencoded({ extended: false }), async (req, res)
   if (s.status === 'pending') {
     await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
     await sendConfirm(s, firstName(name)).catch(console.error);
+    log(+s.confirm_sends > 0 ? 'not confirmed yet, confirm email sent again' : 'new, confirm email sent');
   } else if (s.status === 'subscribed' || s.status === 'inactive') {
     // From your uploaded list: they asked for it themselves, so they become a new lead and get the book now. Everyone else: "here it is again".
     const adopted = s.source === 'import' && await adoptImport(s.id, { source: 'landing', name }).catch(e => { console.error('adopt', e.message); return null; });
-    if (!adopted) await queueAlready(q, s, firstName(s.name) || firstName(name)).catch(console.error);
+    let queued = false;
+    if (!adopted) queued = await queueAlready(q, s, firstName(s.name) || firstName(name)).catch(e => { console.error(e); return false; });
+    log(adopted ? 'uploaded lead, now a new lead, book sent' : queued ? 'already on the list, book sent again' : 'already on the list, book was sent in the last 6 hours');
+    return res.send(thanks(email, { already: true }));
   }
   res.send(thanks(email));
 });
@@ -273,7 +284,7 @@ app.get('/signup-status', async (req, res) => {
 });
 app.get('/book', async (req, res) => {
   const email = signedSignup(req.query);
-  const { rows: [s] } = email ? await q(`SELECT * FROM subscribers WHERE email=$1 AND status='subscribed'`, [email]) : { rows: [] };
+  const { rows: [s] } = email ? await q(`SELECT * FROM subscribers WHERE email=$1 AND status IN ('subscribed','inactive')`, [email]) : { rows: [] };
   if (!s) return res.status(403).send(page('<p>This link is not active yet. Tap the link in the email we sent you first.</p>'));
   countDownload(s);
   return serveBook(res);
