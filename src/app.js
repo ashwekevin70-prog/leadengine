@@ -91,12 +91,12 @@ const thanks = (email, notice) => { const ts = String(Date.now()); return render
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
   const html = confirmHtml(s, first);
-  if (sesConfigured()) { try { await sendPlain(s.email, confirmSubject(), html); // a plain note, like the book email
+  if (sesConfigured()) { try { await sendPlain(s.email, confirmSubject(first), html); // a plain note, like the book email
     // Recorded as sent, so the daily count, the bounce safety check and the rescue email all know it went out.
-    await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,status,picked_at,sent_at) VALUES($1,'confirm',$2,$3,'sent',now(),now())`, [s.id, confirmSubject(), html]).catch(e => console.error('confirm record', e.message));
+    await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,status,picked_at,sent_at) VALUES($1,'confirm',$2,$3,'sent',now(),now())`, [s.id, confirmSubject(first), html]).catch(e => console.error('confirm record', e.message));
     return true; } catch (e) { console.error('confirm email', e.message); } }
   await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT $1,'confirm',$2,$3,now()
-    WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(), html]);
+    WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(first), html]);
   return false;
 }
 // Tokens are compared as uuid (uses the index); anything that is not a uuid is simply not found.
@@ -223,13 +223,36 @@ app.get('/confirm/:t', async (req, res) => {
 });
 
 const LOCAL_FILE = new URL('../files/' + (E.LOCAL_FILE || '23-signs.pdf').replace(/[^\w.-]/g, ''), import.meta.url).pathname;
-app.get('/download/:t', async (req, res) => { // permanent email link, short-lived presigned file link
-  const s = await subByToken(req.params.t);
-  if (!s || !['subscribed', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active. Please sign up again on <a href=/>our page</a>.</p>'));
-  q(`UPDATE subscribers SET downloads=coalesce(downloads,0)+1, downloaded_at=coalesce(downloaded_at, now()) WHERE id=$1`, [s.id]).then(() => onDownloaded(s.id)).catch(e => console.error('download log', e.message)); // never blocks the download
+// Sends the book file itself (S3 signed link, the LEAD_MAGNET_URL, or the copy kept on this server).
+async function serveBook(res) {
   if (!E.S3_BUCKET && /^https?:\/\//.test(E.LEAD_MAGNET_URL || '') && !/PASTE/.test(E.LEAD_MAGNET_URL)) return res.redirect(E.LEAD_MAGNET_URL);
   if (!E.S3_BUCKET) return res.download(LOCAL_FILE, E.S3_FILENAME || 'download.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>'))); // the manual kept on this server
   res.redirect(await getSignedUrl(s3, new GetObjectCommand({ Bucket: E.S3_BUCKET, Key: E.S3_KEY, ResponseContentDisposition: `attachment; filename="${E.S3_FILENAME || 'download.pdf'}"` }), { expiresIn: 600 }));
+}
+const countDownload = s => q(`UPDATE subscribers SET downloads=coalesce(downloads,0)+1, downloaded_at=coalesce(downloaded_at, now()) WHERE id=$1`, [s.id]).then(() => onDownloaded(s.id)).catch(e => console.error('download log', e.message)); // never blocks the download
+app.get('/download/:t', async (req, res) => { // permanent email link, short-lived presigned file link
+  const s = await subByToken(req.params.t);
+  if (!s || !['subscribed', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active. Please sign up again on <a href=/>our page</a>.</p>'));
+  countDownload(s);
+  return serveBook(res);
+});
+
+// The check-your-email page watches for the confirmation (most people confirm within minutes, often in another app),
+// then shows the download right there. It only proves itself with the page's own signed email and time, never the person's
+// private link, so someone who typed another person's address can learn nothing but "confirmed" and get the free book.
+const signedSignup = qy => { const email = String(qy.email || '').trim().toLowerCase(), ts = String(qy.ts || '');
+  return /^\d{13}$/.test(ts) && Date.now() - +ts < 864e5 && safeEqual(resendSig(email, ts), String(qy.sig || '')) ? email : null; };
+app.get('/signup-status', async (req, res) => {
+  const email = signedSignup(req.query); if (!email) return res.status(400).json({ ok: false });
+  const { rows: [s] } = await q('SELECT status FROM subscribers WHERE email=$1', [email]);
+  res.set('Cache-Control', 'no-store').json({ ok: true, confirmed: s?.status === 'subscribed' });
+});
+app.get('/book', async (req, res) => {
+  const email = signedSignup(req.query);
+  const { rows: [s] } = email ? await q(`SELECT * FROM subscribers WHERE email=$1 AND status='subscribed'`, [email]) : { rows: [] };
+  if (!s) return res.status(403).send(page('<p>This link is not active yet. Tap the link in the email we sent you first.</p>'));
+  countDownload(s);
+  return serveBook(res);
 });
 // The thank-you gift for sharers (share.js): only a Pastor who has earned it can open their link.
 app.get('/gift/:t', async (req, res) => {

@@ -181,7 +181,8 @@ export const HELP_EMAIL = process.env.HELP_EMAIL || 'localchurchschool@gmail.com
 export function renderThanks(v) {
   const app = mailApp(v.email, fromAddress(v.from));
   const body = `<main class=w><div class="narrow card" style="position:static">
-<span class=eyebrow>One last step</span><h1 style="font-size:27px">Check your email to get your free copy</h1>
+<div id=done hidden role=status style="background:#e8f6ee;border:2px solid #1f8f4e;border-radius:10px;padding:16px;margin:0 0 14px;font-size:18px;line-height:1.5"><p style="margin:0 0 6px;font-size:22px"><b>Confirmed. Your book is ready.</b></p><p style="margin:0 0 12px">Thank you. It is also in your email, so you can open it again anytime.</p><a class=btn id=dl href="/book?${new URLSearchParams({ email: v.email, ts: v.resend.ts, sig: v.resend.sig })}">Download your book</a></div>
+<div id=wait><span class=eyebrow>One last step</span><h1 style="font-size:27px">Check your email to get your free copy</h1>
 ${v.notice?.ok ? `<p class=ok role=status>${esc(v.notice.ok)}</p>` : ''}${v.notice?.err ? `<p class=err role=alert>${esc(v.notice.err)}</p>` : ''}
 <p style="margin:12px 0 0">We have sent a confirmation link to <b>${esc(v.email)}</b>. Tap the link in that email and your book is yours.</p>
 ${INBOX_NOTE}
@@ -192,6 +193,11 @@ ${INBOX_NOTE}
 <form method=post action=/resend style="margin:6px 0 0"><input type=hidden name=email value="${esc(v.email)}"><input type=hidden name=ts value="${esc(v.resend.ts)}"><input type=hidden name=sig value="${esc(v.resend.sig)}"><button class="btn alt">Send the email again</button></form>
 <p class=small>Wrong email address? <a href="/#signup">Go back and fix it</a>.</p>
 <p style="margin:14px 0 0">If you don't get the book, send us an email at <a href="mailto:${esc(HELP_EMAIL)}?subject=${encodeURIComponent('I did not get the book')}"><b>${esc(HELP_EMAIL)}</b></a></p>
-</div><p class=foot>${esc(v.brand || '')} &middot; <a href=/privacy>Privacy</a></p></main>`;
+</div>
+</div><p class=foot>${esc(v.brand || '')} &middot; <a href=/privacy>Privacy</a></p></main>
+<script>(function(){var u='/signup-status?${new URLSearchParams({ email: v.email, ts: v.resend.ts, sig: v.resend.sig })}',t0=Date.now(),busy=0,end=0;
+function show(){end=1;document.getElementById('wait').hidden=true;var d=document.getElementById('done');d.hidden=false;scrollTo(0,0);try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
+function check(){if(end||busy||document.hidden||Date.now()-t0>3600000)return;busy=1;fetch(u,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.confirmed)show()}).catch(function(){}).then(function(){busy=0})}
+setInterval(check,4000);document.addEventListener('visibilitychange',check);addEventListener('focus',check);addEventListener('pageshow',check)})();</script>`;
   return shell('Check your email', body);
 }

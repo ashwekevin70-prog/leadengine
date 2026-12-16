@@ -34,6 +34,10 @@ Thank you for downloading 23 Signs Your Church Structure or System Is Broken.
 
 {{BOOK_LINK}}
 
+When it opens, please do one small thing for me. Hit reply and type one word: RECEIVED.
+
+It takes two seconds. It tells Gmail you want my emails, so my next lessons land in your main inbox instead of Promotions or Spam.
+
 Read it slowly. Many of the signs will help you see your own department more clearly, and serve better in it.
 
 But let me be honest with you. This book was written for Pastors. The changes it talks about can only start with the person who leads the Church.

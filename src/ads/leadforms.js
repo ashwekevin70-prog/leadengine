@@ -129,7 +129,7 @@ export async function ingestLead(id, { lead = null, mx = hasMail } = {}) {
   // The confirmation email. Queued, so it works from the website and from the ads worker alike; the email worker sends it within seconds.
   if (s.status === 'pending' && +(s.confirm_sends || 0) < 4) {
     const qd = await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,scheduled_at) SELECT $1,'confirm',$2,$3,now()
-      WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(), confirmHtml(s, firstName(s.name))]);
+      WHERE NOT EXISTS (SELECT 1 FROM email_queue WHERE subscriber_id=$1 AND kind='confirm' AND status IN ('queued','sending'))`, [s.id, confirmSubject(firstName(s.name)), confirmHtml(s, firstName(s.name))]);
     if (qd.rowCount) await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1`, [s.id]);
   }
   // From your uploaded list: they asked for it themselves, so they become a new lead and get the book now (welcome.js).
