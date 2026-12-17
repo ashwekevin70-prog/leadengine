@@ -30,12 +30,21 @@ export function fromHeader(e = process.env) {
 async function deliver({ to, subject, html, text, replyTo, headers = {} }) {
   if (provider() === 'resend') return resendSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
   if (provider() === 'brevo') return brevoSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
-  return ses.send(new SendEmailCommand({
+  const cmd = useSet => new SendEmailCommand({
     FromEmailAddress: fromHeader(), ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Destination: { ToAddresses: [to] },
-    ...(Object.keys(headers).length && process.env.SES_CONFIG_SET ? { ConfigurationSetName: process.env.SES_CONFIG_SET } : {}),
+    ...(useSet ? { ConfigurationSetName: process.env.SES_CONFIG_SET } : {}),
     Content: { Simple: { Subject: { Data: subject }, Body: { ...(html ? { Html: { Data: html } } : {}), ...(text ? { Text: { Data: text } } : {}) },
-      ...(Object.keys(headers).length ? { Headers: Object.entries(headers).map(([Name, Value]) => ({ Name, Value })) } : {}) } } }));
+      ...(Object.keys(headers).length ? { Headers: Object.entries(headers).map(([Name, Value]) => ({ Name, Value })) } : {}) } } });
+  // The configuration set is optional (bounces already come through the identity's notifications). If Amazon says it
+  // does not exist, send without it, and stop asking for it until the app restarts, so no email is held up by it.
+  const useSet = !!(Object.keys(headers).length && process.env.SES_CONFIG_SET && !noConfigSet);
+  try { return await ses.send(cmd(useSet)); }
+  catch (e) {
+    if (useSet && /configuration set .*does not exist/i.test(String(e.message))) { noConfigSet = true; console.error(`SES: configuration set "${process.env.SES_CONFIG_SET}" does not exist, sending without it`); return ses.send(cmd(false)); }
+    throw e;
+  }
 }
+let noConfigSet = false;
 export const SITE = process.env.SITE_URL;
 let qc = { t: 0, v: null };
 export async function getQuota() { // real sending limits, cached for 60s

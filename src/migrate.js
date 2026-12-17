@@ -120,4 +120,7 @@ if ((await pool.query(`INSERT INTO app_flags(name) VALUES('target-cpl-400') ON C
   await pool.query(`INSERT INTO ad_settings(key,value) VALUES('target_cpl','400') ON CONFLICT(key) DO UPDATE SET value='400', updated_at=now()`);
   console.log('Target per confirmed subscriber set to 400.');
 }
+// Follow-ups held up by the missing Amazon configuration set (Dec 17): send them now.
+if ((await pool.query(`INSERT INTO app_flags(name) VALUES('ses-config-set-retry') ON CONFLICT DO NOTHING`)).rowCount)
+  await pool.query(`UPDATE email_queue SET status='queued', scheduled_at=now(), attempts=0, error=NULL WHERE status IN ('queued','failed') AND error ILIKE '%Configuration set%does not exist%'`);
 console.log('Database ready'); await pool.end();
