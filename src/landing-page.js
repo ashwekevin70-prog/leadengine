@@ -161,13 +161,17 @@ ${C.faq ? `<section class="narrow faq"><h2>${esc(C.faqTitle)}</h2>${C.faq.map(([
 }
 
 // ---- "Check your inbox" page ----
+// Each mail service: web address (works everywhere), Android app (opened with an intent; Android falls back to the web
+// address by itself if the app is missing) and iPhone app (custom link; if the phone stays on this page, we go to the web).
 const MAIL_APPS = [
-  [/^(gmail|googlemail)\.com$/, 'Gmail', from => `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(`from:${from} in:anywhere`)}`],
-  [/^(yahoo|ymail|rocketmail)\.[a-z.]+$/, 'Yahoo Mail', () => 'https://mail.yahoo.com/'],
-  [/^(outlook|hotmail|live|msn)\.[a-z.]+$/, 'Outlook', () => 'https://outlook.live.com/mail/0/'],
-  [/^(icloud|me|mac)\.com$/, 'iCloud Mail', () => 'https://www.icloud.com/mail'],
+  [/^(gmail|googlemail)\.com$/, 'Gmail', from => `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(`from:${from} in:anywhere`)}`, 'com.google.android.gm', 'googlegmail://'],
+  [/^(yahoo|ymail|rocketmail)\.[a-z.]+$/, 'Yahoo Mail', () => 'https://mail.yahoo.com/', 'com.yahoo.mobile.client.android.mail', 'ymail://'],
+  [/^(outlook|hotmail|live|msn)\.[a-z.]+$/, 'Outlook', () => 'https://outlook.live.com/mail/0/', 'com.microsoft.office.outlook', 'ms-outlook://'],
+  [/^(icloud|me|mac)\.com$/, 'iCloud Mail', () => 'https://www.icloud.com/mail', '', 'message://'],
 ];
-export const mailApp = (email, from) => { const d = String(email).split('@')[1] || ''; const m = MAIL_APPS.find(([re]) => re.test(d)); return m ? { name: m[1], url: m[2](from) } : null; };
+export const androidIntent = (pkg, web) => `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${pkg};S.browser_fallback_url=${encodeURIComponent(web)};end`;
+export const mailApp = (email, from) => { const d = String(email).split('@')[1] || ''; const m = MAIL_APPS.find(([re]) => re.test(d));
+  return m ? { name: m[1], url: m[2](from), android: m[3] ? androidIntent(m[3], m[2](from)) : '', ios: m[4] } : null; };
 export const fromAddress = f => (String(f || '').match(/<([^>]+)>/)?.[1] || String(f || '')).trim();
 
 /** v = { email, from, subject, brand, resend: { ts, sig }, notice: { ok|err } } */
@@ -178,6 +182,13 @@ export const INBOX_NOTE = `<div role=note style="background:#fff4d6;border:2px s
 <p style="margin:0">If you find it there, move it to your <b>Primary</b> inbox, or tap <b>Not spam</b>. That way you will not miss the book or the lessons that follow.</p></div>`;
 // Where people write when the book never arrives (it also lets you fix a mistyped address by hand).
 export const HELP_EMAIL = process.env.HELP_EMAIL || 'localchurchschool@gmail.com';
+// The address they typed, in big letters, with a way to correct it right here (no going back to the form).
+const fixBox = v => `<div style="background:#f3f6fa;border:1px solid #c9d5e3;border-radius:10px;padding:12px 14px;margin:14px 0 0">
+<p style="margin:0;font-size:15px;color:#444">Sent to</p><p style="margin:2px 0 10px;font-size:20px;word-break:break-all"><b>${esc(v.email)}</b></p>
+<button type=button id=fixbtn style="margin:0;background:#fff;border:2px solid #1a3a5c;color:#1a3a5c;border-radius:8px;padding:9px 16px;font:inherit;font-size:16px;font-weight:700;cursor:pointer">Wrong email? Fix it</button>
+<form id=fixf method=post action=/fix-email hidden style="margin:0"><input type=hidden name=email value="${esc(v.email)}"><input type=hidden name=ts value="${esc(v.resend.ts)}"><input type=hidden name=sig value="${esc(v.resend.sig)}">
+<label for=newemail style="display:block;margin:4px 0 6px"><b>Your correct email address</b></label><input id=newemail name=newemail type=email inputmode=email autocomplete=email required value="${esc(v.email)}" style="font-size:18px">
+<button class=btn style="margin:10px 0 0">Send it to this address</button></form></div>`;
 export function renderThanks(v) {
   const app = mailApp(v.email, fromAddress(v.from));
   const body = `<main class=w><div class="narrow card" style="position:static">
@@ -192,14 +203,14 @@ ${v.code ? `<p style="margin:12px 0 0">We have sent an email to <b>${esc(v.email
 <p style="margin:12px 0 0;font-size:17px;line-height:1.45;color:#1a3a5c"><b>Careful about clicking links in emails? That is wise. You do not need to click anything. Just type the code here and the book is yours.</b></p><p style="margin:8px 0 0;font-size:15px;color:#444">Prefer the link? Tapping it in the email works too.</p></form>
 ` : `<p style="margin:12px 0 0">We have sent a confirmation link to <b>${esc(v.email)}</b>. Tap the link in that email and your book is yours.</p>
 <p style="margin:10px 0 0;border-left:4px solid #1f8f4e;padding:4px 0 4px 12px">The email comes from <b>Kevin Ashwe (The School of the Local Church)</b>. The link inside opens <b>join.kevinashwe.com</b>, this same website you are on now. <b>It is safe to click.</b></p>
-`}${INBOX_NOTE}
-<div class=mail>${app ? `<a class=btn href="${esc(app.url)}" target=_blank rel=noopener>Open ${esc(app.name)}</a>` : ''}</div>
+`}${fixBox(v)}${INBOX_NOTE}
+<div class=mail>${app ? `<a class=btn id=openmail href="${esc(app.url)}" target=_blank rel=noopener data-android="${esc(app.android)}" data-ios="${esc(app.ios)}">Open ${esc(app.name)}</a>` : ''}</div>
 <b>Still cannot find it?</b><ul class=tips>
 <li>It comes from <b>${esc(fromAddress(v.from))}</b>. ${v.code ? 'The subject starts with your name and ends with your book code, like "Pastor Daniel, your book code is 4821".' : `The subject ends with "${esc(v.subject.replace(/^Your/, 'your'))}".`}</li>
 <li>It can take a minute or two to arrive.</li></ul>
-<form method=post action=/resend style="margin:6px 0 0"><input type=hidden name=email value="${esc(v.email)}"><input type=hidden name=ts value="${esc(v.resend.ts)}"><input type=hidden name=sig value="${esc(v.resend.sig)}"><button class="btn alt">Send the email again</button></form>
-<p class=small>Wrong email address? <a href="/#signup">Go back and fix it</a>.</p>
-<p style="margin:14px 0 0">If you don't get the book, send us an email at <a href="mailto:${esc(HELP_EMAIL)}?subject=${encodeURIComponent('I did not get the book')}"><b>${esc(HELP_EMAIL)}</b></a></p>
+<form id=resendf method=post action=/resend style="margin:6px 0 0"><input type=hidden name=email value="${esc(v.email)}"><input type=hidden name=ts value="${esc(v.resend.ts)}"><input type=hidden name=sig value="${esc(v.resend.sig)}"><button class="btn alt">Send the email again</button></form>
+
+<p style="margin:14px 0 0">If you don't get the book, send us an email at <a id=helpmail href="mailto:${esc(HELP_EMAIL)}?subject=${encodeURIComponent('I did not get the book')}"><b>${esc(HELP_EMAIL)}</b></a></p>
 </div>
 </div><p class=foot>${esc(v.brand || '')} &middot; <a href=/privacy>Privacy</a></p></main>
 <script>(function(){var u='/signup-status?${new URLSearchParams({ email: v.email, ts: v.resend.ts, sig: v.resend.sig })}',t0=Date.now(),busy=0,end=0;
@@ -207,6 +218,18 @@ function show(){end=1;document.getElementById('wait').hidden=true;var d=document
 function check(){if(end||busy||document.hidden||Date.now()-t0>3600000)return;busy=1;fetch(u,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.confirmed)show()}).catch(function(){}).then(function(){busy=0})}
 var f=document.getElementById('codef'),msg=document.getElementById('codemsg');f&&f.addEventListener('submit',function(e){e.preventDefault();var b=f.querySelector('button');b.disabled=true;msg.hidden=true;
 fetch('/confirm-code',{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f))}).then(function(r){return r.json()}).then(function(j){if(j.ok)show();else{msg.textContent=j.m;msg.hidden=false}}).catch(function(){msg.textContent='Something went wrong. Please try again, or tap the link in the email.';msg.hidden=false}).then(function(){b.disabled=false})});
+var tk='${new URLSearchParams({ email: v.email, ts: v.resend.ts, sig: v.resend.sig })}';
+function tap(w){try{var b=tk+'&what='+w;if(navigator.sendBeacon)navigator.sendBeacon('/tap',new Blob([b],{type:'application/x-www-form-urlencoded'}));else fetch('/tap',{method:'POST',body:b,headers:{'Content-Type':'application/x-www-form-urlencoded'},keepalive:true})}catch(e){}}
+tap('${v.already ? 'seen_already' : 'seen'}');
+var om=document.getElementById('openmail');om&&om.addEventListener('click',function(e){var ua=navigator.userAgent,a=om.getAttribute('data-android'),i=om.getAttribute('data-ios'),web=om.href;
+if(/Android/i.test(ua)&&a){e.preventDefault();tap('open_app_android');location.href=a;return}
+if(/iPhone|iPad|iPod/i.test(ua)&&i){e.preventDefault();tap('open_app_iphone');var left=0,h=function(){if(document.hidden)left=1};document.addEventListener('visibilitychange',h);location.href=i;
+setTimeout(function(){document.removeEventListener('visibilitychange',h);if(!left&&!document.hidden){tap('open_web_fallback');location.href=web}},1600);return}
+tap('open_web')});
+var rf=document.getElementById('resendf');rf&&rf.addEventListener('submit',function(){tap('resend')});
+var hm=document.getElementById('helpmail');hm&&hm.addEventListener('click',function(){tap('help_email')});
+var fb=document.getElementById('fixbtn'),ff=document.getElementById('fixf');fb&&fb.addEventListener('click',function(){ff.hidden=false;fb.style.display='none';tap('fix_open');var x=document.getElementById('newemail');x.focus();x.select()});
+ff&&ff.addEventListener('submit',function(){tap('fix_send')});
 setInterval(check,4000);document.addEventListener('visibilitychange',check);addEventListener('focus',check);addEventListener('pageshow',check)})();</script>`;
   return shell('Check your email', body);
 }

@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { q } from '../db.js';
 import { scorecardStats } from '../scorecard.js';
-import { leadInsights, mins } from '../lead-insights.js';
+import { leadInsights, mins, TAP_NAMES } from '../lead-insights.js';
 import { SESv2Client, GetAccountCommand } from '@aws-sdk/client-sesv2';
 
 // Amazon SES readiness, without showing any key: are the keys there, and does Amazon accept them? Checked at most every 10 minutes.
@@ -108,6 +108,8 @@ ${row('Under 5 minutes', t.under_5_min)}${row('5 to 30 minutes', t.min_5_to_30)}
 ${row('People who clicked a link in a later email', `${L.follow_up_clicks.people} (${L.follow_up_clicks.clicks} clicks)`)}${row('Bounced / marked spam / unsubscribed', `${L.lost.bounced} / ${L.lost.marked_spam} / ${L.lost.unsubscribed}`)}</table>
 ${grp('By inbox', L.by_inbox)}${grp('By where they saw the page', L.by_app)}${grp('By phone', L.by_phone)}${grp('By time of signup (Lagos)', L.by_signup_time)}${grp('By role', L.by_role)}${grp('By sender', L.by_sender)}
 <p><small>*Confirm rate counts only signups at least 24 hours old, so every group has had both reminders.</small></p>
+<h3>On the Check your email page</h3>${L.check_email_page && L.check_email_page.taps.length ? `<table><tr><th></th><th>People</th><th>Of them confirmed</th></tr>${L.check_email_page.taps.map(x => `<tr><td>${e(TAP_NAMES[x.what] || x.what)}</td><td>${x.people}</td><td>${x.confirmed} (${pc(x.confirmed, x.people)})</td></tr>`).join('')}</table>` : '<p><small>No taps counted yet.</small></p>'}
+${L.check_email_page ? `<p><small>Addresses corrected with "Fix it": ${L.check_email_page.emails_fixed}</small></p>` : ''}
 <h3>On the form</h3><table>${L.form.map(x => row(x.outcome, x.n)).join('')}</table>${L.form_messages.length ? `<table>${L.form_messages.map(x => row(x.message, x.n)).join('')}</table>` : ''}
 <p><small>${e(L.not_measurable)}</small></p></div>`;
 }

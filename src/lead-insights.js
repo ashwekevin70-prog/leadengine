@@ -9,7 +9,7 @@ export const SES_SWITCH = process.env.SES_SWITCH_AT || '2026-12-16T19:15:00Z';
 const num = v => (v == null ? null : Math.round(+v * 10) / 10);
 
 // New leads from the signup page in the last `days` days (uploaded leads and people who were adopted from them are left out).
-const BASE = `FROM subscribers s WHERE s.source='landing' AND s.adopted_at IS NULL AND s.created_at > now() - make_interval(days => $1::int)`;
+const BASE = `FROM subscribers s WHERE s.source='landing' AND s.adopted_at IS NULL AND s.created_at > now() - make_interval(days => $1::int) AND s.suppressed_reason IS DISTINCT FROM 'replaced by corrected address'`;
 const MIN = `greatest(0, extract(epoch FROM (s.confirmed_at - s.created_at))/60)`;
 const STAGE = `CASE WHEN s.confirmed_at IS NULL THEN 'waiting'
   WHEN s.reminded_at IS NULL OR s.confirmed_at < s.reminded_at THEN 'before_reminder'
@@ -68,12 +68,19 @@ export async function leadInsights(days = 7) {
       WHERE c.at > now() - make_interval(days => $1::int) AND s.source='landing'`, d)).rows[0];
   const spend = (await q(`SELECT day::text on_day, round(sum(spend))::int spend FROM ad_metrics WHERE platform='meta' AND dim='ad' AND day > current_date - $1::int GROUP BY 1 ORDER BY 1 DESC`, d).catch(() => ({ rows: [] }))).rows;
   for (const r of daily) { const sp = spend.find(x => x.on_day === r.on_day); r.spend = sp ? sp.spend : null; r.cost_per_confirmed = sp && r.confirmed ? Math.round(sp.spend / r.confirmed) : null; }
-  return { days, daily, reminders, timing, book, by_inbox, by_app, by_phone, by_role, by_signup_time, by_sender, form, form_messages, lost, follow_up_clicks: clicks,
+  // The check-your-email page: how many people did each thing there, and how many of them confirmed.
+  const page = (await q(`SELECT t.what, count(DISTINCT t.subscriber_id)::int people, count(DISTINCT t.subscriber_id) FILTER (WHERE s.confirmed_at IS NOT NULL)::int confirmed
+      FROM page_taps t JOIN subscribers s ON s.id=t.subscriber_id WHERE t.at > now() - make_interval(days => $1::int) GROUP BY 1 ORDER BY 2 DESC`, d).catch(() => ({ rows: [] }))).rows;
+  const fixed = (await q(`SELECT count(*)::int n FROM signup_log WHERE outcome LIKE 'email fixed%' AND at > now() - make_interval(days => $1::int)`, d)).rows[0].n;
+  return { days, daily, reminders, timing, book, by_inbox, by_app, by_phone, by_role, by_signup_time, by_sender, form, form_messages, lost, check_email_page: { taps: page, emails_fixed: fixed }, follow_up_clicks: clicks,
     not_measurable: 'Which tab (Primary, Promotions, Spam) an email lands in and who opens it cannot be seen: Gmail does not tell senders, and open tracking is off on purpose because it pushes mail out of Primary. Confirming within 1 hour is the best sign the email was easy to find.' };
 }
 
 const mins = m => (m == null ? '-' : m < 60 ? `${Math.round(m)} min` : m < 1440 ? `${Math.round(m / 6) / 10} h` : `${Math.round(m / 144) / 10} days`);
 export { mins };
+export const TAP_NAMES = { seen: 'Saw the page', seen_already: 'Saw the page (already confirmed before)', open_app_android: 'Tapped Open Gmail (Android app)', open_app_iphone: 'Tapped Open Gmail (iPhone app)',
+  open_web: 'Tapped Open Gmail (web)', open_web_fallback: 'iPhone had no mail app, sent to the web', resend: 'Tapped Send the email again', help_email: 'Tapped the help email address',
+  fix_open: 'Tapped Wrong email? Fix it', fix_send: 'Sent a corrected address' };
 
 // A few plain lines for the nightly email: yesterday's confirmations by stage, and the speed.
 export function insightLines(L, day) {

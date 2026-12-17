@@ -277,6 +277,49 @@ app.get('/download/:t', async (req, res) => { // permanent email link, short-liv
 // private link, so someone who typed another person's address can learn nothing but "confirmed" and get the free book.
 const signedSignup = qy => { const email = String(qy.email || '').trim().toLowerCase(), ts = String(qy.ts || '');
   return /^\d{13}$/.test(ts) && Date.now() - +ts < 864e5 && safeEqual(resendSig(email, ts), String(qy.sig || '')) ? email : null; };
+// Taps on the check-your-email page: only from that page (signed), only known actions, at most 30 per person a day.
+const TAPS = new Set(['seen', 'seen_already', 'open_app_android', 'open_app_iphone', 'open_web', 'open_web_fallback', 'resend', 'help_email', 'fix_open', 'fix_send']);
+app.post('/tap', express.urlencoded({ extended: false, limit: '2kb', type: () => true }), async (req, res) => {
+  res.status(204).end();
+  const email = signedSignup(req.body || {}), what = String(req.body?.what || ''); if (!email || !TAPS.has(what)) return;
+  await q(`INSERT INTO page_taps(subscriber_id, what) SELECT id, $2 FROM subscribers WHERE email=$1
+    AND (SELECT count(*) FROM page_taps t WHERE t.subscriber_id=subscribers.id AND t.at > now() - interval '1 day') < 30`, [email, what]).catch(e => console.error('tap', e.message));
+});
+// "Wrong email? Fix it" on the check-your-email page: moves the unconfirmed signup to the corrected address and sends the
+// confirmation there (with a new link, so the mistyped address cannot confirm it). Signed, so only that page can do it.
+app.post('/fix-email', express.urlencoded({ extended: false, limit: '4kb' }), async (req, res) => {
+  const old = signedSignup(req.body); if (!old) return res.status(400).send(thanks(String(req.body.email || ''), { err: 'This page has expired. Please sign up again on the main page.' }));
+  let email = String(req.body.newemail || '').trim().toLowerCase();
+  const again = m => res.send(thanks(old, { err: m }));
+  if (limited(clientIp(req), old)) return res.status(429).send(thanks(old, { err: 'Too many attempts. Please try again in an hour.' }));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return again('Please enter a valid email address, for example name@gmail.com.');
+  { const [lp, dom] = email.split('@'); if (TYPOS[dom]) email = lp + '@' + TYPOS[dom]; if (DISPOSABLE.has(dom)) return again('Please use a permanent email address.'); }
+  if (email === old) return res.send(thanks(old, { ok: 'That is the same address. Check your inbox, Promotions and Spam, or tap "Send the email again".' }));
+  try { if (!(await dns.resolveMx(email.split('@')[1])).length) throw 0; } catch { return again(`We cannot send email to ${email}. Please check the part after the @ for a typo.`); }
+  const { rows: [s] } = await q('SELECT * FROM subscribers WHERE email=$1', [old]);
+  if (!s || s.status !== 'pending') return res.send(thanks(old, { ok: 'This address is already confirmed. Check its inbox for the book.' }));
+  const log = (outcome, d = '') => q('INSERT INTO signup_log(outcome,email_mask,detail) VALUES($1,$2,$3)', [outcome, maskEmail(email), d]).catch(() => {});
+  const { rows: [n] } = await q('SELECT * FROM subscribers WHERE email=$1', [email]);
+  if (!n) {
+    await q(`UPDATE email_queue SET status='skipped', error='address corrected' WHERE subscriber_id=$1 AND status='queued'`, [s.id]);
+    const { rows: [u] } = await q(`UPDATE subscribers SET email=$2, token=gen_random_uuid(), confirm_sends=1, confirm_sent_at=now(), reminded_at=NULL, reminded2_at=NULL, code_tries=0
+      WHERE id=$1 AND status='pending' RETURNING *`, [s.id, email]);
+    if (!u) return again('Something changed. Please sign up again on the main page.');
+    await sendConfirm(u, firstName(u.name)).catch(console.error); log('email fixed, confirm email sent', 'was ' + maskEmail(old));
+    return res.send(thanks(email, { ok: `Sent to ${email}. Please check that inbox now.` }));
+  }
+  if (n.status === 'suppressed' || n.status === 'unsubscribed') return again(`We cannot send email to ${email}. Please use a different address, or write to ${E.REPLY_TO}.`);
+  // The corrected address is already with us: the mistyped signup is set aside, and the right address gets what it needs.
+  await q(`UPDATE subscribers SET status='suppressed', suppressed_reason='replaced by corrected address', suppressed_at=now() WHERE id=$1 AND status='pending'`, [s.id]);
+  await q(`UPDATE email_queue SET status='skipped', error='address corrected' WHERE subscriber_id=$1 AND status='queued'`, [s.id]);
+  if (n.status === 'pending') {
+    const { rows: [u] } = await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE id=$1 RETURNING *`, [n.id]);
+    await sendConfirm(u, firstName(u.name)).catch(console.error); log('email fixed, confirm email sent', 'was ' + maskEmail(old));
+    return res.send(thanks(email, { ok: `Sent to ${email}. Please check that inbox now.` }));
+  }
+  await queueAlready(q, n, firstName(n.name)).catch(console.error); log('email fixed, already on the list, book sent', 'was ' + maskEmail(old));
+  res.send(thanks(email, { already: true }));
+});
 app.get('/signup-status', async (req, res) => {
   const email = signedSignup(req.query); if (!email) return res.status(400).json({ ok: false });
   const { rows: [s] } = await q('SELECT status FROM subscribers WHERE email=$1', [email]);

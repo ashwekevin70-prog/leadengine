@@ -156,3 +156,6 @@ ALTER TABLE sequence_steps ADD COLUMN IF NOT EXISTS audience TEXT NOT NULL DEFAU
 -- Every signup attempt and what happened (no full email: masked like as***@gmail.com), so a missing email can always be explained.
 CREATE TABLE IF NOT EXISTS signup_log(id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), outcome TEXT, email_mask TEXT, detail TEXT);
 CREATE INDEX IF NOT EXISTS signup_log_at ON signup_log(at);
+-- Taps on the check-your-email page (src/landing-page.js): where people go after the form, to see where they stop.
+CREATE TABLE IF NOT EXISTS page_taps(id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), subscriber_id INT, what TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS page_taps_at ON page_taps(at);
