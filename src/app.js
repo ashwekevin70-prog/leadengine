@@ -7,7 +7,7 @@ import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { shareBox, findSharer, rewardSharer, loadReward, reward, giftFile, GIFT_PATH, SETTLED_DAYS } from './share.js';
 import { makeScorecard, scorecardStats } from './scorecard.js';
-import { emailAdmin, send, sendPlain, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready, bookCode, codeOn } from './mail.js';
+import { confirmVia, emailAdmin, send, sendPlain, esc, merge, toHtml, getQuota, verifyClick, SITE, sesConfigured, provider, confirmSubject, confirmHtml, queueAlready, bookCode, codeOn } from './mail.js';
 import { verifyResendWebhook, resendSuppressions } from './resend.js';
 import { verifyBrevoWebhook, brevoSuppressions } from './brevo.js';
 import { importLeads, runPendingImports, autoImportReports } from './importer.js';
@@ -93,7 +93,8 @@ const thanks = (email, notice) => { const ts = String(Date.now()); return render
 // worker sends it as soon as it can. Returns true when it went out straight away.
 async function sendConfirm(s, first) {
   const code = codeOn() ? bookCode(s.token) : '', html = confirmHtml(s, first, code), subject = confirmSubject(first, code); // the code works on the check-your-email page
-  if (sesConfigured()) { try { await sendPlain(s.email, subject, html); // a plain note, like the book email
+  if (sesConfigured()) { try { const via = confirmVia(s.id); await sendPlain(s.email, subject, html, { via }); // a plain note, like the book email
+    await q('UPDATE subscribers SET confirm_via=coalesce(confirm_via,$2) WHERE id=$1', [s.id, via]).catch(() => {});
     // Recorded as sent, so the daily count, the bounce safety check and the rescue email all know it went out.
     await q(`INSERT INTO email_queue(subscriber_id,kind,subject,html,status,picked_at,sent_at) VALUES($1,'confirm',$2,$3,'sent',now(),now())`, [s.id, subject, html]).catch(e => console.error('confirm record', e.message));
     return true; } catch (e) { console.error('confirm email', e.message); } }

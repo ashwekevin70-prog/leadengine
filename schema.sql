@@ -159,3 +159,4 @@ CREATE INDEX IF NOT EXISTS signup_log_at ON signup_log(at);
 -- Taps on the check-your-email page (src/landing-page.js): where people go after the form, to see where they stop.
 CREATE TABLE IF NOT EXISTS page_taps(id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), subscriber_id INT, what TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS page_taps_at ON page_taps(at);
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_via TEXT; -- which service sent their confirmation email (fair split test, src/mail.js confirmVia)

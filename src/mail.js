@@ -27,7 +27,15 @@ export function fromHeader(e = process.env) {
   return email && name ? `"${name}" <${email}>` : e.FROM;
 }
 // One place that hands an email to whichever service is in use.
-async function deliver({ to, subject, html, text, replyTo, headers = {} }) {
+// Fair test of two senders for the emails that decide whether a lead confirms (confirmation and its reminders):
+// people with an even number go through Brevo, odd through Amazon. The same person always gets the same sender.
+// Only while Amazon is the sender and Brevo is connected. Set CONFIRM_SPLIT=0 in .env to stop it.
+export function confirmVia(id, e = process.env) {
+  if (String(e.CONFIRM_SPLIT ?? '1').trim() === '0' || provider(e) !== 'ses' || !brevoConfigured(e) || !Number.isInteger(+id)) return provider(e);
+  return +id % 2 === 0 ? 'brevo' : 'ses';
+}
+async function deliver({ to, subject, html, text, replyTo, headers = {}, via }) {
+  if (via === 'brevo' && brevoConfigured()) return brevoSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
   if (provider() === 'resend') return resendSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
   if (provider() === 'brevo') return brevoSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
   const cmd = useSet => new SendEmailCommand({
@@ -83,9 +91,9 @@ export async function send(to, subject, html, token, { nid, pre } = {}) {
 // The book email: a plain personal note, like one sent from Kevin's own inbox. No unsubscribe footer or header,
 // no link tracking and no hidden preview text, so Gmail is more likely to keep it in Primary. The person asked for
 // the book, and every follow-up after it still carries the unsubscribe link.
-export async function sendPlain(to, subject, html) {
+export async function sendPlain(to, subject, html, { via } = {}) {
   const body = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222">${html}</div>`;
-  await deliver({ to, replyTo: process.env.REPLY_TO, subject, html: body, text: toText(body) });
+  await deliver({ to, replyTo: process.env.REPLY_TO, subject, html: body, text: toText(body), via });
 }
 export async function alertAdmin(subject, text) { // email alert to you
   const m = { to: process.env.REPLY_TO, subject: '[Lead Engine] ' + subject, text };

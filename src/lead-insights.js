@@ -58,7 +58,7 @@ export async function leadInsights(days = 7) {
   const by_signup_time = (await q(GROUP(`CASE WHEN extract(hour FROM s.created_at AT TIME ZONE '${tz.replace(/'/g, '')}') < 6 THEN '1 Night (midnight to 6 AM)'
       WHEN extract(hour FROM s.created_at AT TIME ZONE '${tz.replace(/'/g, '')}') < 12 THEN '2 Morning (6 AM to noon)' WHEN extract(hour FROM s.created_at AT TIME ZONE '${tz.replace(/'/g, '')}') < 18 THEN '3 Afternoon (noon to 6 PM)'
       ELSE '4 Evening (6 PM to midnight)' END`), d)).rows.map(rate).sort((a, b) => a.k.localeCompare(b.k)).map(r => ({ ...r, k: r.k.slice(2) }));
-  const by_sender = (await q(GROUP(`CASE WHEN s.created_at < '${SES_SWITCH.replace(/'/g, '')}'::timestamptz THEN 'Brevo' ELSE 'Amazon SES' END`), d)).rows.map(rate);
+  const by_sender = (await q(GROUP(`CASE WHEN s.confirm_via='brevo' THEN 'Brevo (fair split)' WHEN s.confirm_via='ses' THEN 'Amazon SES (fair split)' WHEN s.created_at < '${SES_SWITCH.replace(/'/g, '')}'::timestamptz THEN 'Brevo (before Dec 16)' ELSE 'Amazon SES (before split)' END`), d)).rows.map(rate);
   const form = (await q(`SELECT outcome, count(*)::int n FROM signup_log WHERE at > now() - make_interval(days => $1::int) GROUP BY 1 ORDER BY 2 DESC`, d)).rows;
   const form_messages = (await q(`SELECT regexp_replace(detail, '[^\\s]+@[^\\s]+', '[email]', 'g') message, count(*)::int n FROM signup_log
       WHERE outcome='form message' AND at > now() - make_interval(days => $1::int) GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, d)).rows;

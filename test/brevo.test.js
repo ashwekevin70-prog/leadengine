@@ -74,3 +74,11 @@ test('every email shows the sender name Kevin Ashwe (The School of the Local Chu
   assert.deepEqual(parseAddress(f), { name: 'Kevin Ashwe (The School of the Local Church)', email: 'hello@kevinashwe.com' });
   assert.equal(fromHeader({ FROM: 'hello@kevinashwe.com', FROM_NAME: 'Kevin' }), '"Kevin" <hello@kevinashwe.com>');
 });
+
+test('confirmVia: fair split only while Amazon sends and Brevo is connected', async () => {
+  const { confirmVia } = await import('../src/mail.js');
+  const on = { EMAIL_PROVIDER: 'ses', AWS_ACCESS_KEY_ID: 'a', AWS_SECRET_ACCESS_KEY: 'b', AWS_REGION: 'us-east-1', BREVO_API_KEY: 'x', FROM: 'K <k@kevinashwe.com>' };
+  assert.equal(confirmVia(10, on), 'brevo'); assert.equal(confirmVia(11, on), 'ses');
+  assert.equal(confirmVia(10, { ...on, CONFIRM_SPLIT: '0' }), 'ses');
+  assert.equal(confirmVia(10, { ...on, BREVO_API_KEY: '' }), 'ses');
+});
