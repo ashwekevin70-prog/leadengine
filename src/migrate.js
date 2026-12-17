@@ -123,4 +123,11 @@ if ((await pool.query(`INSERT INTO app_flags(name) VALUES('target-cpl-400') ON C
 // Follow-ups held up by the missing Amazon configuration set (Dec 17): send them now.
 if ((await pool.query(`INSERT INTO app_flags(name) VALUES('ses-config-set-retry') ON CONFLICT DO NOTHING`)).rowCount)
   await pool.query(`UPDATE email_queue SET status='queued', scheduled_at=now(), attempts=0, error=NULL WHERE status IN ('queued','failed') AND error ILIKE '%Configuration set%does not exist%'`);
+// Kevin's own addresses, removed so he can test the signup and where the email lands (Dec 17).
+{ const f = await pool.query(`INSERT INTO app_flags(name) VALUES('remove-kevin-tests-dec17') ON CONFLICT DO NOTHING`);
+  if (f.rowCount) for (const em of ['ashwekevin70@gmail.com', 'finance272@gmail.com', 'pastorkevinashwe@gmail.com']) {
+    const ids = (await pool.query(`SELECT id FROM subscribers WHERE lower(trim(email))=$1`, [em])).rows.map(r => r.id);
+    if (ids.length) { await pool.query(`DELETE FROM email_queue WHERE subscriber_id=ANY($1)`, [ids]); await pool.query(`DELETE FROM page_taps WHERE subscriber_id=ANY($1)`, [ids]).catch(() => {});
+      await pool.query(`DELETE FROM event_registrations WHERE lower(email)=$1`, [em]).catch(() => {}); await pool.query(`DELETE FROM subscribers WHERE id=ANY($1)`, [ids]); }
+    console.log(`Removed test address ${em}: ${ids.length} record(s).`); } }
 console.log('Database ready'); await pool.end();
