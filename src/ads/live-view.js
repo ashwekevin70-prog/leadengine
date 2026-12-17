@@ -34,8 +34,11 @@ export async function liveData() {
     WHERE coalesce(m.sent_at, m.scheduled_at) >= (${today})::timestamp AT TIME ZONE '${tz}' AND coalesce(m.sent_at, m.scheduled_at) < (${today} + 1)::timestamp AT TIME ZONE '${tz}' GROUP BY 1 ORDER BY 2 DESC`)).rows;
   const late = (await q(`SELECT count(*)::int n FROM email_queue m JOIN subscribers s ON s.id=m.subscriber_id AND s.source <> 'import'
     WHERE m.status IN ('queued','sending') AND m.scheduled_at < now() - interval '30 minutes'`)).rows[0].n;
+  const retrying = (await q(`SELECT coalesce(m.kind,'other') kind, count(*)::int n, min(left(m.error, 120)) error FROM email_queue m JOIN subscribers s ON s.id=m.subscriber_id AND s.source <> 'import'
+    WHERE m.status IN ('queued','failed') AND m.error IS NOT NULL AND m.error <> '' AND m.scheduled_at > now() - interval '2 days' GROUP BY 1`)).rows
+    .map(r => ({ ...r, error: String(r.error).replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]') }));
   const sync = (await q(`SELECT value FROM ad_settings WHERE key='last_sync'`).catch(() => ({ rows: [] }))).rows[0]?.value || '';
-  return { at: new Date(), leads, ads, recent, mail, late, sync: sync.split(' |')[0], sender: process.env.EMAIL_PROVIDER || 'default' };
+  return { at: new Date(), leads, ads, recent, mail, late, retrying, sync: sync.split(' |')[0], sender: process.env.EMAIL_PROVIDER || 'default' };
 }
 
 export function liveInner(d) {
@@ -45,12 +48,12 @@ export function liveInner(d) {
   const syncAt = d.sync && !isNaN(new Date(d.sync)) ? clock(new Date(d.sync)) : 'not yet';
   return `<p class=top>Updated ${e(clock(d.at))}, Lagos time. This page refreshes itself every 30 seconds.</p>
 <div class=tiles>${tile(T.everyone, 'Signups today')}${tile(T.everyone_c, 'Confirmed today')}${tile(T.rate == null ? '-' : T.rate + '%', 'Confirm rate')}${tile(naira(T.spend), 'Spent today')}${tile(naira(T.per_confirmed), 'Per confirmed')}${tile(T.pastors_c + ' / ' + T.workers_c, 'Pastors / Workers')}</div>
-${leadsHtml(d.leads)}
-<h2>Each ad today</h2>${d.ads.length ? `<table><tr><th>Ad</th><th>Spent</th><th>Signups</th><th>Confirmed</th><th>Per confirmed</th></tr>${d.ads.map(a => `<tr><td>${e(String(a.angle).replace(/ \(your own ad\)$/, ''))}</td><td>${naira(a.spend)}</td><td>${a.signups}</td><td>${a.confirmed}</td><td>${a.confirmed ? naira(a.spend / a.confirmed) : '-'}</td></tr>`).join('')}</table>` : '<p>No ads running.</p>'}
-<p class=note>Meta spend last updated at ${e(syncAt)}. Meta sends its numbers every few minutes, so spend can be a little behind.</p>
 <h2>Latest signups</h2><table>${d.recent.map(r => `<tr><td class=t>${e(when(new Date(r.at), d.at))}</td><td><b>${e(firstName(r.full_name) || String(r.full_name || '').split(' ')[0])}</b><br><small>${e([role(r.role), r.country, r.in_app ? 'from Facebook' : ''].filter(Boolean).join(', '))}</small></td><td>${state(r)}</td></tr>`).join('')}</table>
 <h2>Emails to new leads today</h2><table>${d.mail.map(m => `<tr><td>${e(KINDS[m.kind] || m.kind)}</td><td>${m.sent} sent${m.still_to_go ? `, ${m.still_to_go} still to go today` : ''}${m.failed ? `, <span class=bad>${m.failed} failed</span>` : ''}</td></tr>`).join('') || '<tr><td>None yet today</td></tr>'}
-<tr><td>Overdue</td><td>${d.late ? `<span class=bad>${d.late} waiting over 30 minutes</span>` : 'Nothing overdue'}</td></tr><tr><td>Sending with</td><td>${e(d.sender === 'ses' ? 'Amazon SES' : d.sender)}</td></tr></table>`;
+${(d.retrying || []).map(r => `<tr><td><span class=bad>${e(KINDS[r.kind] || r.kind)}: problem</span></td><td><span class=bad>${r.n} not sent yet, retrying. ${e(r.error)}</span></td></tr>`).join('')}<tr><td>Overdue</td><td>${d.late ? `<span class=bad>${d.late} waiting over 30 minutes</span>` : 'Nothing overdue'}</td></tr><tr><td>Sending with</td><td>${e(d.sender === 'ses' ? 'Amazon SES' : d.sender)}</td></tr></table>
+${leadsHtml(d.leads)}
+<h2>Each ad today</h2>${d.ads.length ? `<table><tr><th>Ad</th><th>Spent</th><th>Signups</th><th>Confirmed</th><th>Per confirmed</th></tr>${d.ads.map(a => `<tr><td>${e(String(a.angle).replace(/ \(your own ad\)$/, ''))}</td><td>${naira(a.spend)}</td><td>${a.signups}</td><td>${a.confirmed}</td><td>${a.confirmed ? naira(a.spend / a.confirmed) : '-'}</td></tr>`).join('')}</table>` : '<p>No ads running.</p>'}
+<p class=note>Meta spend last updated at ${e(syncAt)}. Meta sends its numbers every few minutes, so spend can be a little behind.</p>`;
 }
 
 export function livePage(inner) {
