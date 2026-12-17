@@ -1,0 +1,71 @@
+// A live page for Kevin: today's numbers, the Leads table, each ad today, the latest signups and email sending.
+// Opened at /live/<report key>. It refreshes itself every 30 seconds. First names only, never an email address.
+import { q } from '../db.js';
+import { keyOk, leadsHtml } from './report-view.js';
+import { leadsTable } from '../lead-insights.js';
+import { firstName } from '../util.js';
+
+const TZ = () => process.env.TIMEZONE || 'Africa/Lagos';
+const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const naira = v => (v == null ? '-' : '₦' + Math.round(+v).toLocaleString('en-US'));
+const ago = m => (m < 1 ? 'under a minute' : m < 60 ? `${Math.round(m)} min` : m < 1440 ? `${Math.round(m / 6) / 10} h` : `${Math.round(m / 144) / 10} days`);
+const day = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ() }).format(d);
+const when = (d, now) => (day(d) === day(now) ? '' : new Intl.DateTimeFormat('en-GB', { timeZone: TZ(), weekday: 'short' }).format(d) + ' ') + clock(d);
+const KINDS = { confirm: 'Confirmation emails', reminder: 'Reminders', welcome: 'Book emails (welcome)', drip: 'Follow-up lessons', already: 'Book sent again', notice: 'Notices', rescue: 'Rescue emails' };
+const clock = d => new Intl.DateTimeFormat('en-GB', { timeZone: TZ(), hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+
+export async function liveData() {
+  const tz = TZ().replace(/'/g, ''), today = `(now() AT TIME ZONE '${tz}')::date`, sday = `(s.created_at AT TIME ZONE '${tz}')::date`;
+  const leads = await leadsTable();
+  const ads = (await q(`SELECT c.angle, c.status, c.ext_id,
+      (SELECT round(coalesce(sum(m.spend),0))::int FROM ad_metrics m WHERE m.platform='meta' AND m.dim='ad' AND m.ad_ext=c.ext_id AND m.day=${today}) spend,
+      (SELECT count(*)::int FROM subscribers s WHERE s.utm_content=c.ext_id AND ${sday}=${today}) signups,
+      (SELECT count(s.confirmed_at)::int FROM subscribers s WHERE s.utm_content=c.ext_id AND ${sday}=${today}) confirmed
+    FROM ad_creatives c JOIN ad_campaigns k ON k.id=c.campaign_id WHERE c.ext_id IS NOT NULL AND k.status='live' ORDER BY c.id`).catch(() => ({ rows: [] }))).rows;
+  const recent = (await q(`SELECT coalesce(s.adopted_at, s.created_at) at, s.name full_name, s.role, s.country, s.status, s.confirmed_at, s.adopted_at IS NOT NULL uploaded,
+      s.user_agent ~* 'FBAN|FBAV|FB_IAB|Instagram' in_app, extract(epoch FROM (now() - coalesce(s.adopted_at, s.created_at)))/60 age_min,
+      greatest(0, extract(epoch FROM (s.confirmed_at - s.created_at))/60) took_min
+    FROM subscribers s WHERE (s.source IN ('landing','leadform') OR s.adopted_at IS NOT NULL) AND s.suppressed_reason IS DISTINCT FROM 'replaced by corrected address'
+    ORDER BY coalesce(s.adopted_at, s.created_at) DESC LIMIT 15`)).rows;
+  const mail = (await q(`SELECT coalesce(kind,'other') kind, count(*) FILTER (WHERE status='sent')::int sent, count(*) FILTER (WHERE status='failed')::int failed
+    FROM email_queue WHERE coalesce(sent_at, scheduled_at) >= (${today})::timestamp AT TIME ZONE '${tz}' GROUP BY 1 ORDER BY 2 DESC`)).rows;
+  const late = (await q(`SELECT count(*)::int n FROM email_queue WHERE status IN ('queued','sending') AND scheduled_at < now() - interval '30 minutes'`)).rows[0].n;
+  const sync = (await q(`SELECT value FROM ad_settings WHERE key='last_sync'`).catch(() => ({ rows: [] }))).rows[0]?.value || '';
+  return { at: new Date(), leads, ads, recent, mail, late, sync: sync.split(' |')[0], sender: process.env.EMAIL_PROVIDER || 'default' };
+}
+
+export function liveInner(d) {
+  const T = d.leads.today, tile = (n, l) => `<div class=tile><b>${e(n)}</b><span>${e(l)}</span></div>`;
+  const role = r => ({ 'Senior/Resident Pastor': 'Senior Pastor', 'Assistant Pastor/Leader': 'Assistant Pastor', 'Bishop or Overseer': 'Bishop', 'Church Worker': 'Church Worker' })[r] || r || '';
+  const state = r => r.uploaded ? '<span class=ok>From your list, book sent</span>' : r.confirmed_at ? `<span class=ok>Confirmed in ${e(ago(r.took_min))}</span>` : `<span class=wait>Waiting ${e(ago(r.age_min))}</span>`;
+  const syncAt = d.sync && !isNaN(new Date(d.sync)) ? clock(new Date(d.sync)) : 'not yet';
+  return `<p class=top>Updated ${e(clock(d.at))}, Lagos time. This page refreshes itself every 30 seconds.</p>
+<div class=tiles>${tile(T.everyone, 'Signups today')}${tile(T.everyone_c, 'Confirmed today')}${tile(T.rate == null ? '-' : T.rate + '%', 'Confirm rate')}${tile(naira(T.spend), 'Spent today')}${tile(naira(T.per_confirmed), 'Per confirmed')}${tile(T.pastors_c + ' / ' + T.workers_c, 'Pastors / Workers')}</div>
+${leadsHtml(d.leads)}
+<h2>Each ad today</h2>${d.ads.length ? `<table><tr><th>Ad</th><th>Spent</th><th>Signups</th><th>Confirmed</th><th>Per confirmed</th></tr>${d.ads.map(a => `<tr><td>${e(String(a.angle).replace(/ \(your own ad\)$/, ''))}</td><td>${naira(a.spend)}</td><td>${a.signups}</td><td>${a.confirmed}</td><td>${a.confirmed ? naira(a.spend / a.confirmed) : '-'}</td></tr>`).join('')}</table>` : '<p>No ads running.</p>'}
+<p class=note>Meta spend last updated at ${e(syncAt)}. Meta sends its numbers every few minutes, so spend can be a little behind.</p>
+<h2>Latest signups</h2><table>${d.recent.map(r => `<tr><td class=t>${e(when(new Date(r.at), d.at))}</td><td><b>${e(firstName(r.full_name) || String(r.full_name || '').split(' ')[0])}</b><br><small>${e([role(r.role), r.country, r.in_app ? 'from Facebook' : ''].filter(Boolean).join(', '))}</small></td><td>${state(r)}</td></tr>`).join('')}</table>
+<h2>Emails today</h2><table>${d.mail.map(m => `<tr><td>${e(KINDS[m.kind] || m.kind)}</td><td>${m.sent} sent${m.failed ? `, <span class=bad>${m.failed} failed</span>` : ''}</td></tr>`).join('') || '<tr><td>None yet today</td></tr>'}
+<tr><td>Overdue</td><td>${d.late ? `<span class=bad>${d.late} waiting over 30 minutes</span>` : 'Nothing overdue'}</td></tr><tr><td>Sending with</td><td>${e(d.sender === 'ses' ? 'Amazon SES' : d.sender)}</td></tr></table>`;
+}
+
+export function livePage(inner) {
+  return `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>Live</title>
+<style>body{font:15px/1.45 Arial,sans-serif;margin:14px;color:#1b2430;max-width:760px}h1{font-size:21px;margin:0 0 4px}h2{font-size:17px;margin:24px 0 6px}
+table{border-collapse:collapse;width:100%;margin:6px 0}td,th{border-bottom:1px solid #e1e6ec;padding:7px 4px;text-align:left;vertical-align:top}th{font-size:13px;color:#556}
+.top{color:#556;font-size:13px;margin:0 0 12px}.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.tile{border:1px solid #d5dde7;border-radius:10px;padding:10px}
+.tile b{display:block;font-size:24px;line-height:1.2}.tile span{font-size:13px;color:#556}.ok{color:#17733f}.wait{color:#8a5a00}.bad{color:#b3261e;font-weight:700}.note{font-size:13px;color:#667}td.t{white-space:nowrap;color:#556}small{color:#667}</style>
+<h1>Live</h1><main id=live>${inner}</main>
+<script>(function(){var busy=0;function go(){if(busy||document.hidden)return;busy=1;fetch(location.pathname+'?part=1',{cache:'no-store'}).then(function(r){return r.ok?r.text():null}).then(function(h){if(h)document.getElementById('live').innerHTML=h}).catch(function(){}).then(function(){busy=0})}
+setInterval(go,30000);document.addEventListener('visibilitychange',go)})();</script>`;
+}
+
+export function mount(app) {
+  app.get('/live/:key', async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
+    const off = (await q(`SELECT value FROM ad_settings WHERE key='report_view'`)).rows[0]?.value === '0';
+    if (off || !keyOk(req.params.key)) return res.status(404).send('Not found');
+    const inner = liveInner(await liveData());
+    req.query.part ? res.type('html').send(inner) : res.type('html').send(livePage(inner));
+  });
+}

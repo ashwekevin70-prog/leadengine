@@ -94,7 +94,7 @@ async function emailHealth() {
   return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, uploaded_leads_now_new: adopted, new_lead_followups: followups, amazon_ses: await sesStatus(), ...last };
 }
 const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-function leadsHtml(T) {
+export function leadsHtml(T) {
   if (!T || T.error) return `<h2>Leads</h2><p>Could not be worked out${T ? ': ' + e(T.error) : ''}</p>`;
   const K = ['today', 'yesterday', 'd7', 'd30'], naira = v => (v == null ? '-' : '₦' + Number(v).toLocaleString('en-US'));
   const tr = (label, f, bold) => `<tr${bold ? ' style="font-weight:700"' : ''}><td>${e(label)}</td>${K.map(k => `<td style="white-space:nowrap">${e(f(T[k]))}</td>`).join('')}</tr>`;
