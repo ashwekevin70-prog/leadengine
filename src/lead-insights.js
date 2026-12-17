@@ -89,3 +89,27 @@ export function insightLines(L, day) {
     `Not yet: ${y.not_yet} (reminders still coming for late signups)`, `Half confirmed within ${mins(y.median_min)}. ${y.within_1h} within an hour.`,
     `Downloaded the book: ${y.downloaded_book}`, ...(y.cost_per_confirmed ? [`Cost per confirmed: ₦${y.cost_per_confirmed.toLocaleString('en-US')}`] : [])];
 }
+
+// The leads table at the top of the report: Today, Yesterday, last 7 and 30 days (Lagos days), by where people came from.
+// "Confirmed" counts people who signed up in that period and have confirmed. Uploaded leads count only once they asked themselves.
+export async function leadsTable() {
+  const tz = TZ(), day = `(coalesce(s.adopted_at, s.created_at) AT TIME ZONE '${tz.replace(/'/g, '')}')::date`, today = `(now() AT TIME ZONE '${tz.replace(/'/g, '')}')::date`;
+  const src = `CASE WHEN s.adopted_at IS NOT NULL THEN 'uploaded' WHEN s.source='leadform' THEN 'forms' ELSE 'landing' END`;
+  const P = { today: `${day} = ${today}`, yesterday: `${day} = ${today} - 1`, d7: `${day} > ${today} - 7`, d30: `${day} > ${today} - 30` };
+  const cols = Object.entries(P).map(([k, w]) => `count(*) FILTER (WHERE ${w})::int ${k}, count(s.confirmed_at) FILTER (WHERE ${w})::int ${k}_c,
+    count(s.confirmed_at) FILTER (WHERE ${w} AND coalesce(s.audience,'pastor')='pastor')::int ${k}_p, count(s.confirmed_at) FILTER (WHERE ${w} AND s.audience='worker')::int ${k}_w`).join(',');
+  const rows = (await q(`SELECT ${src} k, ${cols} FROM subscribers s WHERE (s.source IN ('landing','leadform') OR s.adopted_at IS NOT NULL)
+    AND coalesce(s.adopted_at, s.created_at) > now() - interval '31 days' AND s.suppressed_reason IS DISTINCT FROM 'replaced by corrected address' GROUP BY 1`)).rows;
+  const sp = (await q(`SELECT ${Object.entries({ today: `day = ${today}`, yesterday: `day = ${today} - 1`, d7: `day > ${today} - 7`, d30: `day > ${today} - 30` }).map(([k, w]) => `round(coalesce(sum(spend) FILTER (WHERE ${w}),0))::int ${k}`).join(',')}
+    FROM ad_metrics WHERE platform='meta' AND dim='ad' AND day > ${today} - 31`).catch(() => ({ rows: [{}] }))).rows[0] || {};
+  const out = {};
+  for (const k of Object.keys(P)) {
+    const by = x => rows.find(r => r.k === x) || {}, sum = f => rows.reduce((a, r) => a + (r[f] || 0), 0);
+    const all = sum(k), conf = sum(k + '_c');
+    out[k] = { landing: by('landing')[k] || 0, forms: by('forms')[k] || 0, uploaded: by('uploaded')[k] || 0, everyone: all,
+      landing_c: by('landing')[k + '_c'] || 0, forms_c: by('forms')[k + '_c'] || 0, uploaded_c: by('uploaded')[k + '_c'] || 0, everyone_c: conf,
+      rate: all ? Math.round(100 * conf / all) : null, pastors_c: sum(k + '_p'), workers_c: sum(k + '_w'),
+      spend: sp[k] ?? null, per_confirmed: sp[k] && conf ? Math.round(sp[k] / conf) : null };
+  }
+  return out;
+}

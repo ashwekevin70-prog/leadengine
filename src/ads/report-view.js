@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { q } from '../db.js';
 import { scorecardStats } from '../scorecard.js';
-import { leadInsights, mins, TAP_NAMES } from '../lead-insights.js';
+import { leadInsights, leadsTable, mins, TAP_NAMES } from '../lead-insights.js';
 import { SESv2Client, GetAccountCommand } from '@aws-sdk/client-sesv2';
 
 // Amazon SES readiness, without showing any key: are the keys there, and does Amazon accept them? Checked at most every 10 minutes.
@@ -63,8 +63,9 @@ export async function gather() {
   // Every signup attempt in the last 24 hours and what happened (emails masked), to explain any "I got nothing".
   const attempts = await q(`SELECT outcome, count(*)::int n FROM signup_log WHERE at > now() - interval '24 hours' GROUP BY 1 ORDER BY 2 DESC`).then(r => r.rows).catch(() => []);
   const recent_attempts = await q(`SELECT at, outcome, email_mask, detail FROM signup_log ORDER BY id DESC LIMIT 25`).then(r => r.rows).catch(() => []);
+  const leads = await leadsTable().catch(err => ({ error: String(err.message).slice(0, 160) }));
   const lead_behaviour = await leadInsights(7).catch(err => ({ error: String(err.message).slice(0, 160) }));
-  return { at: new Date().toISOString(), lead_behaviour, signup_attempts_24h: attempts, recent_attempts, settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup };
+  return { at: new Date().toISOString(), leads, lead_behaviour, signup_attempts_24h: attempts, recent_attempts, settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup };
 }
 // Email delivery, counts only. Error texts have email addresses removed.
 const noMail = t => String(t || '').replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]').slice(0, 160);
@@ -93,6 +94,18 @@ async function emailHealth() {
   return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, uploaded_leads_now_new: adopted, new_lead_followups: followups, amazon_ses: await sesStatus(), ...last };
 }
 const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function leadsHtml(T) {
+  if (!T || T.error) return `<h2>Leads</h2><p>Could not be worked out${T ? ': ' + e(T.error) : ''}</p>`;
+  const K = ['today', 'yesterday', 'd7', 'd30'], naira = v => (v == null ? '-' : '₦' + Number(v).toLocaleString('en-US'));
+  const tr = (label, f, bold) => `<tr${bold ? ' style="font-weight:700"' : ''}><td>${e(label)}</td>${K.map(k => `<td style="white-space:nowrap">${e(f(T[k]))}</td>`).join('')}</tr>`;
+  const sub = t => `<tr><td colspan=5 style="background:#f3f6fa;font-weight:700">${e(t)}</td></tr>`;
+  return `<h2>Leads</h2><div style="overflow-x:auto"><table style="font-size:14px"><tr><th></th><th>Today</th><th>Yester&shy;day</th><th>7 days</th><th>30 days</th></tr>
+${sub('Signups')}${tr('Landing page', x => x.landing)}${tr('FB forms', x => x.forms)}${tr('Uploaded list*', x => x.uploaded)}${tr('Everyone', x => x.everyone, 1)}
+${sub('Confirmed')}${tr('Landing page', x => x.landing_c)}${tr('FB forms', x => x.forms_c)}${tr('Uploaded list*', x => x.uploaded_c)}${tr('Everyone', x => x.everyone_c, 1)}
+${tr('Confirm rate', x => (x.rate == null ? '-' : x.rate + '%'))}${tr('Pastors', x => x.pastors_c)}${tr('Church Workers', x => x.workers_c)}
+${sub('Ads')}${tr('Spend', x => naira(x.spend))}${tr('Per confirmed', x => naira(x.per_confirmed), 1)}</table></div>
+<p><small>*People from your uploaded list who asked for the book themselves. Days are Lagos time. Today is so far. Confirmed means people who signed up in that period and have confirmed, so today's and yesterday's numbers still grow as people confirm.</small></p>`;
+}
 function behaviour(L) {
   if (!L) return ''; if (L.error) return `<h2>Lead behaviour</h2><p>Could not be worked out: ${e(L.error)}</p>`;
   const row = (k, v) => `<tr><td>${e(k)}</td><td>${e(v)}</td></tr>`, pc = (a, b) => (b ? Math.round(100 * a / b) + '%' : '-');
@@ -119,7 +132,7 @@ export function html(d) {
 <style>body{font:15px/1.45 Arial,sans-serif;margin:16px;color:#222;max-width:760px}h1{font-size:20px}h2{font-size:17px;margin-top:26px}table{border-collapse:collapse;width:100%;margin:6px 0}td,th{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left;vertical-align:top}.ad{border:1px solid #ddd;border-radius:8px;padding:10px;margin:8px 0}small{color:#666}</style>
 <h1>Ads report (view only)</h1><p><small>${e(d.at)}. Nothing can be changed from this page.</small></p>
 <h2>Settings</h2><table>${Object.entries(d.settings).map(([k, v]) => row(k, v)).join('')}</table>
-<h2>Signups (not counting uploaded leads)</h2><table>${row('Last 24 hours', d.signups.last_day)}${row('Last 7 days', d.signups.week)}${row('Confirmed, last 7 days', d.signups.confirmed_week)}</table>
+${leadsHtml(d.leads)}
 ${d.campaigns.map(c => `<h2>${e(c.name)}</h2><table>${row('Status', c.status + (c.on_meta ? ' (on Meta)' : ' (not on Meta yet)'))}${row('Goal', `${c.goal}, ${c.destination === 'form' ? 'instant form' : 'signup page'}`)}${row('Daily budget', '₦' + c.daily_budget)}
 ${c.adsets.map(a => row('Ad set ' + a.name, `${(a.countries || []).join(', ')}, age ${a.age_min} to ${a.age_max}, ₦${a.daily_budget} a day`)).join('')}${c.last_14_days ? row('Last 14 days', `₦${Math.round(c.last_14_days.spend)} spent, ${c.last_14_days.imp} views, ${c.last_14_days.clicks} clicks`) : ''}</table>
 ${c.ads.map(x => `<div class=ad><b>${e(x.angle)}</b> <small>(${e(x.status)})</small><br>${e(x.headline)}<br><small>Picture: ${e(x.picture)}${x.tall_picture ? ', tall: ' + e(x.tall_picture) : ''}. Text: ${x.text_length} letters.</small>${x.checks.map(f => `<br><small>${e(f)}</small>`).join('')}</div>`).join('')}`).join('')}
