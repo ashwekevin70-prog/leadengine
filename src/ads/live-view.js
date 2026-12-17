@@ -1,9 +1,9 @@
 // A live page for Kevin: today's numbers, the Leads table, each ad today, the latest signups and email sending.
-// Opened at /live/<report key>. It refreshes itself every 30 seconds. First names only, never an email address.
+// Opened at /live/<report key>. It refreshes itself every 30 seconds. Names are shown in full, never an email address.
 import { q } from '../db.js';
 import { keyOk, leadsHtml } from './report-view.js';
 import { leadsTable } from '../lead-insights.js';
-import { firstName } from '../util.js';
+import { tidyName } from '../util.js';
 
 const TZ = () => process.env.TIMEZONE || 'Africa/Lagos';
 const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -48,7 +48,7 @@ export function liveInner(d) {
   const syncAt = d.sync && !isNaN(new Date(d.sync)) ? clock(new Date(d.sync)) : 'not yet';
   return `<p class=top>Updated ${e(clock(d.at))}, Lagos time. This page refreshes itself every 30 seconds.</p>
 <div class=tiles>${tile(T.everyone, 'Signups today')}${tile(T.everyone_c, 'Confirmed today')}${tile(T.rate == null ? '-' : T.rate + '%', 'Confirm rate')}${tile(naira(T.spend), 'Spent today')}${tile(naira(T.per_confirmed), 'Per confirmed')}${tile(T.pastors_c + ' / ' + T.workers_c, 'Pastors / Workers')}</div>
-<h2>Latest signups</h2><table>${d.recent.map(r => `<tr><td class=t>${e(when(new Date(r.at), d.at))}</td><td><b>${e(firstName(r.full_name) || String(r.full_name || '').split(' ')[0])}</b><br><small>${e([role(r.role), r.country, r.in_app ? 'from Facebook' : ''].filter(Boolean).join(', '))}</small></td><td>${state(r)}</td></tr>`).join('')}</table>
+<h2>Latest signups</h2><table>${d.recent.map(r => `<tr><td class=t>${e(when(new Date(r.at), d.at))}</td><td><b>${e(tidyName(r.full_name || ''))}</b><br><small>${e([role(r.role), r.country, r.in_app ? 'from Facebook' : ''].filter(Boolean).join(', '))}</small></td><td>${state(r)}</td></tr>`).join('')}</table>
 <h2>Emails to new leads today</h2><table>${d.mail.map(m => `<tr><td>${e(KINDS[m.kind] || m.kind)}</td><td>${m.sent} sent${m.still_to_go ? `, ${m.still_to_go} still to go today` : ''}${m.failed ? `, <span class=bad>${m.failed} failed</span>` : ''}</td></tr>`).join('') || '<tr><td>None yet today</td></tr>'}
 ${(d.retrying || []).map(r => `<tr><td><span class=bad>${e(KINDS[r.kind] || r.kind)}: problem</span></td><td><span class=bad>${r.n} not sent yet, retrying. ${e(r.error)}</span></td></tr>`).join('')}<tr><td>Overdue</td><td>${d.late ? `<span class=bad>${d.late} waiting over 30 minutes</span>` : 'Nothing overdue'}</td></tr><tr><td>Sending with</td><td>${e(d.sender === 'ses' ? 'Amazon SES' : d.sender)}</td></tr></table>
 ${leadsHtml(d.leads)}
