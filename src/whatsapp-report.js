@@ -55,7 +55,8 @@ export async function sendWhatsApp(text) {
 
 export const subjectFor = r => `Leads ${label(r.day)}: ${r.leads}${r.spendError ? '' : `, spent ${fmt(r.spend, r.currency)}`}`;
 export const htmlFor = text => '<div style="font:16px/1.6 Arial,sans-serif;color:#1b2430">' + text.split('\n').map(l => l ? esc(l).replace(/\*([^*]+)\*/g, '<b>$1</b>') : '').join('<br>') + '</div>';
-export async function sendEmail(r, to) { const t = reportText(r); await emailAdmin(subjectFor(r), htmlFor(t), t.replace(/\*/g, ''), to || undefined); }
+export async function sendEmail(r, to) { let t = reportText(r);
+  try { const { leadInsights, insightLines } = await import('./lead-insights.js'); t += insightLines(await leadInsights(3), r.day).join('\n'); } catch (e) { console.error('insights', e.message); } await emailAdmin(subjectFor(r), htmlFor(t), t.replace(/\*/g, ''), to || undefined); }
 
 /** Called every minute by the ads worker. Sends once, between 12:00 and 12:59 midnight, for the day that just ended.
  *  Each way (email, WhatsApp) is tracked on its own and tried again every 10 minutes if it fails. */

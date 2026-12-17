@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import { q } from '../db.js';
 import { scorecardStats } from '../scorecard.js';
+import { leadInsights, mins } from '../lead-insights.js';
 import { SESv2Client, GetAccountCommand } from '@aws-sdk/client-sesv2';
 
 // Amazon SES readiness, without showing any key: are the keys there, and does Amazon accept them? Checked at most every 10 minutes.
@@ -62,7 +63,8 @@ export async function gather() {
   // Every signup attempt in the last 24 hours and what happened (emails masked), to explain any "I got nothing".
   const attempts = await q(`SELECT outcome, count(*)::int n FROM signup_log WHERE at > now() - interval '24 hours' GROUP BY 1 ORDER BY 2 DESC`).then(r => r.rows).catch(() => []);
   const recent_attempts = await q(`SELECT at, outcome, email_mask, detail FROM signup_log ORDER BY id DESC LIMIT 25`).then(r => r.rows).catch(() => []);
-  return { at: new Date().toISOString(), signup_attempts_24h: attempts, recent_attempts, settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup };
+  const lead_behaviour = await leadInsights(7).catch(err => ({ error: String(err.message).slice(0, 160) }));
+  return { at: new Date().toISOString(), lead_behaviour, signup_attempts_24h: attempts, recent_attempts, settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup };
 }
 // Email delivery, counts only. Error texts have email addresses removed.
 const noMail = t => String(t || '').replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]').slice(0, 160);
@@ -91,6 +93,24 @@ async function emailHealth() {
   return { provider: process.env.EMAIL_PROVIDER || 'default', confirm, queue_7_days: queue, errors_7_days: errors, signups_7_days: people, stopped_30_days: stopped, uploaded_leads_now_new: adopted, new_lead_followups: followups, amazon_ses: await sesStatus(), ...last };
 }
 const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function behaviour(L) {
+  if (!L) return ''; if (L.error) return `<h2>Lead behaviour</h2><p>Could not be worked out: ${e(L.error)}</p>`;
+  const row = (k, v) => `<tr><td>${e(k)}</td><td>${e(v)}</td></tr>`, pc = (a, b) => (b ? Math.round(100 * a / b) + '%' : '-');
+  const grp = (t, rows) => `<h3>${e(t)}</h3><table><tr><th></th><th>Signups</th><th>Confirm rate*</th><th>Half confirmed within</th></tr>${rows.map(r => `<tr><td>${e(r.k)}</td><td>${r.signups}</td><td>${r.confirm_rate == null ? '-' : r.confirm_rate + '%'}</td><td>${mins(r.median_min)}</td></tr>`).join('')}</table>`;
+  const t = L.timing, R = L.reminders;
+  return `<div id=lb><h2>Lead behaviour (last ${L.days} days, new leads from the signup page)</h2>
+<div style="overflow-x:auto"><table style="font-size:13px;white-space:nowrap"><tr><th>Day</th><th>Signups</th><th>Confirmed</th><th>Before reminder</th><th>After 3h</th><th>After 20h</th><th>Not yet</th><th>Half within</th><th>Spend</th><th>Per confirmed</th></tr>
+${L.daily.map(r => `<tr><td>${e(r.on_day)}</td><td>${r.signups}</td><td>${r.confirmed} (${r.confirm_rate}%)</td><td>${r.before_reminder}</td><td>${r.after_3h_reminder}</td><td>${r.after_20h_reminder}</td><td>${r.not_yet}</td><td>${mins(r.median_min)}</td><td>${r.spend == null ? '-' : '₦' + r.spend}</td><td>${r.cost_per_confirmed == null ? '-' : '₦' + r.cost_per_confirmed}</td></tr>`).join('')}</table></div>
+<h3>Reminders</h3><table>${row('3-hour reminder', `sent to ${R.got_3h}, ${R.confirmed_after_3h} confirmed after it (${R.rate_3h ?? '-'}%)`)}${row('20-hour reminder', `sent to ${R.got_20h}, ${R.confirmed_after_20h} confirmed after it (${R.rate_20h ?? '-'}%)`)}</table>
+<h3>How long confirming takes</h3><table>${row('Half confirmed within', mins(t.median_min))}${row('A quarter within', mins(t.quarter_within_min))}${row('Three quarters within', mins(t.three_quarters_within_min))}
+${row('Under 5 minutes', t.under_5_min)}${row('5 to 30 minutes', t.min_5_to_30)}${row('30 minutes to 3 hours', t.min_30_to_3h)}${row('3 to 20 hours', t.h3_to_20h)}${row('Over 20 hours', t.over_20h)}</table>
+<h3>The book</h3><table>${row('Confirmed', L.book.confirmed)}${row('Downloaded the book', `${L.book.downloaded} (${pc(L.book.downloaded, L.book.confirmed)})`)}${row('Half downloaded within', mins(L.book.median_min_after_confirm) + ' of confirming')}
+${row('People who clicked a link in a later email', `${L.follow_up_clicks.people} (${L.follow_up_clicks.clicks} clicks)`)}${row('Bounced / marked spam / unsubscribed', `${L.lost.bounced} / ${L.lost.marked_spam} / ${L.lost.unsubscribed}`)}</table>
+${grp('By inbox', L.by_inbox)}${grp('By where they saw the page', L.by_app)}${grp('By phone', L.by_phone)}${grp('By time of signup (Lagos)', L.by_signup_time)}${grp('By role', L.by_role)}${grp('By sender', L.by_sender)}
+<p><small>*Confirm rate counts only signups at least 24 hours old, so every group has had both reminders.</small></p>
+<h3>On the form</h3><table>${L.form.map(x => row(x.outcome, x.n)).join('')}</table>${L.form_messages.length ? `<table>${L.form_messages.map(x => row(x.message, x.n)).join('')}</table>` : ''}
+<p><small>${e(L.not_measurable)}</small></p></div>`;
+}
 export function html(d) {
   const row = (k, v) => `<tr><td>${e(k)}</td><td>${e(v)}</td></tr>`;
   return `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>Ads report (view only)</title>
@@ -105,6 +125,7 @@ ${c.ads.map(x => `<div class=ad><b>${e(x.angle)}</b> <small>(${e(x.status)})</sm
 ${d.email.new_lead_followups ? `<h2>Follow-up emails to new leads</h2><table>${row('Sent today', d.email.new_lead_followups.sent_today.map(r => `${r.kind} ${r.n}`).join(', ') || 'none yet')}${row('Overdue', d.email.new_lead_followups.overdue.map(r => `${r.kind} ${r.n}`).join(', ') || 'none')}${d.email.new_lead_followups.coming.map(r => row(`${r.on_day} from ${r.first_at}`, `${r.kind} ${r.n}`)).join('')}</table>` : ''}
 ${d.email.errors_7_days.length ? `<table>${d.email.errors_7_days.map(r => row(`${r.kind} (${r.n})`, r.error)).join('')}</table>` : '<p><small>No errors.</small></p>'}
 ${d.scorecards ? `<h2>Church Structure Scorecard</h2><table>${row('Pastors who took it', `${d.scorecards.pastors} (${d.scorecards.pastors_week} in the last 7 days)`)}${row('Leaders who answered for their Pastor', `${d.scorecards.leaders} (${d.scorecards.leaders_week} in the last 7 days)`)}${row('Public page, not named', `${d.scorecards.public} (${d.scorecards.public_week} in the last 7 days)`)}${row('Average Pastor score', d.scorecards.avg_score == null ? 'none yet' : d.scorecards.avg_score + ' / 46')}${d.scorecards.weakest_roots.map(x => row('Weakest root: ' + x.root, x.n)).join('')}</table>${d.scorecards.list.length ? `<table>${d.scorecards.list.map(x => row(new Date(x.taken).toISOString().slice(0, 10) + ' ' + (x.name || ''), `${x.score} / 46, ${x.band}. Weakest: ${x.weakest_root || 'none'}. Leaders answered: ${x.leaders_answered}`)).join('')}</table>` : ''}` : ''}
+${behaviour(d.lead_behaviour)}
 <h2>Signup attempts (last 24 hours)</h2><table>${(d.signup_attempts_24h || []).map(x => row(x.outcome, x.n)).join('') || row('None yet', '')}</table>
 <table>${(d.recent_attempts || []).map(x => row(new Date(x.at).toISOString().slice(0, 16).replace('T', ' ') + ' ' + (x.email_mask || ''), x.outcome + (x.detail ? ': ' + x.detail : ''))).join('')}</table>
 <h2>Recent agent actions</h2><table>${d.recent_actions.map(a => row(new Date(a.created_at).toISOString().slice(0, 16).replace('T', ' '), `${a.kind} ${a.target_name || ''}: ${a.status}`)).join('')}</table>`;

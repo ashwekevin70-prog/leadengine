@@ -1,0 +1,84 @@
+// How new leads behave between the form and the book: when they confirm (before or after each reminder), how long it takes,
+// which inboxes and phones confirm best, what goes wrong on the form, and spend per confirmed lead per day.
+// Counts only: no email address leaves this file. Used by the view-only report and the nightly summary email.
+import { q } from './db.js';
+
+const TZ = () => process.env.TIMEZONE || 'Africa/Lagos';
+// When sending moved from Brevo to Amazon SES (Dec 16, about 8:15 PM Lagos).
+export const SES_SWITCH = process.env.SES_SWITCH_AT || '2026-12-16T19:15:00Z';
+const num = v => (v == null ? null : Math.round(+v * 10) / 10);
+
+// New leads from the signup page in the last `days` days (uploaded leads and people who were adopted from them are left out).
+const BASE = `FROM subscribers s WHERE s.source='landing' AND s.adopted_at IS NULL AND s.created_at > now() - make_interval(days => $1::int)`;
+const MIN = `greatest(0, extract(epoch FROM (s.confirmed_at - s.created_at))/60)`;
+const STAGE = `CASE WHEN s.confirmed_at IS NULL THEN 'waiting'
+  WHEN s.reminded_at IS NULL OR s.confirmed_at < s.reminded_at THEN 'before_reminder'
+  WHEN s.reminded2_at IS NULL OR s.confirmed_at < s.reminded2_at THEN 'after_3h_reminder' ELSE 'after_20h_reminder' END`;
+export const INBOX = `CASE WHEN split_part(lower(s.email),'@',2) IN ('gmail.com','googlemail.com') THEN 'Gmail'
+  WHEN split_part(lower(s.email),'@',2) LIKE 'yahoo.%' OR split_part(lower(s.email),'@',2) LIKE 'ymail.%' THEN 'Yahoo'
+  WHEN split_part(lower(s.email),'@',2) ~ '^(outlook|hotmail|live|msn)\\.' THEN 'Outlook or Hotmail'
+  WHEN split_part(lower(s.email),'@',2) IN ('icloud.com','me.com','mac.com') THEN 'iCloud' ELSE 'Other (Church, work, school)' END`;
+export const APP = `CASE WHEN s.user_agent ~* 'Instagram' THEN 'Inside Instagram' WHEN s.user_agent ~* 'FBAN|FBAV|FB_IAB|FB4A|FBIOS' THEN 'Inside Facebook'
+  WHEN s.user_agent IS NULL OR s.user_agent = '' THEN 'Unknown' ELSE 'Normal browser' END`;
+export const PHONE = `CASE WHEN s.user_agent ~* 'iPhone|iPad' THEN 'iPhone' WHEN s.user_agent ~* 'Android' THEN 'Android'
+  WHEN s.user_agent IS NULL OR s.user_agent = '' THEN 'Unknown' ELSE 'Computer or other' END`;
+// Signups at least 24 hours old: fair to compare, everyone has had both reminders' chance.
+const GROUP = expr => `SELECT ${expr} k, count(*)::int signups, count(*) FILTER (WHERE s.created_at < now() - interval '24 hours')::int settled,
+  count(*) FILTER (WHERE s.created_at < now() - interval '24 hours' AND s.confirmed_at IS NOT NULL)::int settled_confirmed,
+  count(s.confirmed_at)::int confirmed, percentile_cont(0.5) WITHIN GROUP (ORDER BY ${MIN}) FILTER (WHERE s.confirmed_at IS NOT NULL) median_min ${BASE} GROUP BY 1 ORDER BY 2 DESC`;
+const rate = r => ({ ...r, median_min: num(r.median_min), confirm_rate: r.settled ? Math.round(100 * r.settled_confirmed / r.settled) : null });
+
+export async function leadInsights(days = 7) {
+  const tz = TZ(), d = [days];
+  const daily = (await q(`SELECT to_char(s.created_at AT TIME ZONE $2,'YYYY-MM-DD') on_day, count(*)::int signups, count(s.confirmed_at)::int confirmed,
+      count(*) FILTER (WHERE ${STAGE}='before_reminder')::int before_reminder, count(*) FILTER (WHERE ${STAGE}='after_3h_reminder')::int after_3h_reminder,
+      count(*) FILTER (WHERE ${STAGE}='after_20h_reminder')::int after_20h_reminder, count(*) FILTER (WHERE s.confirmed_at IS NULL)::int not_yet,
+      count(s.reminded_at)::int got_3h_reminder, count(s.reminded2_at)::int got_20h_reminder,
+      count(*) FILTER (WHERE s.confirmed_at IS NOT NULL AND ${MIN} <= 60)::int within_1h, count(s.downloaded_at)::int downloaded_book,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY ${MIN}) FILTER (WHERE s.confirmed_at IS NOT NULL) median_min
+    ${BASE} GROUP BY 1 ORDER BY 1 DESC`, [days, tz])).rows.map(r => ({ ...r, median_min: num(r.median_min), confirm_rate: r.signups ? Math.round(100 * r.confirmed / r.signups) : 0 }));
+  // Reminders: of the people each reminder went to, how many confirmed after it.
+  const reminders = (await q(`SELECT count(s.reminded_at)::int got_3h, count(*) FILTER (WHERE s.confirmed_at >= s.reminded_at)::int confirmed_after_3h,
+      count(s.reminded2_at)::int got_20h, count(*) FILTER (WHERE s.confirmed_at >= s.reminded2_at)::int confirmed_after_20h ${BASE}`, d)).rows[0];
+  reminders.rate_3h = reminders.got_3h ? Math.round(100 * reminders.confirmed_after_3h / reminders.got_3h) : null;
+  reminders.rate_20h = reminders.got_20h ? Math.round(100 * reminders.confirmed_after_20h / reminders.got_20h) : null;
+  const timing = (await q(`SELECT count(*)::int confirmed, percentile_cont(0.5) WITHIN GROUP (ORDER BY ${MIN}) median_min,
+      percentile_cont(0.25) WITHIN GROUP (ORDER BY ${MIN}) quarter_within_min, percentile_cont(0.75) WITHIN GROUP (ORDER BY ${MIN}) three_quarters_within_min,
+      count(*) FILTER (WHERE ${MIN} <= 5)::int under_5_min, count(*) FILTER (WHERE ${MIN} > 5 AND ${MIN} <= 30)::int min_5_to_30,
+      count(*) FILTER (WHERE ${MIN} > 30 AND ${MIN} <= 180)::int min_30_to_3h, count(*) FILTER (WHERE ${MIN} > 180 AND ${MIN} <= 1200)::int h3_to_20h,
+      count(*) FILTER (WHERE ${MIN} > 1200)::int over_20h ${BASE} AND s.confirmed_at IS NOT NULL`, d)).rows[0];
+  for (const k of ['median_min', 'quarter_within_min', 'three_quarters_within_min']) timing[k] = num(timing[k]);
+  const book = (await q(`SELECT count(s.confirmed_at)::int confirmed, count(s.downloaded_at)::int downloaded,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM (s.downloaded_at - s.confirmed_at))/60) FILTER (WHERE s.downloaded_at >= s.confirmed_at) median_min_after_confirm ${BASE}`, d)).rows[0];
+  book.median_min_after_confirm = num(book.median_min_after_confirm);
+  const by_inbox = (await q(GROUP(INBOX), d)).rows.map(rate);
+  const by_app = (await q(GROUP(APP), d)).rows.map(rate);
+  const by_phone = (await q(GROUP(PHONE), d)).rows.map(rate);
+  const by_role = (await q(GROUP(`coalesce(s.role,'not given')`), d)).rows.map(rate);
+  const by_signup_time = (await q(GROUP(`CASE WHEN extract(hour FROM s.created_at AT TIME ZONE '${tz.replace(/'/g, '')}') < 6 THEN '1 Night (midnight to 6 AM)'
+      WHEN extract(hour FROM s.created_at AT TIME ZONE '${tz.replace(/'/g, '')}') < 12 THEN '2 Morning (6 AM to noon)' WHEN extract(hour FROM s.created_at AT TIME ZONE '${tz.replace(/'/g, '')}') < 18 THEN '3 Afternoon (noon to 6 PM)'
+      ELSE '4 Evening (6 PM to midnight)' END`), d)).rows.map(rate).sort((a, b) => a.k.localeCompare(b.k)).map(r => ({ ...r, k: r.k.slice(2) }));
+  const by_sender = (await q(GROUP(`CASE WHEN s.created_at < '${SES_SWITCH.replace(/'/g, '')}'::timestamptz THEN 'Brevo' ELSE 'Amazon SES' END`), d)).rows.map(rate);
+  const form = (await q(`SELECT outcome, count(*)::int n FROM signup_log WHERE at > now() - make_interval(days => $1::int) GROUP BY 1 ORDER BY 2 DESC`, d)).rows;
+  const form_messages = (await q(`SELECT regexp_replace(detail, '[^\\s]+@[^\\s]+', '[email]', 'g') message, count(*)::int n FROM signup_log
+      WHERE outcome='form message' AND at > now() - make_interval(days => $1::int) GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, d)).rows;
+  const lost = (await q(`SELECT count(*) FILTER (WHERE s.suppressed_reason ILIKE '%bounce%')::int bounced, count(*) FILTER (WHERE s.suppressed_reason ILIKE '%complaint%')::int marked_spam,
+      count(s.unsubscribed_at)::int unsubscribed ${BASE}`, d)).rows[0];
+  const clicks = (await q(`SELECT count(DISTINCT c.subscriber_id)::int people, count(*)::int clicks FROM clicks c JOIN subscribers s ON s.id=c.subscriber_id
+      WHERE c.at > now() - make_interval(days => $1::int) AND s.source='landing'`, d)).rows[0];
+  const spend = (await q(`SELECT day::text on_day, round(sum(spend))::int spend FROM ad_metrics WHERE platform='meta' AND dim='ad' AND day > current_date - $1::int GROUP BY 1 ORDER BY 1 DESC`, d).catch(() => ({ rows: [] }))).rows;
+  for (const r of daily) { const sp = spend.find(x => x.on_day === r.on_day); r.spend = sp ? sp.spend : null; r.cost_per_confirmed = sp && r.confirmed ? Math.round(sp.spend / r.confirmed) : null; }
+  return { days, daily, reminders, timing, book, by_inbox, by_app, by_phone, by_role, by_signup_time, by_sender, form, form_messages, lost, follow_up_clicks: clicks,
+    not_measurable: 'Which tab (Primary, Promotions, Spam) an email lands in and who opens it cannot be seen: Gmail does not tell senders, and open tracking is off on purpose because it pushes mail out of Primary. Confirming within 1 hour is the best sign the email was easy to find.' };
+}
+
+const mins = m => (m == null ? '-' : m < 60 ? `${Math.round(m)} min` : m < 1440 ? `${Math.round(m / 6) / 10} h` : `${Math.round(m / 144) / 10} days`);
+export { mins };
+
+// A few plain lines for the nightly email: yesterday's confirmations by stage, and the speed.
+export function insightLines(L, day) {
+  const y = L.daily.find(r => r.on_day === day); if (!y) return [];
+  return ['', '*How they confirmed*', `Before any reminder: ${y.before_reminder}`, `After the 3-hour reminder: ${y.after_3h_reminder}`, `After the 20-hour reminder: ${y.after_20h_reminder}`,
+    `Not yet: ${y.not_yet} (reminders still coming for late signups)`, `Half confirmed within ${mins(y.median_min)}. ${y.within_1h} within an hour.`,
+    `Downloaded the book: ${y.downloaded_book}`, ...(y.cost_per_confirmed ? [`Cost per confirmed: ₦${y.cost_per_confirmed.toLocaleString('en-US')}`] : [])];
+}
