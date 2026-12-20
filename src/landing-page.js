@@ -202,9 +202,10 @@ ${v.code ? `<p style="margin:12px 0 0">We have sent an email to <b>${esc(v.email
 <p id=codemsg class=err role=alert hidden style="margin:10px 0 0"></p>
 <p style="margin:12px 0 0;font-size:17px;line-height:1.45;color:#1a3a5c"><b>Careful about clicking links in emails? That is wise. You do not need to click anything. Just type the code here and the book is yours.</b></p><p style="margin:8px 0 0;font-size:15px;color:#444">Prefer the link? Tapping it in the email works too.</p></form>
 ` : `<p style="margin:12px 0 0">We have sent a confirmation link to <b>${esc(v.email)}</b>. Tap the link in that email and your book is yours.</p>
-<p style="margin:10px 0 0;border-left:4px solid #1f8f4e;padding:4px 0 4px 12px">The email comes from <b>Kevin Ashwe (The School of the Local Church)</b>. The link inside opens <b>join.kevinashwe.com</b>, this same website you are on now. <b>It is safe to click.</b></p>
+<p style="margin:10px 0 0;border-left:4px solid #1f8f4e;padding:4px 0 4px 12px">The email comes from <b>The School of the Local Church</b>. The link inside opens <b>join.kevinashwe.com</b>, this same website you are on now. <b>It is safe to click.</b></p>
 `}${fixBox(v)}${INBOX_NOTE}
 <div class=mail>${app ? `<a class=btn id=openmail href="${esc(app.url)}" target=_blank rel=noopener data-android="${esc(app.android)}" data-ios="${esc(app.ios)}">Open ${esc(app.name)}</a>` : ''}</div>
+<p style="margin:8px 0 14px;font-size:17px;line-height:1.45">Look for the email from <b>The School of the Local Church</b> at the top. Not there? Tap <b>Promotions</b>.</p>
 <b>Still cannot find it?</b><ul class=tips>
 <li>It comes from <b>${esc(fromAddress(v.from))}</b>. ${v.code ? 'The subject starts with your name and ends with your book code, like "Pastor Daniel, your book code is 4821".' : `The subject ends with "${esc(v.subject.replace(/^Your/, 'your'))}".`}</li>
 <li>It can take a minute or two to arrive.</li></ul>

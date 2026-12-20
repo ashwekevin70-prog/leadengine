@@ -66,12 +66,12 @@ test('hard bounces, invalid addresses and spam complaints stop emails; soft boun
   assert.deepEqual(brevoSuppressions({ event: 'softBounce', email: 'j@x.com' }), []);
 });
 
-test('every email shows the sender name Kevin Ashwe (The School of the Local Church)', async () => {
+test('every email shows the sender name The School of the Local Church', async () => {
   const { fromHeader } = await import('../src/mail.js');
   const { parseAddress } = await import('../src/brevo.js');
   const f = fromHeader({ FROM: 'Kevin Ashwe <hello@kevinashwe.com>' });
-  assert.equal(f, '"Kevin Ashwe (The School of the Local Church)" <hello@kevinashwe.com>');
-  assert.deepEqual(parseAddress(f), { name: 'Kevin Ashwe (The School of the Local Church)', email: 'hello@kevinashwe.com' });
+  assert.equal(f, '"The School of the Local Church" <hello@kevinashwe.com>');
+  assert.deepEqual(parseAddress(f), { name: 'The School of the Local Church', email: 'hello@kevinashwe.com' });
   assert.equal(fromHeader({ FROM: 'hello@kevinashwe.com', FROM_NAME: 'Kevin' }), '"Kevin" <hello@kevinashwe.com>');
 });
 

@@ -296,7 +296,13 @@ app.post('/fix-email', express.urlencoded({ extended: false, limit: '4kb' }), as
   if (limited(clientIp(req), old)) return res.status(429).send(thanks(old, { err: 'Too many attempts. Please try again in an hour.' }));
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return again('Please enter a valid email address, for example name@gmail.com.');
   { const [lp, dom] = email.split('@'); if (TYPOS[dom]) email = lp + '@' + TYPOS[dom]; if (DISPOSABLE.has(dom)) return again('Please use a permanent email address.'); }
-  if (email === old) return res.send(thanks(old, { ok: 'That is the same address. Check your inbox, Promotions and Spam, or tap "Send the email again".' }));
+  if (email === old) { // the address was right, so they could not find the email: send it again and tell them how to search for it
+    const found = 'We sent it again. In Gmail, search for The School of the Local Church. Also check Promotions and Spam.';
+    const { rows: [s] } = await q(`UPDATE subscribers SET confirm_sent_at=now(), confirm_sends=coalesce(confirm_sends,0)+1 WHERE email=$1 AND status='pending'
+      AND coalesce(confirm_sends,0) < 4 AND (confirm_sent_at IS NULL OR confirm_sent_at < now() - interval '2 minutes') RETURNING *`, [old]);
+    if (s) { try { await sendConfirm(s, firstName(s.name)); } catch (e) { console.error(e); return again('We could not send it just now. Please try again in a few minutes.'); } }
+    return res.send(thanks(old, { ok: s ? found : 'That is the same address and we sent it a moment ago. In Gmail, search for The School of the Local Church. Also check Promotions and Spam.' }));
+  }
   try { if (!(await dns.resolveMx(email.split('@')[1])).length) throw 0; } catch { return again(`We cannot send email to ${email}. Please check the part after the @ for a typo.`); }
   const { rows: [s] } = await q('SELECT * FROM subscribers WHERE email=$1', [old]);
   if (!s || s.status !== 'pending') return res.send(thanks(old, { ok: 'This address is already confirmed. Check its inbox for the book.' }));

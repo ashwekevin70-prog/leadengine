@@ -23,7 +23,7 @@ export const emailConfigured = sesConfigured;
 const q = async (...a) => (await import('./db.js')).q(...a); // loaded on first use
 // The name people see on every email. The address still comes from FROM in .env. Quoted, so the brackets stay part of the name.
 export function fromHeader(e = process.env) {
-  const email = parseAddress(e.FROM).email, name = String(e.FROM_NAME || 'Kevin Ashwe (The School of the Local Church)').replace(/["\r\n]/g, '').trim();
+  const email = parseAddress(e.FROM).email, name = String((e.FROM_NAME !== 'Kevin Ashwe (The School of the Local Church)' && e.FROM_NAME) || 'The School of the Local Church').replace(/["\r\n]/g, '').trim();
   return email && name ? `"${name}" <${email}>` : e.FROM;
 }
 // One place that hands an email to whichever service is in use.

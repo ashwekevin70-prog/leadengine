@@ -5,5 +5,7 @@ process.on('unhandledRejection', e => console.error('Unhandled', e));
 let busy = false;
 const go = async () => { if (busy) return; busy = true; try { await whatsappTick(); } catch (e) { console.error('WhatsApp report failed', e.message); }
   try { await tickSchedule(); } catch (e) { console.error('Ads run failed', e); } finally { busy = false; } };
-setInterval(go, 60000); go();
+// Kevin's approved changes of Dec 20 (once), then the usual schedule.
+import('./ads/dec20-changes.js').then(m => m.dec20Changes()).then(r => r && console.log('Dec 20 changes', JSON.stringify(r)), e => console.error('Dec 20 changes failed', e))
+  .finally(() => { setInterval(go, 60000); go(); });
 console.log('Ads agent worker running');

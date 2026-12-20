@@ -261,3 +261,13 @@ export async function sendStage(s, stage, at) {
   // data is already JSON text (see stagePayload), so it is sent as it is.
   await call('POST', `${E_.META_PIXEL_ID}/events`, { data: stagePayload(s, stage, at), ...(E_.META_TEST_EVENT_CODE ? { test_event_code: E_.META_TEST_EVENT_CODE } : {}) });
 }
+
+// Shows an ad set's ads only on the given apps (for example without Audience Network). Meta replaces the whole
+// targeting on an update, so the current targeting is read first and only the placement part is changed.
+export async function setPlacements(adsetId, apps) {
+  const { targeting = {} } = await call('GET', adsetId, { fields: 'targeting' });
+  const t = { ...targeting, publisher_platforms: apps };
+  for (const k of Object.keys(t)) if (/_positions$/.test(k) && !apps.some(a => k.startsWith(a))) delete t[k];
+  await call('POST', adsetId, { targeting: t });
+  return t;
+}
