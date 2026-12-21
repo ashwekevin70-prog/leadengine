@@ -52,8 +52,13 @@ for (const m of ['get', 'post']) { // errors in async routes go to the error han
   const orig = app[m].bind(app);
   app[m] = (path, ...h) => orig(path, ...h.map(f => typeof f === 'function' && f.length !== 4 ? (req, res, next) => Promise.resolve(f(req, res, next)).catch(next) : f));
 }
+app.use('/admin', (req, res, next) => { // admin lives on the main lead address only (kevinashwe.com/admin and others go there)
+  const home = (() => { try { return new URL(SITE).host; } catch { return ''; } })();
+  if (home && req.method === 'GET' && req.get('host') && req.get('host') !== home) return res.redirect(302, SITE.replace(/\/$/, '') + req.originalUrl);
+  next();
+});
 app.use('/admin', (req, res, next) => { // block cross-site form posts to the admin
-  if (req.method === 'POST' && !sameOrigin(req, SITE)) return res.status(403).send('Blocked');
+  if (req.method === 'POST' && !sameOrigin(req, SITE)) return res.status(403).send(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><p style="font:18px Arial;padding:20px">This page could not be sent from here. <a href="${SITE.replace(/\/$/, '')}/admin/login">Open the admin sign-in page</a> and try again.</p>`);
   next();
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;

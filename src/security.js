@@ -70,7 +70,7 @@ ${env.ADMIN_TOTP_SECRET ? '<label for=c>6-digit code from your authenticator app
   const doLogin = (req, res) => {
     const ip = ipOf(req), n = fails.get(ip) || 0, b = req.body || {}, next = safeNext(b.next);
     res.set('Cache-Control', 'no-store');
-    if (n >= 10 || allFails >= 100) return res.status(429).send(form('Too many wrong attempts. Please wait 15 minutes and try again.', next));
+    if (n >= 10 || allFails >= 1000) return res.status(429).send(form('Too many wrong attempts. Please wait 15 minutes and try again.', next));
     const ok = safeEqual(String(b.u || ''), env.ADMIN_USER) && safeEqual(String(b.p || ''), env.ADMIN_PASS) && (!env.ADMIN_TOTP_SECRET || totpOk(env.ADMIN_TOTP_SECRET, String(b.c || '').trim()));
     if (!ok) { fails.set(ip, n + 1); allFails++; if (n + 1 === 10) console.error('Admin login: 10 wrong attempts from', ip); return res.status(401).send(form('Wrong username, password or code.', next)); }
     fails.delete(ip); res.set('Set-Cookie', cookie(sessionValue(env), HOURS * 3600)).redirect(303, next);
