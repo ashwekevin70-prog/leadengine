@@ -66,6 +66,16 @@ export async function leadInsights(days = 7) {
       count(*)::int signups, ${W1} ${BASE} AND s.created_at > now() - interval '4 days' GROUP BY 1 ORDER BY 1`, d)).rows;
   const by_block = (await q(`SELECT to_char(date_trunc('hour', s.created_at AT TIME ZONE $2) - make_interval(hours => (extract(hour FROM s.created_at AT TIME ZONE $2)::int % 6)), 'Dy DD Mon HH24:00') k,
       count(*)::int signups, ${W1} ${BASE} AND s.created_at > now() - interval '4 days' GROUP BY date_trunc('hour', s.created_at AT TIME ZONE $2) - make_interval(hours => (extract(hour FROM s.created_at AT TIME ZONE $2)::int % 6)) ORDER BY 1 DESC`, [days, tz])).rows;
+  // Uploaded leads who asked for the book themselves: are their welcome letter and follow-ups going out on time?
+  const uploaded_followups = (await q(`SELECT count(DISTINCT s.id)::int people,
+      count(*) FILTER (WHERE e.kind='welcome' AND e.status='sent')::int welcome_sent,
+      count(*) FILTER (WHERE e.kind='drip' AND e.status='sent')::int followups_sent,
+      count(*) FILTER (WHERE e.kind='drip' AND e.status='queued' AND e.scheduled_at <= now() - interval '30 minutes')::int overdue,
+      count(*) FILTER (WHERE e.status='failed')::int failed,
+      count(*) FILTER (WHERE e.kind='drip' AND e.status='queued' AND e.scheduled_at > now())::int still_to_come,
+      count(DISTINCT s.id) FILTER (WHERE e.kind='drip' AND e.status='sent')::int people_with_a_followup,
+      max(e.sent_at) FILTER (WHERE e.kind='drip') last_followup_at
+    FROM subscribers s LEFT JOIN email_queue e ON e.subscriber_id=s.id AND coalesce(e.sent_at, e.scheduled_at) >= s.adopted_at - interval '1 minute' WHERE s.adopted_at IS NOT NULL AND s.status='subscribed'`)).rows[0];
   const form = (await q(`SELECT outcome, count(*)::int n FROM signup_log WHERE at > now() - make_interval(days => $1::int) GROUP BY 1 ORDER BY 2 DESC`, d)).rows;
   const form_messages = (await q(`SELECT regexp_replace(detail, '[^\\s]+@[^\\s]+', '[email]', 'g') message, count(*)::int n FROM signup_log
       WHERE outcome='form message' AND at > now() - make_interval(days => $1::int) GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, d)).rows;
@@ -79,7 +89,7 @@ export async function leadInsights(days = 7) {
   const page = (await q(`SELECT t.what, count(DISTINCT t.subscriber_id)::int people, count(DISTINCT t.subscriber_id) FILTER (WHERE s.confirmed_at IS NOT NULL)::int confirmed
       FROM page_taps t JOIN subscribers s ON s.id=t.subscriber_id WHERE t.at > now() - make_interval(days => $1::int) GROUP BY 1 ORDER BY 2 DESC`, d).catch(() => ({ rows: [] }))).rows;
   const fixed = (await q(`SELECT count(*)::int n FROM signup_log WHERE outcome LIKE 'email fixed%' AND at > now() - make_interval(days => $1::int)`, d)).rows[0].n;
-  return { days, daily, reminders, timing, book, by_inbox, by_app, by_phone, by_role, by_signup_time, by_sender, by_name, by_block, form, form_messages, lost, check_email_page: { taps: page, emails_fixed: fixed }, follow_up_clicks: clicks,
+  return { days, daily, reminders, timing, book, by_inbox, by_app, by_phone, by_role, by_signup_time, by_sender, by_name, by_block, uploaded_followups, form, form_messages, lost, check_email_page: { taps: page, emails_fixed: fixed }, follow_up_clicks: clicks,
     not_measurable: 'Which tab (Primary, Promotions, Spam) an email lands in and who opens it cannot be seen: Gmail does not tell senders, and open tracking is off on purpose because it pushes mail out of Primary. Confirming within 1 hour is the best sign the email was easy to find.' };
 }
 
