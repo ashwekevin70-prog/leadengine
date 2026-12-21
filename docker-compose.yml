@@ -40,7 +40,10 @@ services:
     image: leadengine
     container_name: leadengine-web
     env_file: .env
-    environment: *common
+    # The website and workers use the limited database user (made by the setup step): data only, no table changes.
+    environment: &app
+      <<: *common
+      DATABASE_URL: postgres://leads_app:${DB_PASSWORD}@db:5432/leads
     restart: unless-stopped
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -70,7 +73,7 @@ services:
     container_name: leadengine-web-b
     env_file: .env
     environment:
-      <<: *common
+      <<: *app
       STANDBY: "1"
     restart: unless-stopped
     depends_on:
@@ -88,7 +91,7 @@ services:
     build: { context: ., args: { VERSION: "${GIT_SHA:-unknown}" } }
     image: leadengine
     env_file: .env
-    environment: *common
+    environment: *app
     command: ["node", "src/worker.js"]
     restart: unless-stopped
     depends_on:
@@ -98,7 +101,7 @@ services:
     build: { context: ., args: { VERSION: "${GIT_SHA:-unknown}" } }
     image: leadengine
     env_file: .env
-    environment: *common
+    environment: *app
     command: ["node", "src/ads-worker.js"]
     restart: unless-stopped
     depends_on:

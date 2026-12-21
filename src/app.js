@@ -41,10 +41,12 @@ import { makeEvents } from './events.js';
 import { makeStore, fulfilFromWebhook } from './store.js';
 import { formStamp, fillSeconds, decide, verifyTurnstile } from './botcheck.js';
 import { makeSite } from './site.js';
+import { securityHeaders, makeRateLimit, makeAdminAuth } from './security.js';
 import { pickCountry, zonesOf } from './zone-countries.js';
 const app = express(), E = process.env, validator = new SnsValidator();
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
-app.set('trust proxy', 1);
+app.set('trust proxy', 1); app.disable('x-powered-by');
+app.use(securityHeaders, makeRateLimit({ ipOf: req => clientIp(req) }));
 const hash = e => crypto.createHash('sha256').update(String(e).toLowerCase()).digest('hex');
 for (const m of ['get', 'post']) { // errors in async routes go to the error handler instead of crashing the server
   const orig = app[m].bind(app);
@@ -56,8 +58,14 @@ app.use('/admin', (req, res, next) => { // block cross-site form posts to the ad
 });
 const page = (b, t = E.BRAND) => `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font-family:Georgia,serif;background:#f6f3ec;color:#1b2430;margin:0}.w{max-width:540px;margin:auto;padding:28px 20px}input{width:100%;padding:14px;margin:6px 0 12px;border:1px solid #cfd6de;border-radius:8px;font-size:16px;box-sizing:border-box}button{width:100%;padding:15px;border:0;border-radius:8px;background:#1a3a5c;color:#fff;font:700 17px Arial}form{background:#fff;padding:20px;border-radius:12px}label{font:600 14px Arial}.c{font:13px Arial;display:flex;gap:8px;margin-bottom:14px}.hp{position:absolute;left:-9999px}</style><div class=w>${b}</div>`;
 const s3 = new S3Client({ region: E.S3_REGION || 'us-east-1', endpoint: E.S3_ENDPOINT || undefined, forcePathStyle: !!E.S3_ENDPOINT, credentials: E.S3_ACCESS_KEY_ID ? { accessKeyId: E.S3_ACCESS_KEY_ID, secretAccessKey: E.S3_SECRET_ACCESS_KEY } : undefined });
-const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/subscribers>Subscribers</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/store>Store</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/assessments>Assessments</a> | <a href=/admin/scorecards>Scorecards</a> | <a href=/admin/sharers>Sharers</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a></p>';
+const NAV = '<p><a href=/admin>Dashboard</a> | <a href=/admin/subscribers>Subscribers</a> | <a href=/admin/newsletters>Newsletters</a> | <a href=/admin/blog>Blog</a> | <a href=/admin/sequence>Drip sequence</a> | <a href=/admin/events>Events</a> | <a href=/admin/store>Store</a> | <a href=/admin/import>Import leads</a> | <a href=/admin/tags>Tags</a> | <a href=/admin/assessments>Assessments</a> | <a href=/admin/scorecards>Scorecards</a> | <a href=/admin/sharers>Sharers</a> | <a href=/admin/sunset>Sunset</a> | <a href=/admin/backups>Backups</a> | <a href=/admin/ads>Ads agent</a> | <form method=post action=/admin/logout style="display:inline;background:none;padding:0"><button style="width:auto;padding:2px 8px;font:inherit;background:#eee;color:#333">Sign out</button></form></p>';
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
+// Admin sign-in (security.js): one guard for every /admin page, so no admin page can be left open by mistake.
+const adminAuth = makeAdminAuth({ ipOf: req => clientIp(req), page, esc });
+app.get('/admin/login', adminAuth.showLogin);
+app.post('/admin/login', express.urlencoded({ extended: false, limit: '4kb' }), adminAuth.doLogin);
+app.post('/admin/logout', adminAuth.logout);
+app.use('/admin', adminAuth.guard);
 async function detectCode(req) { // Cloudflare header first, then offline GeoIP database if installed
   let code = req.headers['cf-ipcountry'];
   if (!code || ['XX', 'T1'].includes(code)) {
@@ -394,14 +402,8 @@ app.post('/webhook/brevo', express.json({ type: '*/*', limit: '1mb' }), async (r
   res.sendStatus(200);
 });
 
-// Admin login. After 10 wrong passwords from one address in 15 minutes, that address must wait (stops password guessing).
-const adminFails = new Map(); setInterval(() => adminFails.clear(), 900e3);
-const admin = (req, res, next) => { const ip = clientIp(req), fails = adminFails.get(ip) || 0;
-  if (fails >= 10) return res.status(429).send(page('<p>Too many wrong passwords. Please wait 15 minutes and try again.</p>'));
-  const raw = Buffer.from((req.headers.authorization || '').slice(6), 'base64').toString(), i = raw.indexOf(':'), u = raw.slice(0, i), p = raw.slice(i + 1);
-  if (i > 0 && safeEqual(u, E.ADMIN_USER) && safeEqual(p, E.ADMIN_PASS)) return next();
-  if (req.headers.authorization) { adminFails.set(ip, fails + 1); if (fails + 1 === 10) console.error('Admin login: 10 wrong passwords from', ip); }
-  res.set('WWW-Authenticate', 'Basic').sendStatus(401); };
+// Every /admin page is behind adminAuth.guard (above). Kept as a second check on each admin route.
+const admin = adminAuth.guard;
 app.get('/admin', admin, async (_, r) => {
   const br = await breakerState(), rm = await reminderStats(), warn = [];
   if (br.paused) warn.push(`<b>Sending is PAUSED by the circuit breaker.</b> Since ${esc(new Date(br.since).toLocaleString('en-GB'))}: ${br.sent} sent, ${br.b} bounces, ${br.c} complaints (limits: 2% bounces, 0.05% complaints). Fix the cause first (usually a bad imported list), then resume. Resuming starts the count again from now.<form method=post action=/admin/breaker/resume onsubmit="return confirm('Resume sending? Only do this after fixing the cause of the bounces or complaints.')"><button style="background:#a33;margin-top:8px">Resume sending</button></form>`);
@@ -687,7 +689,7 @@ app.get('/data/:t/export', async (req, res) => { const s = await subByToken(req.
   const { rows: em } = await q('SELECT kind,subject,status,sent_at FROM email_queue WHERE subscriber_id=$1 ORDER BY id', [s.id]); const { token, ...mine } = s;
   res.attachment('my-data.json').type('json').send(JSON.stringify({ subscriber: mine, emails: em }, null, 2)); });
 app.post('/data/:t/delete', async (req, res) => { const s = await subByToken(req.params.t);
-  if (s) { await q('INSERT INTO erased(hash) VALUES($1) ON CONFLICT DO NOTHING', [hash(s.email)]); await q('DELETE FROM email_queue WHERE subscriber_id=$1', [s.id]); await q('DELETE FROM subscribers WHERE id=$1', [s.id]); await q('DELETE FROM event_registrations WHERE email=$1', [s.email]); }
+  if (s) { await q('INSERT INTO erased(hash) VALUES($1) ON CONFLICT DO NOTHING', [hash(s.email)]); await q('DELETE FROM email_queue WHERE subscriber_id=$1', [s.id]); for (const t of ['page_taps', 'clicks']) await q(`DELETE FROM ${t} WHERE subscriber_id=$1`, [s.id]).catch(() => {}); await q('DELETE FROM subscribers WHERE id=$1', [s.id]); await q('DELETE FROM event_registrations WHERE email=$1', [s.email]); }
   res.send(page('<h2>Done</h2><p>Your data has been deleted and you will not receive further emails.</p>')); });
 // Word of mouth: who passed the free book on, and how many of the people they brought confirmed and bought.
 const BOUGHT = `EXISTS (SELECT 1 FROM unnest(f.tags) t WHERE t='customer' OR t LIKE 'bought-%')`;

@@ -33,6 +33,8 @@ grep -q '^SITE_URL=https://kevinashwe.com$' .env && setkv SITE_URL https://join.
 grep -q '^SITE_URL=https://join.kevinashwe.com$' .env && ! grep -q '^STORE_URL=' .env && setkv STORE_URL https://kevinashwe.com && echo "Store address set to https://kevinashwe.com/store"
 
 # Folder for event videos and live recordings (the app runs as user 1000; the recorder writes into recordings/).
+# Only root may read the settings file: it holds every key.
+chmod 600 .env 2>/dev/null
 mkdir -p /var/lib/leadengine/media/recordings && chown 1000:1000 /var/lib/leadengine/media && chmod 777 /var/lib/leadengine/media/recordings
 mkdir -p /var/lib/leadengine/media/covers /var/lib/leadengine/products && chown 1000:1000 /var/lib/leadengine/media/covers /var/lib/leadengine/products # store covers (public) and paid files (private)
 

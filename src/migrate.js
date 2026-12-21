@@ -130,4 +130,23 @@ if ((await pool.query(`INSERT INTO app_flags(name) VALUES('ses-config-set-retry'
     if (ids.length) { await pool.query(`DELETE FROM email_queue WHERE subscriber_id=ANY($1)`, [ids]); await pool.query(`DELETE FROM page_taps WHERE subscriber_id=ANY($1)`, [ids]).catch(() => {});
       await pool.query(`DELETE FROM event_registrations WHERE lower(email)=$1`, [em]).catch(() => {}); await pool.query(`DELETE FROM subscribers WHERE id=ANY($1)`, [ids]); }
     console.log(`Removed test address ${em}: ${ids.length} record(s).`); } }
+// A limited database user for the website and the workers (docker-compose.yml): it can read and write the data,
+// but cannot change tables, read server files or run programs, as the main (setup) user can. Only this setup step uses the main user.
+{ const pw = process.env.DB_APP_PASSWORD || process.env.DB_PASSWORD;
+  if (pw) {
+    const c = await pool.connect();
+    try {
+      const me = (await c.query('SELECT current_user u, current_database() d')).rows[0];
+      await c.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='leads_app') THEN CREATE ROLE leads_app LOGIN; END IF; END $$`);
+      await c.query(`ALTER ROLE leads_app WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 60 PASSWORD ${c.escapeLiteral(pw)}`);
+      await c.query(`REVOKE CREATE ON SCHEMA public FROM PUBLIC`);
+      await c.query(`GRANT CONNECT ON DATABASE ${c.escapeIdentifier(me.d)} TO leads_app`);
+      await c.query(`GRANT USAGE ON SCHEMA public TO leads_app`);
+      await c.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO leads_app`);
+      await c.query(`GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO leads_app`);
+      await c.query(`ALTER DEFAULT PRIVILEGES FOR ROLE ${c.escapeIdentifier(me.u)} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO leads_app`);
+      await c.query(`ALTER DEFAULT PRIVILEGES FOR ROLE ${c.escapeIdentifier(me.u)} IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO leads_app`);
+    } catch (e) { console.error('Limited database user not updated:', e.message); } finally { c.release(); }
+  }
+}
 console.log('Database ready'); await pool.end();
