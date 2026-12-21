@@ -558,6 +558,16 @@ const x=new XMLHttpRequest();x.open('POST','/admin/store/${p.id}/'+b.dataset.up+
   }));
 }
 
+// ---------- worker: ask Paystack about open orders ----------
+// The Paystack account's one webhook belongs to Church Workers Academy, so the store does not rely on it:
+// every few minutes it asks Paystack about recent unpaid orders, so a buyer who paid and closed the page still gets the files.
+export async function checkOpenOrders() {
+  if (!payOn()) return 0;
+  const { rows } = await q(`SELECT * FROM orders WHERE status='pending' AND created_at BETWEEN now()-interval '48 hours' AND now()-interval '2 minutes' ORDER BY id DESC LIMIT 50`);
+  let n = 0; for (const o of rows) { try { await checkPayment(o); if ((await q(`SELECT status FROM orders WHERE id=$1`, [o.id])).rows[0]?.status === 'paid') n++; } catch (e) { console.error('Order check', o.ref, e.message); } }
+  return n;
+}
+
 // ---------- worker: one reminder for unfinished carts ----------
 import { cartReminderEmail } from './store-logic.js';
 export async function queueCartReminders() {

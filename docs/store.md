@@ -21,12 +21,14 @@ Each sale is also sent to Meta as a purchase.
 1. Open a Paystack account at paystack.com and finish the business checks.
 2. In Paystack go to Settings, API Keys and Webhooks.
    - Copy your **Live Secret Key** (starts with `sk_live_`).
-   - Set **Live Webhook URL** to `https://join.kevinashwe.com/webhook/purchase`
-   - Set **Live Callback URL** to `https://kevinashwe.com/store/paid`
+   - Leave **Live Webhook URL** as it is: it belongs to Church Workers Academy (one Paystack account, one webhook).
+     The store asks Paystack about open orders every 5 minutes instead, so no webhook is needed.
+   - Leave **Live Callback URL** empty: the store sends its own return address with each payment.
 3. Put the secret key on the server (it is never typed into chat). In the VPS terminal:
    ```
-   cd /opt/leadengine && read -rsp "Paste the Paystack secret key, then press Enter: " K && echo && sed -i '/^PAYSTACK_SECRET=/d' .env && echo "PAYSTACK_SECRET=$K" >> .env && unset K && docker compose up -d && echo Done
+   cd /opt/leadengine && read -rsp "Paste the Paystack secret key, then press Enter: " K && echo && sed -i '/^PAYSTACK_SECRET=/d' .env && echo "PAYSTACK_SECRET=$K" >> .env && unset K && echo Done
    ```
+   Then push any commit (an empty one works): the next update picks the key up without downtime.
 4. In Admin > Store, open each title, add the price, the cover image and the file buyers download,
    tick "On sale" and save. All 33 titles are already there as drafts.
 

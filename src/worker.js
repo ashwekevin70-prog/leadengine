@@ -9,7 +9,7 @@ import { importRoomNow, takeImport, sendRoomNow, takeSend, limited, PRIORITY, bu
 import { planSpacing } from './spacing.js';
 import { zoneFor, nextDaytime, sendWindow } from './sendtime.js';
 import { queueEventEmails } from './event-mail.js';
-import { queueCartReminders } from './store.js';
+import { queueCartReminders, checkOpenOrders } from './store.js';
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
 const RATE = +process.env.SES_RATE || 10;
 let lastAlert = 0, lastFail = 0, lastCredit = 0, br = { t: 0, paused: false };
@@ -107,7 +107,8 @@ setInterval(remind, 300000); setTimeout(remind, 15000);
 const rescue = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueRescues(); if (n) console.log('Queued', n, 'rescue email(s)'); } catch (e) { console.error('Rescue emails failed', e.message); } };
 setInterval(rescue, 600000); setTimeout(rescue, 30000);
 // Every minute: event reminders (day before, one hour before) and replay emails. These wait in the queue while sending is not connected.
-setInterval(async () => { try { const n = await queueCartReminders(); if (n) console.log('Queued', n, 'cart reminder(s)'); } catch (e) { console.error('Cart reminders failed', e.message); } }, 300000);
+setInterval(async () => { try { const n = await checkOpenOrders(); if (n) console.log('Found', n, 'paid order(s) by asking Paystack'); } catch (e) { console.error('Order check failed', e.message); }
+  try { const n = await queueCartReminders(); if (n) console.log('Queued', n, 'cart reminder(s)'); } catch (e) { console.error('Cart reminders failed', e.message); } }, 300000);
 setInterval(async () => { try { const n = await queueEventEmails(); if (n) console.log('Queued', n, 'event email(s)'); } catch (e) { console.error('Event emails failed', e.message); } }, 60000);
 // Every minute: finish subject tests whose time is up (the winning subject goes to everyone held back).
 setInterval(async () => { try { const { decideSubjectTests } = await import('./newsletters.js'); const n = await decideSubjectTests(); if (n) console.log('Decided', n, 'subject test(s)'); } catch (e) { console.error('Subject test failed', e.message); } }, 60000);
