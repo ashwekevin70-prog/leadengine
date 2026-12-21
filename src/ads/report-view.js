@@ -64,8 +64,13 @@ export async function gather() {
   const attempts = await q(`SELECT outcome, count(*)::int n FROM signup_log WHERE at > now() - interval '24 hours' GROUP BY 1 ORDER BY 2 DESC`).then(r => r.rows).catch(() => []);
   const recent_attempts = await q(`SELECT at, outcome, email_mask, detail FROM signup_log ORDER BY id DESC LIMIT 25`).then(r => r.rows).catch(() => []);
   const leads = await leadsTable().catch(err => ({ error: String(err.message).slice(0, 160) }));
+  // Paystack readiness: yes/no and live or test only, never the key. Paystack is asked once (a list of one transaction) to prove the key works.
+  const pk = String(process.env.PAYSTACK_SECRET || '').trim();
+  const paystack = { key_set: !!pk, mode: /^sk_live_/.test(pk) ? 'live' : /^sk_test_/.test(pk) ? 'test' : pk ? 'unknown' : null, key_works: null,
+    on_sale: await q(`SELECT count(*) FILTER (WHERE active AND price_ngn IS NOT NULL)::int n, count(*)::int total FROM products`).then(r => r.rows[0]).catch(() => null) };
+  if (pk) try { const r = await fetch((process.env.PAYSTACK_API || 'https://api.paystack.co') + '/transaction?perPage=1', { headers: { Authorization: 'Bearer ' + pk }, signal: AbortSignal.timeout(8000) }); paystack.key_works = r.ok; if (!r.ok) paystack.status = r.status; } catch (e) { paystack.key_works = false; paystack.status = String(e.message).slice(0, 80); }
   const lead_behaviour = await leadInsights(7).catch(err => ({ error: String(err.message).slice(0, 160) }));
-  return { at: new Date().toISOString(), leads, lead_behaviour, signup_attempts_24h: attempts, recent_attempts, settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup };
+  return { at: new Date().toISOString(), leads, lead_behaviour, signup_attempts_24h: attempts, recent_attempts, settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup, paystack };
 }
 // Email delivery, counts only. Error texts have email addresses removed.
 const noMail = t => String(t || '').replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]').slice(0, 160);
