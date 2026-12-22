@@ -7,7 +7,7 @@ import { queueReminders, LIMITS as REMIND } from './reminder.js';
 import { queueRescues } from './rescue.js';
 import { importRoomNow, takeImport, sendRoomNow, takeSend, limited, PRIORITY, busyError } from './imports.js';
 import { planSpacing } from './spacing.js';
-import { zoneFor, nextDaytime, sendWindow } from './sendtime.js';
+import { zoneFor, nextDaytime, sendWindow, moveToMorning } from './sendtime.js';
 import { queueEventEmails } from './event-mail.js';
 import { queueCartReminders, checkOpenOrders } from './store.js';
 { const bad = secretProblems(); if (bad.length) { console.error('Not starting:\n- ' + bad.join('\n- ')); process.exit(1); } }
@@ -106,6 +106,9 @@ setInterval(remind, 300000); setTimeout(remind, 15000);
 // Every 10 minutes: the one "still want your manual?" email for old unconfirmed signups (off unless switched on in admin, capped per day).
 const rescue = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueRescues(); if (n) console.log('Queued', n, 'rescue email(s)'); } catch (e) { console.error('Rescue emails failed', e.message); } };
 setInterval(rescue, 600000); setTimeout(rescue, 30000);
+// Every 5 minutes: follow-ups and newsletters due soon move to the morning of their day (sendtime.js).
+const morning = async () => { try { const n = await moveToMorning(q); if (n) console.log('Moved', n, 'follow-up(s) to the morning'); } catch (e) { console.error('Morning move failed', e.message); } };
+setInterval(morning, 300000); setTimeout(morning, 20000);
 // Every minute: event reminders (day before, one hour before) and replay emails. These wait in the queue while sending is not connected.
 setInterval(async () => { try { const n = await checkOpenOrders(); if (n) console.log('Found', n, 'paid order(s) by asking Paystack'); } catch (e) { console.error('Order check failed', e.message); }
   try { const n = await queueCartReminders(); if (n) console.log('Queued', n, 'cart reminder(s)'); } catch (e) { console.error('Cart reminders failed', e.message); } }, 300000);

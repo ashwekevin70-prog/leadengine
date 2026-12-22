@@ -41,3 +41,22 @@ export function nextDaytime(when, zone, win = sendWindow(), spreadMin = 0) {
   const day = p.hour >= win.end ? new Date(Date.UTC(p.year, p.month - 1, p.day + 1)) : new Date(Date.UTC(p.year, p.month - 1, p.day));
   return atLocal(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), win.start, spreadMin % 60, zone);
 }
+
+// Follow-ups and newsletters go out in the morning (7:00 to about 8:30 their time) on the day they are due.
+// Every few minutes, the ones due in the next 36 hours move to the morning of their own day. One whose morning
+// has already passed stays where it is, so nothing ever arrives later than before. Confirmation, book and
+// reminder emails are not touched: they still go out straight away or on their hour.
+export async function moveToMorning(q, startHour = 7) {
+  const names = Object.keys(BY_NAME), zones = names.map(n => BY_NAME[n]);
+  const fallback = validZone(process.env.TIMEZONE) ? process.env.TIMEZONE : 'Africa/Lagos';
+  const r = await q(`WITH valid AS MATERIALIZED (SELECT name FROM pg_timezone_names),
+    m AS (SELECT * FROM unnest($1::text[], $2::text[]) AS t(name, zone)),
+    c AS (SELECT e.id, e.subscriber_id, e.scheduled_at,
+        coalesce(CASE WHEN s.tz IN (SELECT name FROM valid) THEN s.tz END, (SELECT zone FROM m WHERE m.name = lower(trim(s.country))), $3) AS zone
+      FROM email_queue e JOIN subscribers s ON s.id = e.subscriber_id
+      WHERE e.kind IN ('drip','broadcast') AND e.status = 'queued' AND e.scheduled_at > now() AND e.scheduled_at < now() + interval '36 hours'),
+    n AS (SELECT id, scheduled_at, ((date(scheduled_at AT TIME ZONE zone) + make_time($4, 0, 0) + ((subscriber_id * 7) % 90) * interval '1 minute') AT TIME ZONE zone) AS morning FROM c)
+    UPDATE email_queue e SET scheduled_at = n.morning FROM n
+    WHERE e.id = n.id AND e.status = 'queued' AND n.morning <> n.scheduled_at AND n.morning > now()`, [names, zones, fallback, startHour]);
+  return r.rowCount;
+}
