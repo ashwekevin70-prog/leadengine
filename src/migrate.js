@@ -149,4 +149,10 @@ if ((await pool.query(`INSERT INTO app_flags(name) VALUES('ses-config-set-retry'
     } catch (e) { console.error('Limited database user not updated:', e.message); } finally { c.release(); }
   }
 }
+// Once, after marking uploaded contacts' emails: tidy the queue table so the worker's quick lookup is used straight away.
+try { if (!(await pool.query(`SELECT 1 FROM app_flags WHERE name='eq-imp-vacuum'`)).rowCount) {
+  const c = await pool.connect();
+  try { await c.query('SET max_parallel_maintenance_workers = 0'); await c.query('VACUUM ANALYZE email_queue'); } finally { c.release(); }
+  await pool.query(`INSERT INTO app_flags(name) VALUES('eq-imp-vacuum') ON CONFLICT DO NOTHING`); } }
+catch (e) { console.error('Queue tidy skipped (tries again next update):', e.message); }
 console.log('Database ready'); await pool.end();

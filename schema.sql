@@ -160,3 +160,17 @@ CREATE INDEX IF NOT EXISTS signup_log_at ON signup_log(at);
 CREATE TABLE IF NOT EXISTS page_taps(id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), subscriber_id INT, what TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS page_taps_at ON page_taps(at);
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_via TEXT; -- which service sent their confirmation email (fair split test, src/mail.js confirmVia)
+-- Uploaded contacts' waiting emails are marked, so the worker can skip them in one cheap step while they are switched off
+-- (it checks the queue every second; looking up 175,000 waiting emails each time kept the server's CPU high).
+ALTER TABLE email_queue ADD COLUMN IF NOT EXISTS imp BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS q_due_own ON email_queue(scheduled_at) WHERE status='queued' AND NOT imp;
+CREATE OR REPLACE FUNCTION eq_mark_imp() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN NEW.imp := COALESCE((SELECT source IS NOT DISTINCT FROM 'import' FROM subscribers WHERE id=NEW.subscriber_id), false); RETURN NEW; END $$;
+DROP TRIGGER IF EXISTS eq_mark_imp ON email_queue;
+CREATE TRIGGER eq_mark_imp BEFORE INSERT OR UPDATE OF subscriber_id ON email_queue FOR EACH ROW EXECUTE FUNCTION eq_mark_imp();
+CREATE OR REPLACE FUNCTION sub_source_imp() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN UPDATE email_queue SET imp=(NEW.source IS NOT DISTINCT FROM 'import') WHERE subscriber_id=NEW.id AND imp IS DISTINCT FROM (NEW.source IS NOT DISTINCT FROM 'import'); RETURN NULL; END $$;
+DROP TRIGGER IF EXISTS sub_source_imp ON subscribers;
+CREATE TRIGGER sub_source_imp AFTER UPDATE OF source ON subscribers FOR EACH ROW WHEN (OLD.source IS DISTINCT FROM NEW.source) EXECUTE FUNCTION sub_source_imp();
+UPDATE email_queue e SET imp=(s.source IS NOT DISTINCT FROM 'import') FROM subscribers s WHERE s.id=e.subscriber_id AND e.status IN ('queued','sending') AND e.imp IS DISTINCT FROM (s.source IS NOT DISTINCT FROM 'import');
+CREATE STATISTICS IF NOT EXISTS eq_status_imp (mcv) ON status, imp FROM email_queue;
