@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 process.env.STORE_URL = 'https://kevinashwe.com';
-const { checkContact, assessmentPage, consultingPage, homePage, aboutPage, churchPage, trainingPage, contactPage, mainHost } = await import('../src/site.js');
+const { checkContact, assessmentPage, consultingPage, homePage, aboutPage, churchPage, trainingPage, contactPage, academyPage, mainHost } = await import('../src/site.js');
 const { SITE_CONTENT } = await import('../src/site-content.js');
 
 test('the main address comes from STORE_URL', () => assert.equal(mainHost(), 'kevinashwe.com'));
@@ -35,4 +35,11 @@ test('assessment: consulting page links to it; the form page, errors and thanks'
   const err = assessmentPage({ answers: { church: '<b>x</b>', pipeline: 'none' }, error: 'Please answer: X.', section: 'workforce', field: 'pipeline' });
   assert.ok(err.includes('data-start=5') && err.includes('&lt;b&gt;x&lt;/b&gt;') && /value="none" checked/.test(err) && err.includes('role=alert'));
   assert.ok(assessmentPage({ sent: true }).includes('role=status') && assessmentPage({ sent: true }).includes("removeItem('cs-assessment-v1')"));
+});
+
+test('no page links to [object Object]; the Academy buttons go to churchworkersacademy.com', () => {
+  const a = academyPage();
+  assert.match(a, /href="https:\/\/churchworkersacademy\.com\/"/);
+  assert.match(a, /href="https:\/\/churchworkersacademy\.com\/#free"/);
+  for (const html of [a, homePage(), aboutPage(), churchPage(), trainingPage(), consultingPage(), contactPage()]) assert.doesNotMatch(html, /object Object/);
 });

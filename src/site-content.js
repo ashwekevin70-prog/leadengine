@@ -15,7 +15,7 @@ export const SITE_CONTENT = {
     ['LinkedIn', 'https://www.linkedin.com/in/kevin-ashwe/'],
     ['X', 'https://x.com/kevin_ashwe'],
   ],
-  academy: 'https://churchworkersacademy.com',
+  academyUrl: 'https://churchworkersacademy.com',
 
   home: {
     title: 'Kevin Ashwe Ministries | Training Pastors, Church leaders and workers',

@@ -217,7 +217,7 @@ const ld = (path) => {
   const base = MAIN() || 'https://kevinashwe.com';
   const person = { '@type': 'Person', '@id': base + '/#kevin', name: C.name, url: base + '/', image: base + '/site/kevin-suit.jpg', jobTitle: 'Senior Pastor, trainer and author',
     description: C.tagline, worksFor: [{ '@id': base + '/#school' }, { '@id': base + '/#church' }], alumniOf: { '@type': 'CollegeOrUniversity', name: 'Evangel Christian University' },
-    sameAs: C.social.map(s => s[1]).concat(C.academy) };
+    sameAs: C.social.map(s => s[1]).concat(C.academyUrl) };
   const school = { '@type': 'EducationalOrganization', '@id': base + '/#school', name: 'The School of the Local Church', foundingDate: '2009', founder: { '@id': base + '/#kevin' }, url: base + '/training',
     address: { '@type': 'PostalAddress', addressLocality: 'Wuse, Abuja', addressCountry: 'NG' }, email: C.email, telephone: C.phones[0] };
   const church = { '@type': 'Church', '@id': base + '/#church', name: 'Gracedale Church', url: base + '/church',
@@ -315,7 +315,7 @@ export function trainingPage() {
 }
 
 export function academyPage() {
-  const A = C.academy, T = C.training, url = h => esc(C.academy + h);
+  const A = C.academy, T = C.training, url = h => esc(C.academyUrl + h);
   return layout({ path: '/academy', title: A.title, description: A.description, image: 'training-group', body: `
 <section class=head><div class=w><p class=kicker>${esc(A.kicker)}</p><h1>${esc(A.h1)}</h1><p class=lead>${esc(A.lead)}</p>
 <div class=acts><a class=btn href="${url('/')}">${esc(A.cta)}</a><a class="btn ghost" href="${url('/#free')}">${esc(A.freeButton)}</a></div></div></section>
