@@ -24,7 +24,8 @@ export async function liveData() {
     FROM ad_creatives c JOIN ad_campaigns k ON k.id=c.campaign_id WHERE c.ext_id IS NOT NULL AND k.status='live' ORDER BY c.id`).catch(() => ({ rows: [] }))).rows;
   const recent = (await q(`SELECT coalesce(s.adopted_at, s.created_at) at, s.name full_name, s.role, s.country, s.status, s.confirmed_at, s.adopted_at IS NOT NULL uploaded,
       s.user_agent ~* 'FBAN|FBAV|FB_IAB|Instagram' in_app, extract(epoch FROM (now() - coalesce(s.adopted_at, s.created_at)))/60 age_min,
-      greatest(0, extract(epoch FROM (s.confirmed_at - s.created_at))/60) took_min
+      greatest(0, extract(epoch FROM (s.confirmed_at - s.created_at))/60) took_min,
+      (SELECT r.name FROM subscribers r WHERE r.id=s.referred_by) invited_by
     FROM subscribers s WHERE (s.source IN ('landing','leadform') OR s.adopted_at IS NOT NULL) AND s.suppressed_reason IS DISTINCT FROM 'replaced by corrected address'
     ORDER BY coalesce(s.adopted_at, s.created_at) DESC LIMIT 15`)).rows;
   // New leads only: emails to your uploaded list wait on purpose until you start them, so they are not "late".
@@ -37,8 +38,16 @@ export async function liveData() {
   const retrying = (await q(`SELECT coalesce(m.kind,'other') kind, count(*)::int n, min(left(m.error, 120)) error FROM email_queue m JOIN subscribers s ON s.id=m.subscriber_id AND s.source <> 'import'
     WHERE m.status IN ('queued','failed') AND m.error IS NOT NULL AND m.error <> '' AND m.scheduled_at > now() - interval '2 days' GROUP BY 1`)).rows
     .map(r => ({ ...r, error: String(r.error).replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]') }));
+  // People who joined through someone's share link (share.js), and who invited them. Names only, never emails.
+  const referred = (await q(`SELECT s.created_at at, s.name full_name, s.role, s.country, s.confirmed_at, r.name invited_by
+    FROM subscribers s JOIN subscribers r ON r.id=s.referred_by WHERE s.suppressed_reason IS DISTINCT FROM 'replaced by corrected address'
+    ORDER BY s.created_at DESC LIMIT 20`)).rows;
+  const sharers = (await q(`SELECT r.name, count(*)::int invited, count(s.confirmed_at)::int confirmed, max(s.created_at) last_at
+    FROM subscribers s JOIN subscribers r ON r.id=s.referred_by GROUP BY r.id, r.name ORDER BY confirmed DESC, invited DESC, last_at DESC LIMIT 10`)).rows;
+  const refTotals = (await q(`SELECT count(*)::int total, count(confirmed_at)::int confirmed,
+      count(*) FILTER (WHERE (created_at AT TIME ZONE '${tz}')::date = ${today})::int today FROM subscribers WHERE referred_by IS NOT NULL`)).rows[0];
   const sync = (await q(`SELECT value FROM ad_settings WHERE key='last_sync'`).catch(() => ({ rows: [] }))).rows[0]?.value || '';
-  return { at: new Date(), leads, ads, recent, mail, late, retrying, sync: sync.split(' |')[0], sender: process.env.EMAIL_PROVIDER || 'default' };
+  return { at: new Date(), leads, ads, recent, referred, sharers, refTotals, mail, late, retrying, sync: sync.split(' |')[0], sender: process.env.EMAIL_PROVIDER || 'default' };
 }
 
 export function liveInner(d) {
@@ -48,7 +57,9 @@ export function liveInner(d) {
   const syncAt = d.sync && !isNaN(new Date(d.sync)) ? clock(new Date(d.sync)) : 'not yet';
   return `<p class=top>Updated ${e(clock(d.at))}, Lagos time. This page refreshes itself every 30 seconds.</p>
 <div class=tiles>${tile(T.everyone, 'Signups today')}${tile(T.everyone_c, 'Confirmed today')}${tile(T.rate == null ? '-' : T.rate + '%', 'Confirm rate')}${tile(naira(T.spend), 'Spent today')}${tile(naira(T.per_confirmed), 'Per confirmed')}${tile(T.pastors_c + ' / ' + T.workers_c, 'Pastors / Workers')}</div>
-<h2>Latest signups</h2><table>${d.recent.map(r => `<tr><td class=t>${e(when(new Date(r.at), d.at))}</td><td><b>${e(tidyName(r.full_name || ''))}</b><br><small>${e([role(r.role), r.country, r.in_app ? 'from Facebook' : ''].filter(Boolean).join(', '))}</small></td><td>${state(r)}</td></tr>`).join('')}</table>
+<h2>Latest signups</h2><table>${d.recent.map(r => `<tr><td class=t>${e(when(new Date(r.at), d.at))}</td><td><b>${e(tidyName(r.full_name || ''))}</b><br><small>${e([role(r.role), r.country, r.in_app ? 'from Facebook' : ''].filter(Boolean).join(', '))}</small>${r.invited_by ? `<br><small class=ok>Invited by ${e(tidyName(r.invited_by))}</small>` : ''}</td><td>${state(r)}</td></tr>`).join('')}</table>
+<h2>Joined through a friend's link</h2>${d.referred?.length ? `<p class=top>${d.refTotals.total} people in all, ${d.refTotals.confirmed} confirmed${d.refTotals.today ? `, ${d.refTotals.today} today` : ''}.</p><table>${d.referred.map(r => `<tr><td class=t>${e(when(new Date(r.at), d.at))}</td><td><b>${e(tidyName(r.full_name || ''))}</b><br><small>${e([role(r.role), r.country].filter(Boolean).join(', '))}</small><br><small class=ok>Invited by ${e(tidyName(r.invited_by || ''))}</small></td><td>${r.confirmed_at ? '<span class=ok>Confirmed</span>' : '<span class=wait>Not confirmed yet</span>'}</td></tr>`).join('')}</table>
+<h2>Who is sharing</h2><table><tr><th>Name</th><th>Invited</th><th>Confirmed</th></tr>${d.sharers.map(x => `<tr><td>${e(tidyName(x.name || ''))}</td><td>${x.invited}</td><td>${x.confirmed}</td></tr>`).join('')}</table>` : '<p>Nobody has joined through a friend\'s link yet.</p>'}
 <h2>Emails to new leads today</h2><table>${d.mail.map(m => `<tr><td>${e(KINDS[m.kind] || m.kind)}</td><td>${m.sent} sent${m.still_to_go ? `, ${m.still_to_go} still to go today` : ''}${m.failed ? `, <span class=bad>${m.failed} failed</span>` : ''}</td></tr>`).join('') || '<tr><td>None yet today</td></tr>'}
 ${(d.retrying || []).map(r => `<tr><td><span class=bad>${e(KINDS[r.kind] || r.kind)}: problem</span></td><td><span class=bad>${r.n} not sent yet, retrying. ${e(r.error)}</span></td></tr>`).join('')}<tr><td>Overdue</td><td>${d.late ? `<span class=bad>${d.late} waiting over 30 minutes</span>` : 'Nothing overdue'}</td></tr><tr><td>Sending with</td><td>${e(d.sender === 'ses' ? 'Amazon SES' : d.sender)}</td></tr></table>
 ${leadsHtml(d.leads)}
