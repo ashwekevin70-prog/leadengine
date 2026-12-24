@@ -93,6 +93,19 @@ async function emailHealth() {
     coming: (await q(`SELECT to_char(e.scheduled_at AT TIME ZONE 'Africa/Lagos','YYYY-MM-DD') on_day, e.kind, count(*)::int n, to_char(min(e.scheduled_at) AT TIME ZONE 'Africa/Lagos','HH24:MI') first_at
       FROM email_queue e ${nl} AND e.status='queued' AND e.scheduled_at >= now() - interval '30 minutes' GROUP BY 1,2 ORDER BY 1,2 LIMIT 20`)).rows,
   };
+  // Pastors and Church workers get different follow-ups (welcome.js, roles.js): check each group is getting its own, on time.
+  followups.by_audience = (await q(`SELECT CASE WHEN s.audience='worker' THEN 'Church workers' ELSE 'Pastors and leaders' END who,
+      count(DISTINCT s.id)::int people,
+      count(DISTINCT s.id) FILTER (WHERE e.kind='welcome' AND e.status='sent')::int got_book,
+      count(*) FILTER (WHERE e.kind='drip' AND e.status='sent')::int followups_sent,
+      count(DISTINCT s.id) FILTER (WHERE e.kind='drip' AND e.status='sent')::int people_with_a_followup,
+      count(*) FILTER (WHERE e.kind='drip' AND e.status='queued')::int still_to_come,
+      count(*) FILTER (WHERE e.kind='drip' AND e.status IN ('queued','sending') AND e.scheduled_at < now() - interval '30 minutes')::int overdue,
+      count(*) FILTER (WHERE e.kind='drip' AND e.status='failed')::int failed,
+      count(*) FILTER (WHERE e.kind='drip' AND st.audience IS NOT NULL AND st.audience <> CASE WHEN s.audience='worker' THEN 'worker' ELSE 'pastor' END)::int wrong_series,
+      max(e.sent_at) FILTER (WHERE e.kind='drip' AND e.status='sent') last_followup_at
+    FROM subscribers s LEFT JOIN email_queue e ON e.subscriber_id=s.id LEFT JOIN sequence_steps st ON st.id=e.step_id
+    WHERE s.status='subscribed' AND s.confirmed_at IS NOT NULL AND coalesce(s.source,'') <> 'import' GROUP BY 1 ORDER BY 1`)).rows;
   // Uploaded leads who asked for the book themselves and became new leads (welcome.js), and whether the book went out.
   const adopted = (await q(`SELECT s.name, s.email, s.source, s.role, s.adopted_at, (SELECT e.status FROM email_queue e WHERE e.subscriber_id=s.id AND e.kind='welcome' ORDER BY e.id DESC LIMIT 1) book_email
     FROM subscribers s WHERE s.adopted_at > now() - interval '30 days' ORDER BY s.adopted_at DESC LIMIT 100`)).rows;
@@ -143,6 +156,7 @@ ${c.adsets.map(a => row('Ad set ' + a.name, `${(a.countries || []).join(', ')}, 
 ${c.ads.map(x => `<div class=ad><b>${e(x.angle)}</b> <small>(${e(x.status)})</small><br>${e(x.headline)}<br><small>Picture: ${e(x.picture)}${x.tall_picture ? ', tall: ' + e(x.tall_picture) : ''}. Text: ${x.text_length} letters.</small>${x.checks.map(f => `<br><small>${e(f)}</small>`).join('')}</div>`).join('')}`).join('')}
 <h2>Email delivery (last 7 days)</h2><table>${row('Sender', d.email.provider)}${row('Confirmation emails sent', d.email.confirm.sent)}${row('Confirmation emails failed', d.email.confirm.failed)}${row('Confirmation emails still waiting', d.email.confirm.waiting)}${row('Last email of any kind sent', d.email.last_sent_any || 'never')}</table>
 ${d.email.new_lead_followups ? `<h2>Follow-up emails to new leads</h2><table>${row('Sent today', d.email.new_lead_followups.sent_today.map(r => `${r.kind} ${r.n}`).join(', ') || 'none yet')}${row('Overdue', d.email.new_lead_followups.overdue.map(r => `${r.kind} ${r.n}`).join(', ') || 'none')}${d.email.new_lead_followups.coming.map(r => row(`${r.on_day} from ${r.first_at}`, `${r.kind} ${r.n}`)).join('')}</table>` : ''}
+${(d.email.new_lead_followups?.by_audience || []).length ? `<h2>Follow-ups by group</h2><table>${d.email.new_lead_followups.by_audience.map(a => row(a.who, `${a.people} people, ${a.got_book} got the book, ${a.followups_sent} follow-ups sent (${a.people_with_a_followup} people), ${a.still_to_come} to come, ${a.overdue} overdue, ${a.failed} failed${a.wrong_series ? `, ${a.wrong_series} from the wrong series` : ''}`)).join('')}</table>` : ''}
 ${d.email.errors_7_days.length ? `<table>${d.email.errors_7_days.map(r => row(`${r.kind} (${r.n})`, r.error)).join('')}</table>` : '<p><small>No errors.</small></p>'}
 ${d.scorecards ? `<h2>Church Structure Scorecard</h2><table>${row('Pastors who took it', `${d.scorecards.pastors} (${d.scorecards.pastors_week} in the last 7 days)`)}${row('Leaders who answered for their Pastor', `${d.scorecards.leaders} (${d.scorecards.leaders_week} in the last 7 days)`)}${row('Public page, not named', `${d.scorecards.public} (${d.scorecards.public_week} in the last 7 days)`)}${row('Average Pastor score', d.scorecards.avg_score == null ? 'none yet' : d.scorecards.avg_score + ' / 46')}${d.scorecards.weakest_roots.map(x => row('Weakest root: ' + x.root, x.n)).join('')}</table>${d.scorecards.list.length ? `<table>${d.scorecards.list.map(x => row(new Date(x.taken).toISOString().slice(0, 10) + ' ' + (x.name || ''), `${x.score} / 46, ${x.band}. Weakest: ${x.weakest_root || 'none'}. Leaders answered: ${x.leaders_answered}`)).join('')}</table>` : ''}` : ''}
 ${behaviour(d.lead_behaviour)}
