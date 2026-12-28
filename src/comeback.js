@@ -30,19 +30,21 @@ const SIG = `Blessings,\nKevin Ashwe\nFounder, The School of the Local Church\nF
 export const LETTERS = [
   { day: 0, subject: 'A free gift for your Church in 2027', preheader: 'A short handbook to plan a full year of worker training in one meeting.', body: `Beloved {{FirstName}},
 
-It is Kevin Ashwe, the founder of The School of the Local Church. It has been a while, and I wanted to write to you personally.
+My name is Kevin Ashwe, the founder of The School of the Local Church. It has been a while, and I wanted to write to you personally.
 
-Early in 2026, I sent you a material on how a Pastor should prepare himself and his Church for a new year. Many Pastors told me it helped them start the year with clarity.
+{{EARLY}} I sent you the book How to Prepare Yourself and Your Church for a New Year.
 
-This time I have prepared something different. It is a short, practical handbook to help you strengthen your local Church through the year:
+Now I want to give you another material to prepare you for 2027:
 
 How to Build Your Church: 2027 Training Calendar
 
-It shows you how to plan a full year of worker training, prayer and fasting in one meeting with your leaders. Inside you will find five simple steps, a sample 2027 calendar, a fill-in calendar for your Church, a planning meeting agenda and other ready-to-use tools.
+It is a short, practical handbook to help you strengthen your local Church. It shows you how to plan a full year of worker training, prayer and fasting in one meeting with your leaders. Inside you will find five simple steps, a sample 2027 calendar, a fill-in calendar for your Church, a planning meeting agenda and other ready-to-use tools.
 
 It is free. Here is your copy:
 
 {{CALENDAR_LINK}}
+
+{{REPLY_LINE}}
 
 Read Part One on your own first. Then take Part Two into a room with your leaders. By the time you walk out, your workers will know every training date for the year.
 
@@ -56,6 +58,8 @@ ${SIG}` },
 A few days ago I sent you a free handbook, How to Build Your Church: 2027 Training Calendar. In case it got buried, here it is again:
 
 {{CALENDAR_LINK}}
+
+{{REPLY_LINE}}
 
 Here is why I wrote it. In most Churches, worker training is the first thing pushed aside. Not because Pastors do not value it, but because it was never on the calendar.
 
@@ -74,6 +78,8 @@ If you would like it, you can still get your copy here:
 
 {{CALENDAR_LINK}}
 
+{{REPLY_LINE}}
+
 If now is not the right time, that is fine. I will not keep writing to you about it.
 
 Whatever you decide, I pray that God gives you wisdom to build your Church well this year, and faithful workers to build with you.
@@ -82,7 +88,10 @@ ${SIG}` },
 ];
 const button = url => `<a href="${esc(url)}" style="background:#1a3a5c;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block;margin:4px 0">Download my free copy</a><br><span style="font-size:14px;color:#555">The button opens my website, ${esc(new URL(url).host)}, where the download starts.</span>`;
 export const calendarLink = (token, site = E.SITE_URL) => `${site}/calendar/${token}`;
-export const letterHtml = (L, token, site = E.SITE_URL) => toHtml(L.body).replace('{{CALENDAR_LINK}}', button(calendarLink(token, site)));
+// "Early this year, 2026," until the new year in Lagos, then "Early in 2026,".
+export const earlyLine = (now = new Date()) => now < new Date('2026-12-31T23:00:00Z') ? 'Early this year, 2026,' : 'Early in 2026,';
+export const REPLY_LINE = 'If you would rather not click a link, simply reply to this email with the word CALENDAR and I will send it to you.';
+export const letterHtml = (L, token, site = E.SITE_URL, now = new Date()) => toHtml(L.body.replace('{{EARLY}}', earlyLine(now)).replace('{{REPLY_LINE}}', REPLY_LINE)).replace('{{CALENDAR_LINK}}', button(calendarLink(token, site)));
 
 const get = async k => (await q(`SELECT value FROM ad_settings WHERE key=$1`, [k])).rows[0]?.value;
 const put = (k, v) => q(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, v]);

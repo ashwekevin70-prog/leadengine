@@ -34,3 +34,13 @@ test('separate sending address on the news. subdomain', () => {
   assert.equal(comebackFrom({ FROM: 'Kevin <hello@kevinashwe.com>' }), '"Kevin Ashwe" <kevin@news.kevinashwe.com>');
   assert.equal(comebackFrom({ FROM: 'hello@kevinashwe.com', COMEBACK_FROM: 'a@b.com' }), 'a@b.com');
 });
+test('first email: introduction, the 2026 book, reply with CALENDAR', async () => {
+  const { earlyLine } = await import('../src/comeback.js');
+  const h = letterHtml(LETTERS[0], 't', 'https://join.example.com', new Date('2026-12-29T09:00:00Z'));
+  assert.match(h, /My name is Kevin Ashwe, the founder of The School of the Local Church/);
+  assert.match(h, /Early this year, 2026, I sent you the book How to Prepare Yourself and Your Church for a New Year/);
+  assert.match(h, /another material to prepare you for 2027/);
+  assert.match(h, /reply to this email with the word CALENDAR/);
+  assert.doesNotMatch(h, /{{(EARLY|REPLY_LINE)}}/);
+  assert.equal(earlyLine(new Date('2027-01-05T09:00:00Z')), 'Early in 2026,');
+});
