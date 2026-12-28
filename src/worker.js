@@ -112,6 +112,7 @@ setInterval(comeback, 300000); setTimeout(comeback, 25000);
 import('./comeback-start.js').then(m => m.startComeback()).then(r => r && console.log(r), e => console.error('Comeback start failed', e));
 import('./comeback-preview2.js').then(m => new Promise(r => setTimeout(r, 30000)).then(() => m.previewAgain())).then(r => r && console.log(r), e => console.error('Preview failed', e));
 import('./comeback-now.js').then(m => m.startNow()).then(r => r && console.log(r), e => console.error('Start now failed', e));
+import('./inbound-probe.js').then(m => m.probe()).then(r => r && console.log(r), e => console.error('Probe failed', e));
 // Every 10 minutes: the one "still want your manual?" email for old unconfirmed signups (off unless switched on in admin, capped per day).
 const rescue = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueRescues(); if (n) console.log('Queued', n, 'rescue email(s)'); } catch (e) { console.error('Rescue emails failed', e.message); } };
 setInterval(rescue, 600000); setTimeout(rescue, 30000);
