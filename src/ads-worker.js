@@ -9,5 +9,6 @@ const go = async () => { if (busy) return; busy = true; try { await whatsappTick
 import('./ads/dec20-changes.js').then(m => m.dec20Changes()).then(r => r && console.log('Dec 20 changes', JSON.stringify(r)), e => console.error('Dec 20 changes failed', e))
 import('./ads/dec28-changes.js').then(m => m.dec28Changes()).then(r => r && console.log('Dec 28 changes', JSON.stringify(r)), e => console.error('Dec 28 changes failed', e))
 import('./ads/dec28b-changes.js').then(m => new Promise(r => setTimeout(r, 60000)).then(() => m.dec28bChanges())).then(r => r && console.log('Dec 28b changes', JSON.stringify(r)), e => console.error('Dec 28b changes failed', e))
+import('./ads/dec28c-audiences.js').then(m => m.dec28cAudiences()).then(r => r && console.log('Dec 28 audiences', r), e => console.error('Dec 28 audiences failed', e))
   .finally(() => { setInterval(go, 60000); go(); });
 console.log('Ads agent worker running');

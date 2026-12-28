@@ -93,6 +93,12 @@ export async function createAudience(name, emails) {
     await call('POST', `${a.id}/users`, { payload: { schema: 'EMAIL_SHA256', data: emails.slice(i, i + 10000).map(sha) } });
   return a.id;
 }
+// People who engaged with the Facebook Page or its ads (reacted, commented, saved, clicked) in the last `days` days.
+export async function createPageEngagers(name, days = 90) {
+  return (await call('POST', `${act()}/customaudiences`, { name, description: 'Created by the Lead Engine ads agent', prefill: true,
+    rule: JSON.stringify({ inclusions: { operator: 'or', rules: [{ event_sources: [{ type: 'page', id: String(E().META_PAGE_ID) }], retention_seconds: days * 86400,
+      filter: { operator: 'and', filters: [{ field: 'event', operator: 'eq', value: 'page_engaged' }] } }] } }) })).id;
+}
 export async function createLookalike(originId, country, ratio = 0.01) {
   const iso = isoFromName(country); if (!iso) throw new Error('Unknown country ' + country);
   return (await call('POST', `${act()}/customaudiences`, { name: `Lookalike ${iso} ${Math.round(ratio * 100)}% of ${originId}`, subtype: 'LOOKALIKE', origin_audience_id: originId, lookalike_spec: { type: 'custom_ratio', ratio, country: iso } })).id;
