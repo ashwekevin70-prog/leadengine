@@ -63,6 +63,7 @@ export async function handleInbound(items) {
     if (String(item.Subject || '').includes(TEST_MARK)) {
       await q(`INSERT INTO ad_settings(key,value) VALUES('comeback_inbound','1') ON CONFLICT(key) DO UPDATE SET value='1', updated_at=now()`);
       outcome = 'Self-test passed: replies are now handled automatically.';
+      await q(`INSERT INTO ad_actions(platform,kind,target_kind,target_ext,target_name,params,reason,status,needs_approval,decided_at,executed_at,result) VALUES('local','inbound','list','-','Replies','{}','self-test','executed',false,now(),now(),$1)`, [outcome]);
     } else {
       const { rows: [s] } = sender ? await q(`SELECT * FROM subscribers WHERE email=$1`, [sender]) : { rows: [] };
       const { rows: [c] } = s ? await q(`SELECT * FROM comeback WHERE subscriber_id=$1`, [s.id]) : { rows: [] };
