@@ -96,8 +96,8 @@ export const letterHtml = (L, token, site = E.SITE_URL, now = new Date()) => toH
 const get = async k => (await q(`SELECT value FROM ad_settings WHERE key=$1`, [k])).rows[0]?.value;
 const put = (k, v) => q(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, v]);
 export async function comebackState() {
-  const [on, paused, start, daily] = await Promise.all(['comeback_on', 'comeback_paused', 'comeback_start', 'comeback_daily'].map(get));
-  return { on: on === '1', paused: paused || '', start: start || '', daily: Math.max(1, Math.min(5000, parseInt(daily) || COMEBACK.daily)) };
+  const [on, paused, start, daily, inbound] = await Promise.all(['comeback_on', 'comeback_paused', 'comeback_start', 'comeback_daily', 'comeback_inbound'].map(get));
+  return { inbound: inbound === '1', on: on === '1', paused: paused || '', start: start || '', daily: Math.max(1, Math.min(5000, parseInt(daily) || COMEBACK.daily)) };
 }
 export const pause = reason => put('comeback_paused', reason);
 

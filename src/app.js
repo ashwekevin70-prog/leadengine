@@ -417,6 +417,13 @@ app.post('/webhook/resend', express.raw({ type: '*/*', limit: '1mb' }), async (r
 });
 
 // Brevo bounces and complaints (Brevo > Transactional > Settings > Webhook, events Hard bounce, Invalid email and Marked as spam).
+// Replies to the comeback emails, from Brevo inbound parsing (inbound.js). The URL carries its own secret.
+app.post('/webhook/brevo-inbound', express.json({ type: '*/*', limit: '15mb' }), async (req, res) => {
+  const { inboundSecret, handleInbound } = await import('./inbound.js'), a = Buffer.from(String(req.query.key || '')), b = Buffer.from(inboundSecret());
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.sendStatus(403);
+  try { await handleInbound(req.body?.items || (req.body?.From ? [req.body] : [])); res.sendStatus(200); }
+  catch (e) { console.error('inbound reply', e); res.sendStatus(500); } // Brevo tries again; a reply is never handled twice
+});
 // The webhook URL is https://join.kevinashwe.com/webhook/brevo?key= followed by BREVO_WEBHOOK_SECRET from .env.
 app.post('/webhook/brevo', express.json({ type: '*/*', limit: '1mb' }), async (req, res) => {
   if (!verifyBrevoWebhook({ key: req.query.key, authorization: req.get('authorization') }, E.BREVO_WEBHOOK_SECRET)) return res.sendStatus(403);

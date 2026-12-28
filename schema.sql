@@ -181,3 +181,5 @@ CREATE TABLE IF NOT EXISTS comeback(subscriber_id INT PRIMARY KEY REFERENCES sub
 CREATE INDEX IF NOT EXISTS comeback_started ON comeback(started_at);
 CREATE INDEX IF NOT EXISTS q_comeback ON email_queue(scheduled_at) WHERE status='queued' AND kind='comeback';
 ALTER TABLE comeback ADD COLUMN IF NOT EXISTS replied_at TIMESTAMPTZ;
+-- Replies to the comeback address, received through Brevo inbound parsing (inbound.js). One row per email, so a retry is not handled twice.
+CREATE TABLE IF NOT EXISTS inbound(id TEXT PRIMARY KEY, at TIMESTAMPTZ DEFAULT now(), sender TEXT, subject TEXT, outcome TEXT);

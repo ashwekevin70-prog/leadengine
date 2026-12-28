@@ -54,6 +54,8 @@ async function deliver({ to, subject, html, text, replyTo, headers = {}, via, fr
   }
 }
 let noConfigSet = false;
+// A ready-made email (MIME text), for an email with an attachment. Amazon only.
+export async function sendRaw(raw) { return ses.send(new SendEmailCommand({ Content: { Raw: { Data: Buffer.from(raw) } } })); }
 export const SITE = process.env.SITE_URL;
 let qc = { t: 0, v: null };
 export async function getQuota() { // real sending limits, cached for 60s
@@ -84,9 +86,9 @@ export const track = (html, token, nid) => html.replace(/href="(https?:\/\/[^"]+
 const wrap = (h, url) => `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:600px">${h}<hr style="border:none;border-top:1px solid #ddd;margin:28px 0 12px"><p style="font-size:12px;color:#888">${esc(process.env.BRAND)}, ${esc(process.env.ADDRESS)}<br><a href="${url}" style="color:#888">Unsubscribe</a></p></div>`;
 // Preview text: the line inboxes show after the subject. Hidden in the email itself; the padding stops inboxes pulling in body text after it.
 export const preheaderHtml = pre => pre ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#ffffff">${esc(pre)}${'&#847;&zwnj;&nbsp;'.repeat(40)}</div>` : '';
-export async function send(to, subject, html, token, { nid, pre, from } = {}) {
+export async function send(to, subject, html, token, { nid, pre, from, replyTo } = {}) {
   const url = `${SITE}/u/${token}`, body = wrap(html, url);
-  await deliver({ to, from, replyTo: process.env.REPLY_TO, subject, html: preheaderHtml(pre) + track(body, token, nid), text: toText(body),
+  await deliver({ to, from, replyTo: replyTo || process.env.REPLY_TO, subject, html: preheaderHtml(pre) + track(body, token, nid), text: toText(body),
     headers: { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
 }
 // The book email: a plain personal note, like one sent from Kevin's own inbox. No unsubscribe footer or header,
@@ -95,6 +97,11 @@ export async function send(to, subject, html, token, { nid, pre, from } = {}) {
 export async function sendPlain(to, subject, html, { via } = {}) {
   const body = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222">${html}</div>`;
   await deliver({ to, replyTo: process.env.REPLY_TO, subject, html: body, text: toText(body), via });
+}
+// A plain note from a chosen address (replies forwarded to Kevin, with Reply-To set to the person who wrote).
+export async function sendPlainFrom(to, subject, html, { from, replyTo } = {}) {
+  const body = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222">${html}</div>`;
+  await deliver({ to, from, replyTo, subject, html: body, text: toText(body) });
 }
 export async function alertAdmin(subject, text) { // email alert to you
   const m = { to: process.env.REPLY_TO, subject: '[Lead Engine] ' + subject, text };

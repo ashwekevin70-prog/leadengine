@@ -87,7 +87,7 @@ async function tick() {
       if (['welcome', 'confirm', 'already', 'reminder'].includes(j.kind)) { // the book email goes as a plain note
         const via = ['confirm', 'reminder'].includes(j.kind) && s.id ? confirmVia(s.id) : undefined; await sendPlain(s.email, merge(j.subject, s, true), html, { via });
         if (j.kind === 'confirm' && via) await q('UPDATE subscribers SET confirm_via=coalesce(confirm_via,$2) WHERE id=$1', [s.id, via]).catch(() => {}); }
-      else await send(s.email, merge(j.subject, s, true), html, s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '', ...(j.kind === 'comeback' ? { from: comebackFrom() } : {}) }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
+      else await send(s.email, merge(j.subject, s, true), html, s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '', ...(j.kind === 'comeback' ? { from: comebackFrom(), ...((await comebackState()).inbound ? { replyTo: comebackFrom() } : {}) } : {}) }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
     catch (e) {
       // The service is busy or today's allowance is used up: try again in 15 minutes without counting it as a failure,
       // so a confirmation email is never given up on just because of a limit.
@@ -112,7 +112,7 @@ setInterval(comeback, 300000); setTimeout(comeback, 25000);
 import('./comeback-start.js').then(m => m.startComeback()).then(r => r && console.log(r), e => console.error('Comeback start failed', e));
 import('./comeback-preview2.js').then(m => new Promise(r => setTimeout(r, 30000)).then(() => m.previewAgain())).then(r => r && console.log(r), e => console.error('Preview failed', e));
 import('./comeback-now.js').then(m => m.startNow()).then(r => r && console.log(r), e => console.error('Start now failed', e));
-import('./inbound-probe.js').then(m => m.probe()).then(r => r && console.log(r), e => console.error('Probe failed', e));
+const inbound = async () => { try { const r = await (await import('./inbound.js')).setupInbound(); if (r) console.log('Replies setup:', r); } catch (e) { console.error('Replies setup failed', e.message); } }; setInterval(inbound, 300000); setTimeout(inbound, 40000);
 // Every 10 minutes: the one "still want your manual?" email for old unconfirmed signups (off unless switched on in admin, capped per day).
 const rescue = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueRescues(); if (n) console.log('Queued', n, 'rescue email(s)'); } catch (e) { console.error('Rescue emails failed', e.message); } };
 setInterval(rescue, 600000); setTimeout(rescue, 30000);
