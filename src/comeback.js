@@ -1,6 +1,6 @@
 // A friendly comeback to the uploaded list (Kevin, Dec 28, 2026). No selling.
 // Each day up to COMEBACK.daily new people (newest first) get a short note from Kevin with a free book:
-// "How to Build Your Church: 2027 Training Calendar". Two gentle reminders follow (day 3 and day 7) only if they have
+// "How to Build Your Church: 2027 Training Calendar". Two gentle reminders follow (the next day and two days after) only if they have
 // not downloaded it. Whoever downloads it becomes a new lead: they join the main list and get the usual follow-ups
 // (adoptImport). Whoever does not respond to the three is never written to again.
 // Safeguards: sent from a separate address (news.<your domain>), so the uploaded list cannot hurt the inbox placement
@@ -11,7 +11,7 @@ import { esc, toHtml, DISPOSABLE } from './util.js';
 import { parseAddress } from './brevo.js';
 
 const E = process.env;
-export const COMEBACK = { daily: 300, reminders: [3, 7], endAfterDays: 11, from: 7, to: 18, maxBounce: 0.05, maxComplaint: 0.003, minSent: 100 };
+export const COMEBACK = { daily: 300, reminders: [1, 3], endAfterDays: 6, from: 7, to: 18, maxBounce: 0.05, maxComplaint: 0.003, minSent: 100 };
 export const CALENDAR_FILE = new URL('../files/2027-training-calendar.pdf', import.meta.url).pathname;
 export const CALENDAR_NAME = 'How to Build Your Church: 2027 Training Calendar';
 // The separate sending address. COMEBACK_FROM in .env overrides it.
@@ -53,9 +53,9 @@ If you would like to know more about our work first, you can find us on Facebook
 If anything in the handbook helps you, reply and tell me. I read every reply.
 
 ${SIG}` },
-  { day: 3, subject: 'Did you get your 2027 Training Calendar?', preheader: 'One meeting with your leaders, and the whole year of training is planned.', body: `Beloved {{FirstName}},
+  { day: 1, subject: 'Did you get your 2027 Training Calendar?', preheader: 'One meeting with your leaders, and the whole year of training is planned.', body: `Beloved {{FirstName}},
 
-A few days ago I sent you a free handbook, How to Build Your Church: 2027 Training Calendar. In case it got buried, here it is again:
+Yesterday I sent you a free handbook, How to Build Your Church: 2027 Training Calendar. In case it got buried, here it is again:
 
 {{CALENDAR_LINK}}
 
@@ -70,7 +70,7 @@ The handbook helps you fix that in one sitting. It includes the 2027 dates at a 
 Take it into your next leaders' meeting and plan the year together.
 
 ${SIG}` },
-  { day: 7, subject: 'My last note about the 2027 calendar', preheader: 'After this I will not write again unless you want me to.', body: `Beloved {{FirstName}},
+  { day: 3, subject: 'My last note about the 2027 calendar', preheader: 'After this I will not write again unless you want me to.', body: `Beloved {{FirstName}},
 
 This is my last note about the free handbook, How to Build Your Church: 2027 Training Calendar.
 
