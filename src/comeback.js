@@ -11,7 +11,7 @@ import { esc, toHtml, DISPOSABLE } from './util.js';
 import { parseAddress } from './brevo.js';
 
 const E = process.env;
-export const COMEBACK = { daily: 300, reminders: [3, 7], endAfterDays: 11, from: 8, to: 18, maxBounce: 0.05, maxComplaint: 0.003, minSent: 100 };
+export const COMEBACK = { daily: 300, reminders: [3, 7], endAfterDays: 11, from: 7, to: 18, maxBounce: 0.05, maxComplaint: 0.003, minSent: 100 };
 export const CALENDAR_FILE = new URL('../files/2027-training-calendar.pdf', import.meta.url).pathname;
 export const CALENDAR_NAME = 'How to Build Your Church: 2027 Training Calendar';
 // The separate sending address. COMEBACK_FROM in .env overrides it.

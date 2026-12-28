@@ -4,7 +4,7 @@ process.env.SITE_URL = 'https://join.example.com';
 const { slots, skipAddress, tooHigh, letterHtml, LETTERS, comebackFrom } = await import('../src/comeback.js');
 
 test('300 sends spread over the day from 8am to 6pm Lagos', () => {
-  const t = slots(300, new Date('2026-12-29T05:00:00Z'), 60);
+  const t = slots(300, new Date('2026-12-29T05:00:00Z'), 60, 8, 18);
   assert.equal(t.length, 300);
   assert.equal(t[0].toISOString(), '2026-12-29T07:00:00.000Z');
   assert.ok(t[299] < new Date('2026-12-29T17:00:00Z'));
