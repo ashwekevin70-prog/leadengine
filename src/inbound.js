@@ -99,15 +99,9 @@ export async function setupInbound() {
   const put = (k, v) => q(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, v]);
   const note = r => q(`INSERT INTO ad_actions(platform,kind,target_kind,target_ext,target_name,params,reason,status,needs_approval,decided_at,executed_at,result)
     VALUES('local','inbound','list','-','Replies','{}','Kevin on Dec 28','executed',false,now(),now(),$1)`, [String(r).slice(0, 180)]);
-  if (await st('comeback_inbound') === '1' || !E.BREVO_API_KEY) return null;
-  const { comebackFrom, parentDomain } = await import('./comeback.js'), domain = 'news.' + parentDomain();
-  if (!(await st('inbound_webhook'))) {
-    const r = await fetch('https://api.brevo.com/v3/webhooks', { method: 'POST', headers: { 'api-key': E.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ type: 'inbound', events: ['inboundEmailProcessed'], url: inboundUrl(), domain, description: 'Replies to the 2027 calendar emails' }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const t = Date.now(); if (!(await st('inbound_err_at')) || t - +(await st('inbound_err_at')) > 6 * 3600000) { await put('inbound_err_at', String(t)); await note(`Brevo webhook: NO ${r.status} ${j.message || j.code || ''}`); } return 'webhook failed'; }
-    await put('inbound_webhook', String(j.id || 'made')); await note(`Brevo webhook made (${j.id || ''}) for ${domain}`);
-  }
+  if (await st('comeback_inbound') === '1') return null;
+  const { comebackFrom } = await import('./comeback.js');
+  if (!(await st('inbound_webhook'))) return null; // made once from Admin > Reply setup (the sending key may not create webhooks)
   const last = +(await st('inbound_test_at') || 0), n = +(await st('inbound_tests') || 0);
   if (Date.now() - last < 15 * 60000 || n >= 40) return null;
   await put('inbound_test_at', String(Date.now())); await put('inbound_tests', String(n + 1));
@@ -115,4 +109,16 @@ export async function setupInbound() {
   await send(comebackFrom().replace(/^.*<|>.*$/g, ''), `${TEST_MARK} ${n + 1}`, '<p>CALENDAR (automatic test of reply handling)</p>', 'preview');
   if (n === 0) await note('First test email sent to the comeback address');
   return 'test sent';
+}
+
+// Admin > Reply setup: Kevin pastes a Brevo key that may create webhooks. It is used for this one request and never stored.
+export async function createInboundWebhook(key) {
+  const { parentDomain } = await import('./comeback.js'), domain = 'news.' + parentDomain();
+  const r = await fetch('https://api.brevo.com/v3/webhooks', { method: 'POST', headers: { 'api-key': String(key).trim(), 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ type: 'inbound', events: ['inboundEmailProcessed'], url: inboundUrl(), domain, description: 'Replies to the 2027 calendar emails' }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { ok: false, message: `Brevo said no (${r.status}): ${j.message || j.code || 'no reason given'}` };
+  await q(`INSERT INTO ad_settings(key,value) VALUES('inbound_webhook',$1) ON CONFLICT(key) DO UPDATE SET value=$1, updated_at=now()`, [String(j.id || 'made')]);
+  await q(`INSERT INTO ad_actions(platform,kind,target_kind,target_ext,target_name,params,reason,status,needs_approval,decided_at,executed_at,result) VALUES('local','inbound','list','-','Replies','{}','admin','executed',false,now(),now(),$1)`, [`Brevo webhook made (${j.id || ''}) for ${domain}`]);
+  return { ok: true, message: `Done. Brevo will pass replies to ${domain} to your system. A test runs in the next few minutes; once it passes, replies are handled automatically. You can now delete the key you pasted in Brevo.` };
 }

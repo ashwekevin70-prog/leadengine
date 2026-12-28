@@ -734,6 +734,14 @@ ${S.weakest_roots.length ? `<h3>Where Pastors are weakest</h3><table style="font
 ${S.list.map(x => `<tr><td ${td}><b>${esc(x.name || '')}</b><br><span style="color:#555">${esc(x.email)}</span>${x.role ? `<br><span style="color:#777">${esc(x.role)}</span>` : ''}</td><td ${td}><b>${x.total}</b> / 46<br>${esc(x.band)}</td><td ${td}>${esc(x.top_root || '')}</td><td ${td}>${x.leaders}</td><td ${td}>${when(x.created_at)}${x.times > 1 ? `<br><span style="color:#777">taken ${x.times} times</span>` : ''}</td><td ${td}><a href="${SITE}/scorecard/${x.token}" target=_blank rel=noopener>View</a></td></tr>`).join('')}</table></div>`
   : '<p style="font:15px Arial">No Pastor has taken it yet. It reaches them in the day 1 email, the day after they confirm.</p>'}`, 'Scorecards'));
 });
+// One-time setup of automatic replies (inbound.js). The pasted Brevo key is used once and never stored or logged.
+app.get('/admin/reply-setup', admin, (_, r) => r.send(page(`${NAV}<h2>Reply setup</h2><p style="font:15px/1.5 Arial">Paste a Brevo API key here once. It is used for this one step (telling Brevo where to send replies to the 2027 calendar emails) and is not saved anywhere. Afterwards you can delete that key in Brevo.</p>
+<form method=post action=/admin/reply-setup autocomplete=off><input type=password name=key required autocomplete=off placeholder="Brevo API key"><button>Set up replies</button></form>`, 'Reply setup')));
+app.post('/admin/reply-setup', admin, express.urlencoded({ extended: false, limit: '4kb' }), async (req, r) => {
+  const { createInboundWebhook } = await import('./inbound.js'), x = await createInboundWebhook(req.body.key || '').catch(e => ({ ok: false, message: 'It did not work: ' + e.message }));
+  r.send(page(`${NAV}<h2>${x.ok ? 'Done' : 'Not done'}</h2><p>${esc(x.message)}</p><p><a href=/admin/reply-setup>Back</a></p>`, 'Reply setup'));
+});
+
 // People from the uploaded list who replied CALENDAR instead of clicking (comeback.js): paste their addresses to stop their reminders.
 app.get('/admin/calendar-replies', admin, (_, r) => r.send(page(`${NAV}<h2>Calendar replies</h2><p style="font:15px/1.5 Arial">When someone replies CALENDAR to the 2027 calendar email, send them the PDF from your inbox, then paste their email address here. Their reminders stop, and they join your main list like anyone who downloads it. You can paste several addresses at once, or copy whole email headers: only the addresses are read.</p>
 <form method=post action=/admin/calendar-replies><textarea name=list rows=6 required style="width:100%"></textarea><button>Stop their reminders</button></form>`, 'Calendar replies')));
