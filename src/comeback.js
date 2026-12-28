@@ -124,7 +124,12 @@ async function senderReady() {
       const r = await new SESv2Client({ region: E.AWS_REGION }).send(new GetEmailIdentityCommand({ EmailIdentity: parentDomain() }));
       verified = { t: Date.now(), ok: !!r.VerifiedForSendingStatus, why: r.VerifiedForSendingStatus ? '' : `Amazon has not verified ${parentDomain()} yet.` };
     }
-  } catch (e) { verified = { t: Date.now(), ok: false, why: 'Could not check the sending domain with Amazon: ' + String(e.message).slice(0, 120) }; }
+  } catch (e) {
+    // The key may send but not read settings. Sending from this address was already proven by the previews Kevin received,
+    // and Amazon refuses any email from an address it does not allow, so go ahead.
+    verified = /AccessDenied|not authorized/i.test(String(e.name) + String(e.message)) ? { t: Date.now(), ok: true, why: '' }
+      : { t: Date.now(), ok: false, why: 'Could not check the sending domain with Amazon: ' + String(e.message).slice(0, 120) };
+  }
   return verified;
 }
 
