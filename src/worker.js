@@ -1,5 +1,5 @@
 import { q } from './db.js';
-import { loadReward, placeShareBox } from './share.js';
+import { loadReward, placeShareBox, placeScorecardNudge } from './share.js';
 import { confirmVia, send, sendPlain, merge, toHtml, getQuota, alertAdmin, sesConfigured } from './mail.js';
 import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
@@ -38,6 +38,7 @@ async function tick() {
    SELECT j.*, s.email, s.name, s.country, s.token, s.tz, s.confirmed_at, st.day_offset, st.buyer_subject, st.buyer_body, s.status AS sub_status, s.source AS sub_source, s.created_at AS signed_up, s.audience,
      EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '1 hour')) AS confirm_pending,
      coalesce((SELECT t.skip_tag = ANY(coalesce(s.tags, '{}')) FROM sequence_steps t WHERE t.id=j.step_id AND t.skip_tag <> ''), false) AS bought,
+     (j.kind='drip' AND EXISTS (SELECT 1 FROM scorecards sc WHERE sc.owner_id=j.subscriber_id AND sc.leader_name IS NULL)) AS has_scorecard,
      (SELECT max(r.sent_at) FROM email_queue r WHERE r.subscriber_id=j.subscriber_id AND r.kind IN ('welcome','drip','broadcast') AND r.sent_at > now()-interval '1 day') AS last_sent,
      er.email AS r_email, er.name AS r_name, er.country AS r_country, er.token AS r_token, er.emails_off AS r_off,
      EXISTS (SELECT 1 FROM subscribers x WHERE x.email=er.email AND x.status='suppressed') AS r_blocked,
@@ -80,7 +81,7 @@ async function tick() {
     if (ok && j.kind === 'reminder' && j.confirm_pending) return q(`UPDATE email_queue SET status='queued', scheduled_at=now()+interval '1 hour' WHERE id=$1`, [j.id]);
     if (!ok || j.bought) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
     const s = { id: j.kind === 'event' || j.kind === 'order' ? null : j.subscriber_id, email: j.email, name: j.name, country: j.country, token: j.token, audience: j.audience };
-    try { const html = merge(placeShareBox(toHtml(j.html), { kind: j.kind, day: j.day_offset, confirmedAt: j.confirmed_at, worker: j.audience === 'worker' }), s);
+    try { const html = merge(placeScorecardNudge(placeShareBox(toHtml(j.html), { kind: j.kind, day: j.day_offset, confirmedAt: j.confirmed_at, worker: j.audience === 'worker' }), { kind: j.kind, day: j.day_offset, worker: j.audience === 'worker', hasScorecard: j.has_scorecard }), s);
       if (['welcome', 'confirm', 'already', 'reminder'].includes(j.kind)) { // the book email goes as a plain note
         const via = ['confirm', 'reminder'].includes(j.kind) && s.id ? confirmVia(s.id) : undefined; await sendPlain(s.email, merge(j.subject, s, true), html, { via });
         if (j.kind === 'confirm' && via) await q('UPDATE subscribers SET confirm_via=coalesce(confirm_via,$2) WHERE id=$1', [s.id, via]).catch(() => {}); }

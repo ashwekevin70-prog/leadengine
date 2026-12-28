@@ -58,10 +58,11 @@ export async function rewardSharer(q, friendId) {
 }
 
 // ---- When the "Pass it on" box appears ----
-// Only once readers have settled in: follow-ups from day 14, and newsletters to people who joined 14 or more days ago.
+// Once readers have had a few days with the book: follow-ups from day 3, and newsletters to people who joined 3 or more days ago
+// (Dec 28: moved from day 14, because readers are most grateful in the first days and 36 people had already joined by word of mouth).
 // From then on every such email gets the box at the bottom (unless it already has {{SHARE_BOX}} in it). Before that,
-// the welcome email and early follow-ups never show it, even if {{SHARE_BOX}} was typed into them.
-export const SETTLED_DAYS = 14;
+// the welcome email and the first follow-ups never show it, even if {{SHARE_BOX}} was typed into them.
+export const SETTLED_DAYS = 3;
 const TAG_RE = /(?:<br\s*\/?>\s*)*{{\s*SHARE_BOX\s*}}/gi;
 // Workers' follow-ups exist to pass the book on to their Pastor, so a box typed into them shows from the first day.
 export function placeShareBox(html, { kind, day, confirmedAt, now = Date.now(), worker = false }) {
@@ -71,4 +72,16 @@ export function placeShareBox(html, { kind, day, confirmedAt, now = Date.now(), 
   const settled = kind === 'drip' ? (day ?? age) >= SETTLED_DAYS : kind === 'broadcast' ? age >= SETTLED_DAYS : false;
   if (!settled) return html.replace(TAG_RE, '');
   return /{{\s*SHARE_BOX\s*}}/i.test(html) ? html : html + '{{SHARE_BOX}}';
+}
+
+// ---- Scorecard reminder ----
+// Pastors who have not taken their own scorecard get a short P.S. with their link on follow-ups from day 2, every third
+// day (2, 5, 8, 11 ...), until they take it. Not for Church workers (their letters point them to their Pastor), and not
+// when the letter already has the scorecard link in it.
+export const SCORECARD_PS = '<p style="margin-top:24px"><b>P.S.</b> Have you scored your Church yet? The free scorecard takes about 10 minutes. It shows which of the six roots to fix first, and you can ask your leaders to score the Church too and compare.</p>{{SCORECARD_LINK}}';
+export function placeScorecardNudge(html, { kind, day, worker = false, hasScorecard = false }) {
+  if (kind !== 'drip' || worker || hasScorecard || day == null || day < 2 || (day - 2) % 3 !== 0) return html;
+  if (/{{\s*(TEAM_)?SCORECARD_LINK\s*}}/i.test(html)) return html;
+  const m = html.match(/(?:<br\s*\/?>\s*)*{{\s*SHARE_BOX\s*}}/i);
+  return m ? html.slice(0, m.index) + SCORECARD_PS + html.slice(m.index) : html + SCORECARD_PS;
 }
