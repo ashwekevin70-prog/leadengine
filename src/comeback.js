@@ -91,7 +91,9 @@ export const calendarLink = (token, site = E.SITE_URL) => `${site}/calendar/${to
 // "Early this year, 2026," until the new year in Lagos, then "Early in 2026,".
 export const earlyLine = (now = new Date()) => now < new Date('2026-12-31T23:00:00Z') ? 'Early this year, 2026,' : 'Early in 2026,';
 export const REPLY_LINE = 'If you would rather not click a link, simply reply to this email with the word CALENDAR and I will send it to you.';
-export const letterHtml = (L, token, site = E.SITE_URL, now = new Date()) => toHtml(L.body.replace('{{EARLY}}', earlyLine(now)).replace('{{REPLY_LINE}}', REPLY_LINE)).replace('{{CALENDAR_LINK}}', button(calendarLink(token, site)));
+// The reply line sits right under the button in a shaded box, so people who will not click a link see it at once.
+const replyBox = () => `<div style="background:#f3f6fa;border-left:4px solid #1a3a5c;padding:12px 14px;margin:6px 0;font-size:16px"><b>Rather not click a link?</b> Simply reply to this email with the word <b>CALENDAR</b> and I will send the book to you.</div>`;
+export const letterHtml = (L, token, site = E.SITE_URL, now = new Date()) => toHtml(L.body.replace('{{EARLY}}', earlyLine(now))).replace('{{CALENDAR_LINK}}', button(calendarLink(token, site))).replace('{{REPLY_LINE}}', replyBox());
 
 const get = async k => (await q(`SELECT value FROM ad_settings WHERE key=$1`, [k])).rows[0]?.value;
 const put = (k, v) => q(`INSERT INTO ad_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2, updated_at=now()`, [k, v]);

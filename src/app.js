@@ -290,13 +290,16 @@ app.get('/download/:t', async (req, res) => { // permanent email link, short-liv
 // The 2027 Training Calendar for the uploaded list (comeback.js). The email link opens a page with one button; only
 // pressing it (a POST) counts as a download, so email security scanners that open links cannot add people by mistake.
 app.get('/calendar/:t', async (req, res) => {
-  const s = await subByToken(req.params.t);
+  // Kevin's test emails use the link /calendar/preview: it shows the same page and downloads the book, without counting anyone.
+  const s = req.params.t === 'preview' ? { status: 'subscribed', token: 'preview' } : await subByToken(req.params.t);
   if (!s || !['subscribed', 'inactive', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active. You can get my free book on <a href=/>our page</a>.</p>'));
   res.set('X-Robots-Tag', 'noindex').send(page(`<h2>Your free copy</h2><p style="font-size:18px"><b>How to Build Your Church: 2027 Training Calendar</b></p><p>A practical handbook to plan a full year of worker training, prayer and fasting in one meeting with your leaders.</p>
 <form method=post action="/calendar/${esc(s.token)}"><button style="font-size:18px">Download my free copy</button></form>
 <p style="font-size:15px;color:#555">I will also send you my free book, <i>23 Signs Your Church Structure or System Is Broken</i>, by email, with a few short lessons after it. You can stop them at any time.</p>`, 'Your free copy'));
 });
 app.post('/calendar/:t', async (req, res) => {
+  const { CALENDAR_FILE: file } = await import('./comeback.js');
+  if (req.params.t === 'preview') return res.download(file, 'How-to-Build-Your-Church-2027-Training-Calendar.pdf');
   const s = await subByToken(req.params.t);
   if (!s || !['subscribed', 'inactive', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active.</p>'));
   const { onCalendarDownload, CALENDAR_FILE } = await import('./comeback.js');
