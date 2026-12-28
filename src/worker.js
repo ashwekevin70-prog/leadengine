@@ -1,5 +1,6 @@
 import { q } from './db.js';
 import { loadReward, placeShareBox, placeScorecardNudge } from './share.js';
+import { planComeback, comebackState, comebackFrom } from './comeback.js';
 import { confirmVia, send, sendPlain, merge, toHtml, getQuota, alertAdmin, sesConfigured } from './mail.js';
 import { breakerState } from './breaker.js';
 import { secretProblems } from './util.js';
@@ -33,7 +34,7 @@ async function tick() {
   const imports = (await importRoomNow()) > 0;
   // Pick the jobs and read each subscriber in one query (instead of one extra query per email)
   const { rows } = await q(`WITH j AS (UPDATE email_queue SET status='sending', picked_at=now() WHERE id IN (SELECT id FROM email_queue WHERE status='queued'
-     AND scheduled_at<=now() AND ${imports ? '$2' : 'NOT imp AND NOT $2'}
+     AND scheduled_at<=now() AND ${imports ? '$2' : "(NOT imp OR kind='comeback') AND NOT $2"}
      AND ($3 OR kind = ANY($4)) ORDER BY (kind = ANY($4)) DESC, scheduled_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING id, kind, subject, html, subscriber_id, step_id, newsletter_id, preheader, scheduled_at, registration_id, order_id)
    SELECT j.*, s.email, s.name, s.country, s.token, s.tz, s.confirmed_at, st.day_offset, st.buyer_subject, st.buyer_body, s.status AS sub_status, s.source AS sub_source, s.created_at AS signed_up, s.audience,
      EXISTS (SELECT 1 FROM email_queue c WHERE c.subscriber_id=j.subscriber_id AND c.kind='confirm' AND (c.status IN ('queued','sending') OR c.sent_at > now()-interval '1 hour')) AS confirm_pending,
@@ -49,10 +50,10 @@ async function tick() {
   for (const j of rows) if (j.bought && j.kind === 'drip' && String(j.buyer_body || '').trim()) { j.bought = false; j.subject = j.buyer_subject || j.subject; j.html = j.buyer_body; }
   const hold = new Set();
   // Imported contacts past today's number go back to wait (only reached when they are switched on).
-  for (const j of rows) if ((j.sub_source === 'import' && !takeImport()) || (limited(j.kind) && !takeSend())) { hold.add(j.id); await q(`UPDATE email_queue SET status='queued' WHERE id=$1`, [j.id]); }
+  for (const j of rows) if ((j.sub_source === 'import' && j.kind !== 'comeback' && !takeImport()) || (limited(j.kind) && !takeSend())) { hold.add(j.id); await q(`UPDATE email_queue SET status='queued' WHERE id=$1`, [j.id]); }
   // Follow-ups, reminders and newsletters go out only in daytime where the person lives (sendtime.js). At night they wait until morning.
   const win = sendWindow(), now = new Date();
-  for (const j of rows) if (j.kind === 'drip' || j.kind === 'reminder' || j.kind === 'rescue' || j.kind === 'broadcast') {
+  for (const j of rows) if (j.kind === 'drip' || j.kind === 'reminder' || j.kind === 'rescue' || j.kind === 'broadcast' || j.kind === 'comeback') {
     const later = nextDaytime(now, zoneFor(j), win, (j.subscriber_id * 7) % 45);
     if (later) { hold.add(j.id); await q(`UPDATE email_queue SET status='queued', scheduled_at=$2 WHERE id=$1`, [j.id, later]); }
   }
@@ -80,12 +81,13 @@ async function tick() {
     // Newsletters always go to buyers too.
     if (ok && j.kind === 'reminder' && j.confirm_pending) return q(`UPDATE email_queue SET status='queued', scheduled_at=now()+interval '1 hour' WHERE id=$1`, [j.id]);
     if (!ok || j.bought) return q(`UPDATE email_queue SET status='skipped' WHERE id=$1`, [j.id]);
+    if (j.kind === 'comeback' && (await comebackState()).paused) return q(`UPDATE email_queue SET status='queued', scheduled_at=now()+interval '1 hour' WHERE id=$1`, [j.id]);
     const s = { id: j.kind === 'event' || j.kind === 'order' ? null : j.subscriber_id, email: j.email, name: j.name, country: j.country, token: j.token, audience: j.audience };
     try { const html = merge(placeScorecardNudge(placeShareBox(toHtml(j.html), { kind: j.kind, day: j.day_offset, confirmedAt: j.confirmed_at, worker: j.audience === 'worker' }), { kind: j.kind, day: j.day_offset, worker: j.audience === 'worker', hasScorecard: j.has_scorecard }), s);
       if (['welcome', 'confirm', 'already', 'reminder'].includes(j.kind)) { // the book email goes as a plain note
         const via = ['confirm', 'reminder'].includes(j.kind) && s.id ? confirmVia(s.id) : undefined; await sendPlain(s.email, merge(j.subject, s, true), html, { via });
         if (j.kind === 'confirm' && via) await q('UPDATE subscribers SET confirm_via=coalesce(confirm_via,$2) WHERE id=$1', [s.id, via]).catch(() => {}); }
-      else await send(s.email, merge(j.subject, s, true), html, s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '' }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
+      else await send(s.email, merge(j.subject, s, true), html, s.token, { nid: j.newsletter_id, pre: j.preheader ? merge(j.preheader, s, true) : '', ...(j.kind === 'comeback' ? { from: comebackFrom() } : {}) }); await q(`UPDATE email_queue SET status='sent', sent_at=now() WHERE id=$1`, [j.id]); }
     catch (e) {
       // The service is busy or today's allowance is used up: try again in 15 minutes without counting it as a failure,
       // so a confirmation email is never given up on just because of a limit.
@@ -104,6 +106,10 @@ console.log('Worker running at', RATE, 'emails/second');
 // Every 5 minutes: queue the one reminder for people who have not confirmed (not while sending is paused).
 const remind = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueReminders(); if (n) console.log('Queued', n, 'confirmation reminder(s)'); } catch (e) { console.error('Reminders failed', e.message); } };
 setInterval(remind, 300000); setTimeout(remind, 15000);
+// Comeback emails to the uploaded list (comeback.js): plans each day's people, checks bounces and complaints.
+const comeback = async () => { try { const r = await planComeback(); if (r.planned) console.log('Comeback: planned', r.planned, 'people'); } catch (e) { console.error('Comeback planning failed', e.message); } };
+setInterval(comeback, 300000); setTimeout(comeback, 25000);
+import('./comeback-start.js').then(m => m.startComeback()).then(r => r && console.log(r), e => console.error('Comeback start failed', e));
 // Every 10 minutes: the one "still want your manual?" email for old unconfirmed signups (off unless switched on in admin, capped per day).
 const rescue = async () => { try { if (!sesConfigured() || await paused()) return; const n = await queueRescues(); if (n) console.log('Queued', n, 'rescue email(s)'); } catch (e) { console.error('Rescue emails failed', e.message); } };
 setInterval(rescue, 600000); setTimeout(rescue, 30000);

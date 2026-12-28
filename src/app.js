@@ -287,6 +287,23 @@ app.get('/download/:t', async (req, res) => { // permanent email link, short-liv
   return serveBook(res);
 });
 
+// The 2027 Training Calendar for the uploaded list (comeback.js). The email link opens a page with one button; only
+// pressing it (a POST) counts as a download, so email security scanners that open links cannot add people by mistake.
+app.get('/calendar/:t', async (req, res) => {
+  const s = await subByToken(req.params.t);
+  if (!s || !['subscribed', 'inactive', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active. You can get my free book on <a href=/>our page</a>.</p>'));
+  res.set('X-Robots-Tag', 'noindex').send(page(`<h2>Your free copy</h2><p style="font-size:18px"><b>How to Build Your Church: 2027 Training Calendar</b></p><p>A practical handbook to plan a full year of worker training, prayer and fasting in one meeting with your leaders.</p>
+<form method=post action="/calendar/${esc(s.token)}"><button style="font-size:18px">Download my free copy</button></form>
+<p style="font-size:15px;color:#555">I will also send you my free book, <i>23 Signs Your Church Structure or System Is Broken</i>, by email, with a few short lessons after it. You can stop them at any time.</p>`, 'Your free copy'));
+});
+app.post('/calendar/:t', async (req, res) => {
+  const s = await subByToken(req.params.t);
+  if (!s || !['subscribed', 'inactive', 'unsubscribed'].includes(s.status)) return res.status(403).send(page('<p>This link is not active.</p>'));
+  const { onCalendarDownload, CALENDAR_FILE } = await import('./comeback.js');
+  if (s.status !== 'unsubscribed') await onCalendarDownload(s).catch(e => console.error('calendar download', e.message)); // never blocks the download
+  res.download(CALENDAR_FILE, 'How-to-Build-Your-Church-2027-Training-Calendar.pdf', e => e && !res.headersSent && res.status(404).send(page('<p>The file is not available right now. Please try again later.</p>')));
+});
+
 // The check-your-email page watches for the confirmation (most people confirm within minutes, often in another app),
 // then shows the download right there. It only proves itself with the page's own signed email and time, never the person's
 // private link, so someone who typed another person's address can learn nothing but "confirmed" and get the free book.

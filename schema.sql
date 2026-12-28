@@ -174,3 +174,9 @@ DROP TRIGGER IF EXISTS sub_source_imp ON subscribers;
 CREATE TRIGGER sub_source_imp AFTER UPDATE OF source ON subscribers FOR EACH ROW WHEN (OLD.source IS DISTINCT FROM NEW.source) EXECUTE FUNCTION sub_source_imp();
 UPDATE email_queue e SET imp=(s.source IS NOT DISTINCT FROM 'import') FROM subscribers s WHERE s.id=e.subscriber_id AND e.status IN ('queued','sending') AND e.imp IS DISTINCT FROM (s.source IS NOT DISTINCT FROM 'import');
 CREATE STATISTICS IF NOT EXISTS eq_status_imp (mcv) ON status, imp FROM email_queue;
+
+-- Comeback emails to the uploaded list (comeback.js, Dec 2026): who was written to, when, and who downloaded the 2027 Training Calendar.
+CREATE TABLE IF NOT EXISTS comeback(subscriber_id INT PRIMARY KEY REFERENCES subscribers(id) ON DELETE CASCADE, started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  downloaded_at TIMESTAMPTZ, downloads INT NOT NULL DEFAULT 0, ended_at TIMESTAMPTZ, ended TEXT);
+CREATE INDEX IF NOT EXISTS comeback_started ON comeback(started_at);
+CREATE INDEX IF NOT EXISTS q_comeback ON email_queue(scheduled_at) WHERE status='queued' AND kind='comeback';

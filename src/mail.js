@@ -34,12 +34,13 @@ export function confirmVia(id, e = process.env) {
   if (String(e.CONFIRM_SPLIT ?? '1').trim() === '0' || provider(e) !== 'ses' || !brevoConfigured(e) || !Number.isInteger(+id)) return provider(e);
   return +id % 2 === 0 ? 'brevo' : 'ses';
 }
-async function deliver({ to, subject, html, text, replyTo, headers = {}, via }) {
-  if (via === 'brevo' && brevoConfigured()) return brevoSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
-  if (provider() === 'resend') return resendSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
-  if (provider() === 'brevo') return brevoSend({ from: fromHeader(), to, replyTo, subject, html, text, headers });
+async function deliver({ to, subject, html, text, replyTo, headers = {}, via, from }) {
+  const fromHeaderX = () => from || fromHeader();
+  if (via === 'brevo' && brevoConfigured()) return brevoSend({ from: fromHeaderX(), to, replyTo, subject, html, text, headers });
+  if (provider() === 'resend') return resendSend({ from: fromHeaderX(), to, replyTo, subject, html, text, headers });
+  if (provider() === 'brevo') return brevoSend({ from: fromHeaderX(), to, replyTo, subject, html, text, headers });
   const cmd = useSet => new SendEmailCommand({
-    FromEmailAddress: fromHeader(), ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Destination: { ToAddresses: [to] },
+    FromEmailAddress: fromHeaderX(), ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}), Destination: { ToAddresses: [to] },
     ...(useSet ? { ConfigurationSetName: process.env.SES_CONFIG_SET } : {}),
     Content: { Simple: { Subject: { Data: subject }, Body: { ...(html ? { Html: { Data: html } } : {}), ...(text ? { Text: { Data: text } } : {}) },
       ...(Object.keys(headers).length ? { Headers: Object.entries(headers).map(([Name, Value]) => ({ Name, Value })) } : {}) } } });
@@ -75,7 +76,7 @@ export async function getQuota() { // real sending limits, cached for 60s
 }
 const sig = (token, url) => crypto.createHmac('sha256', process.env.CLICK_SECRET).update(token + '|' + url).digest('hex').slice(0, 24);
 export const verifyClick = (token, url, s) => sig(token, url) === s;
-const SKIP = ['/u/', '/download/', '/c/', '/confirm/', '/data/', '/e/', '/store/'];
+const SKIP = ['/u/', '/download/', '/c/', '/confirm/', '/data/', '/e/', '/store/', '/calendar/'];
 export const track = (html, token, nid) => html.replace(/href="(https?:\/\/[^"]+)"/g, (m, u) => {
   u = u.replace(/&amp;/g, '&');
   return SKIP.some(p => u.startsWith(SITE + p)) || (process.env.STORE_URL && u.startsWith(process.env.STORE_URL.replace(/\/+$/, '') + '/store/')) ? m : `href="${SITE}/c/${token}?s=${sig(token, u)}${nid ? '&amp;n=' + (+nid) : ''}&amp;u=${encodeURIComponent(u)}"`;
@@ -83,9 +84,9 @@ export const track = (html, token, nid) => html.replace(/href="(https?:\/\/[^"]+
 const wrap = (h, url) => `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:600px">${h}<hr style="border:none;border-top:1px solid #ddd;margin:28px 0 12px"><p style="font-size:12px;color:#888">${esc(process.env.BRAND)}, ${esc(process.env.ADDRESS)}<br><a href="${url}" style="color:#888">Unsubscribe</a></p></div>`;
 // Preview text: the line inboxes show after the subject. Hidden in the email itself; the padding stops inboxes pulling in body text after it.
 export const preheaderHtml = pre => pre ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#ffffff">${esc(pre)}${'&#847;&zwnj;&nbsp;'.repeat(40)}</div>` : '';
-export async function send(to, subject, html, token, { nid, pre } = {}) {
+export async function send(to, subject, html, token, { nid, pre, from } = {}) {
   const url = `${SITE}/u/${token}`, body = wrap(html, url);
-  await deliver({ to, replyTo: process.env.REPLY_TO, subject, html: preheaderHtml(pre) + track(body, token, nid), text: toText(body),
+  await deliver({ to, from, replyTo: process.env.REPLY_TO, subject, html: preheaderHtml(pre) + track(body, token, nid), text: toText(body),
     headers: { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
 }
 // The book email: a plain personal note, like one sent from Kevin's own inbox. No unsubscribe footer or header,
