@@ -7,5 +7,6 @@ const go = async () => { if (busy) return; busy = true; try { await whatsappTick
   try { await tickSchedule(); } catch (e) { console.error('Ads run failed', e); } finally { busy = false; } };
 // Kevin's approved changes of Dec 20 (once), then the usual schedule.
 import('./ads/dec20-changes.js').then(m => m.dec20Changes()).then(r => r && console.log('Dec 20 changes', JSON.stringify(r)), e => console.error('Dec 20 changes failed', e))
+import('./ads/dec28-changes.js').then(m => m.dec28Changes()).then(r => r && console.log('Dec 28 changes', JSON.stringify(r)), e => console.error('Dec 28 changes failed', e))
   .finally(() => { setInterval(go, 60000); go(); });
 console.log('Ads agent worker running');
