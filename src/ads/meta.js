@@ -101,7 +101,7 @@ export async function createPageEngagers(name, days = 90) {
 }
 export async function createLookalike(originId, country, ratio = 0.01) {
   const iso = isoFromName(country); if (!iso) throw new Error('Unknown country ' + country);
-  return (await call('POST', `${act()}/customaudiences`, { name: `Lookalike ${iso} ${Math.round(ratio * 100)}% of ${originId}`, subtype: 'LOOKALIKE', origin_audience_id: originId, lookalike_spec: { type: 'custom_ratio', ratio, country: iso } })).id;
+  return (await call('POST', `${act()}/customaudiences`, { name: `Lookalike ${iso} ${Math.round(ratio * 100)}% of ${originId}`, subtype: 'LOOKALIKE', origin_audience_id: originId, lookalike_spec: { type: 'custom_ratio', ratio } })).id; // since v27 Meta takes no country here: the ad set's own targeting sets where it shows
 }
 
 // One ad's creative on Meta. With a tall picture (story_image_url) Meta shows the 4:5 picture in feeds
