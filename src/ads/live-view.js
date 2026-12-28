@@ -77,7 +77,7 @@ function comebackHtml(c) {
   return `<h2>Your uploaded list: the 2027 calendar</h2><table>
 <tr><td>Status</td><td>${status}</td></tr>
 <tr><td>Today</td><td>${c.sent_today} emails sent${c.to_go_today ? `, ${c.to_go_today} still to go today` : ''}. ${c.downloads_today} downloaded the calendar.</td></tr>
-<tr><td>So far</td><td>${c.people_written} people written to, ${c.sent_all} emails sent. <b>${c.downloads_all} downloaded</b> (${pct(c.downloads_all, c.people_written)}) and joined your main list. ${c.no_reply} did not respond and will not be written to again.</td></tr>
+<tr><td>So far</td><td>${c.people_written} people written to, ${c.sent_all} emails sent. <b>${c.downloads_all} downloaded</b> (${pct(c.downloads_all, c.people_written)}) and joined your main list. ${c.replied} replied CALENDAR. ${c.no_reply} did not respond and will not be written to again.</td></tr>
 <tr><td>Health, last 7 days</td><td>${H.bounced} bounced (${pct(H.bounced, H.written)}), ${H.complaints} marked as spam (${pct(H.complaints, H.written)}), ${H.unsubscribed} unsubscribed. Sending stops by itself above 5% bounces or 0.3% spam.</td></tr>
 <tr><td>Still to reach</td><td>${Number(c.still_to_reach).toLocaleString('en-US')} people</td></tr>
 <tr><td>Sent from</td><td>${e(c.from)}</td></tr></table>

@@ -180,3 +180,4 @@ CREATE TABLE IF NOT EXISTS comeback(subscriber_id INT PRIMARY KEY REFERENCES sub
   downloaded_at TIMESTAMPTZ, downloads INT NOT NULL DEFAULT 0, ended_at TIMESTAMPTZ, ended TEXT);
 CREATE INDEX IF NOT EXISTS comeback_started ON comeback(started_at);
 CREATE INDEX IF NOT EXISTS q_comeback ON email_queue(scheduled_at) WHERE status='queued' AND kind='comeback';
+ALTER TABLE comeback ADD COLUMN IF NOT EXISTS replied_at TIMESTAMPTZ;

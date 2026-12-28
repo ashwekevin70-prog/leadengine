@@ -32,7 +32,7 @@ export const LETTERS = [
 
 My name is Kevin Ashwe, the founder of The School of the Local Church. It has been a while, and I wanted to write to you personally.
 
-{{EARLY}} I sent you the book How to Prepare Yourself and Your Church for a New Year.
+{{EARLY}} I sent you the book How to Prepare Yourself and Your Church for a New Year. Many Pastors told me it helped them start the year with clarity.
 
 Now I want to give you another material to prepare you for 2027:
 
@@ -182,6 +182,23 @@ export async function onCalendarDownload(s) {
   return null;
 }
 
+// Kevin pastes the addresses of people who replied CALENDAR (Admin > Calendar replies): their reminders stop and,
+// because they asked for the book, they join the main list like anyone who downloads it.
+export async function markReplied(text) {
+  const emails = [...new Set((String(text).toLowerCase().match(/[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}/g) || []))].slice(0, 500), out = [];
+  for (const em of emails) {
+    const { rows: [s] } = await q(`SELECT * FROM subscribers WHERE email=$1`, [em]);
+    const { rows: [c] } = s ? await q(`SELECT * FROM comeback WHERE subscriber_id=$1`, [s.id]) : { rows: [] };
+    if (!c) { out.push({ email: em, result: 'not someone we wrote to about the calendar' }); continue; }
+    await q(`UPDATE comeback SET replied_at=coalesce(replied_at, now()), ended_at=coalesce(ended_at, now()), ended=coalesce(ended, 'replied CALENDAR') WHERE subscriber_id=$1`, [s.id]);
+    const stopped = (await q(`DELETE FROM email_queue WHERE subscriber_id=$1 AND kind='comeback' AND status='queued'`, [s.id])).rowCount;
+    let joined = false;
+    if (s.source === 'import' && ['subscribed', 'inactive'].includes(s.status)) { const { adoptImport } = await import('./welcome.js'); joined = !!(await adoptImport(s.id, { source: 'comeback', report: false })); }
+    out.push({ email: em, result: `${stopped ? `${stopped} waiting calendar email(s) stopped` : 'no calendar emails were waiting'}${joined ? ', joined your main list' : ''}` });
+  }
+  return out;
+}
+
 // For the live page.
 export async function comebackStats() {
   const tz = TZ().replace(/'/g, ''), today = `(now() AT TIME ZONE '${tz}')::date`;
@@ -193,6 +210,7 @@ export async function comebackStats() {
       (SELECT count(*) FROM comeback WHERE downloaded_at IS NOT NULL)::int downloads_all,
       (SELECT count(*) FROM comeback WHERE ended IS DISTINCT FROM 'left out: role or throwaway address' AND started_at <= now())::int people_written,
       (SELECT count(*) FROM comeback WHERE ended='no reply')::int no_reply,
+      (SELECT count(*) FROM comeback WHERE replied_at IS NOT NULL)::int replied,
       (SELECT count(*) FROM subscribers s WHERE s.source='import' AND s.status='subscribed' AND NOT EXISTS (SELECT 1 FROM comeback c WHERE c.subscriber_id=s.id))::int still_to_reach`);
   const recent = (await q(`SELECT c.downloaded_at at, s.name full_name, s.country FROM comeback c JOIN subscribers s ON s.id=c.subscriber_id WHERE c.downloaded_at IS NOT NULL ORDER BY c.downloaded_at DESC LIMIT 10`)).rows;
   return { ...r, health: await health(), state: await comebackState(), note: (await get('comeback_note')) || '', recent, from: comebackFrom().replace(/^.*<|>.*$/g, '') };
