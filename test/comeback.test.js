@@ -40,7 +40,7 @@ test('first email: introduction, the 2026 book, reply with CALENDAR', async () =
   assert.match(h, /My name is Kevin Ashwe, the founder of The School of the Local Church/);
   assert.match(h, /Early this year, 2026, I sent you the book How to Prepare Yourself and Your Church for a New Year/);
   assert.match(h, /another material to prepare you for 2027/);
-  assert.match(h, /reply to this email with the word CALENDAR/);
+  assert.match(h, /reply to this email with the word <b>CALENDAR<\/b>/);
   assert.doesNotMatch(h, /{{(EARLY|REPLY_LINE)}}/);
   assert.equal(earlyLine(new Date('2027-01-05T09:00:00Z')), 'Early in 2026,');
 });
