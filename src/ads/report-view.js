@@ -70,7 +70,13 @@ export async function gather() {
     on_sale: await q(`SELECT count(*) FILTER (WHERE active AND price_ngn IS NOT NULL)::int n, count(*)::int total FROM products`).then(r => r.rows[0]).catch(() => null) };
   if (pk) try { const r = await fetch((process.env.PAYSTACK_API || 'https://api.paystack.co') + '/transaction?perPage=1', { headers: { Authorization: 'Bearer ' + pk }, signal: AbortSignal.timeout(8000) }); paystack.key_works = r.ok; if (!r.ok) paystack.status = r.status; } catch (e) { paystack.key_works = false; paystack.status = String(e.message).slice(0, 80); }
   const lead_behaviour = await leadInsights(7).catch(err => ({ error: String(err.message).slice(0, 160) }));
-  return { at: new Date().toISOString(), leads, lead_behaviour, signup_attempts_24h: attempts, recent_attempts, settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup, paystack };
+  // What became of each Facebook form lead: added, already on the list, skipped (and why), and how many confirmed.
+  const lead_forms = await import('./leadforms.js').then(m => m.formStats(7)).catch(e => ({ error: e.message }));
+  // Form leads by day and by ad, with Meta's own count beside them.
+  const lead_forms_daily = (await q(`SELECT to_char(l.received_at AT TIME ZONE 'Africa/Lagos','YYYY-MM-DD') day, coalesce(l.outcome,'waiting') outcome, l.ad_id, count(*)::int n,
+      count(s.confirmed_at)::int confirmed, count(s.downloaded_at)::int downloaded, string_agg(DISTINCT coalesce(s.role,''), ', ') roles
+    FROM meta_leads l LEFT JOIN subscribers s ON s.id=l.subscriber_id WHERE l.received_at > now() - interval '7 days' GROUP BY 1,2,3 ORDER BY 1 DESC, 4 DESC`).catch(() => ({ rows: [] }))).rows;
+  return { at: new Date().toISOString(), leads, lead_behaviour, signup_attempts_24h: attempts, recent_attempts, settings: set, signups: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, +v])), campaigns, recent_actions: actions, recent_updates: updates, email, scorecards, meta_setup, paystack, lead_forms, lead_forms_daily };
 }
 // Email delivery, counts only. Error texts have email addresses removed.
 const noMail = t => String(t || '').replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[email]').slice(0, 160);
