@@ -13,5 +13,6 @@ import('./ads/dec28c-audiences.js').then(m => m.dec28cAudiences()).then(r => r &
 import('./ads/dec28d-lookalike.js').then(m => new Promise(r => setTimeout(r, 60000)).then(() => m.dec28dLookalike())).then(r => r && console.log('Dec 28 lookalike', r), e => console.error('Dec 28 lookalike failed', e))
 import('./ads/dec29-pause-form.js').then(m => m.dec29PauseForm()).then(r => r && console.log('Dec 29 pause form', JSON.stringify(r)), e => console.error('Dec 29 pause form failed', e))
 import('./ads/dec29b-favour-yellow.js').then(m => m.dec29bFavourYellow()).then(r => r && console.log('Dec 29 favour yellow', JSON.stringify(r)), e => console.error('Dec 29 favour yellow failed', e))
+import('./ads/dec30-acts6-draft.js').then(m => m.dec30Acts6Draft()).then(r => r && console.log('Dec 30 Acts 6 draft', r), e => console.error('Dec 30 Acts 6 draft failed', e))
   .finally(() => { setInterval(go, 60000); go(); });
 console.log('Ads agent worker running');

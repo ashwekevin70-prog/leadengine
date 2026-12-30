@@ -66,5 +66,5 @@ Tap the button below to download your copy now.` },
 const PICS = { black: 'ad2-black', checklist: 'ad1-checklist', yellow: 'ad4-yellow' };
 const PAIRS = [['Prayer and fasting', 'black'], ['Prayer and fasting', 'checklist'], ['Moses and Jethro', 'black'], ['Moses and Jethro', 'yellow']];
 export const READY_ADS = PAIRS.map(([angle, look]) => ({ ...COPIES.find(c => c.angle === angle), picture: PICS[look], angle: `${angle}, ${look} picture (your own ad)` }));
-export const PICTURES = ['ad1-checklist', 'ad2-black', 'ad3-navy', 'ad4-yellow'];
+export const PICTURES = ['ad1-checklist', 'ad2-black', 'ad3-navy', 'ad4-yellow', 'ad5-yellow'];
 export const pictureUrl = (name, site = process.env.SITE_URL || '', shape = 'feed') => `${site.replace(/\/$/, '')}/static/ads/${name}-${shape === 'story' ? 'story-9x16' : 'feed-4x5'}.png`;
