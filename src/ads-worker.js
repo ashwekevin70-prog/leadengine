@@ -15,5 +15,6 @@ import('./ads/dec29-pause-form.js').then(m => m.dec29PauseForm()).then(r => r &&
 import('./ads/dec29b-favour-yellow.js').then(m => m.dec29bFavourYellow()).then(r => r && console.log('Dec 29 favour yellow', JSON.stringify(r)), e => console.error('Dec 29 favour yellow failed', e))
 import('./ads/dec30-acts6-draft.js').then(m => m.dec30Acts6Draft()).then(r => r && console.log('Dec 30 Acts 6 draft', r), e => console.error('Dec 30 Acts 6 draft failed', e))
 import('./ads/jan1-2027-words.js').then(m => m.jan1Words(), e => console.error('Jan 1 words failed to load', e))
+import('./ads/acts6-autolaunch.js').then(m => m.acts6AutoLaunch(), e => console.error('Acts 6 launch failed to load', e))
   .finally(() => { setInterval(go, 60000); go(); });
 console.log('Ads agent worker running');
